@@ -13,10 +13,10 @@ import type {
 } from '../../shared/protocol';
 import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { formatDistance } from '../../shared/levels';
-import { api } from './api';
+import { api, type SignInProof } from './api';
 import { IconClose, IconHelp } from './icons';
 import { AchievementList, LevelCard, levelLine } from './Levels';
-import { AppleButton, GoogleButton } from './SignInButtons';
+import { SignInButton } from './SignInButtons';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
 import { SERVER } from './native';
 
@@ -447,8 +447,8 @@ function LoginMethods({
   };
   const sendLink = (email: string) =>
     act(() => api.setEmail(token, email), `We sent a link to ${email}. Open it to confirm your email.`, () => setEditingEmail(false));
-  const connect = (p: LoginProvider, idToken: string) =>
-    act(() => api.linkLogin(token, p, idToken), `${PROVIDER_NAMES[p]} is connected. You can log in with it on any device.`);
+  const connect = (p: LoginProvider, proof: SignInProof) =>
+    act(() => api.linkLogin(token, p, proof), `${PROVIDER_NAMES[p]} is connected. You can log in with it from now on.`);
   const providers = (['google', 'apple'] as const).filter((p) => account.logins.includes(p) || signIn?.[p]);
   const emailShown = !!(signIn?.email || account.email || account.pendingEmail);
   const noWayIn = !account.hasPassword && !account.logins.length;
@@ -539,14 +539,10 @@ function LoginMethods({
                 </span>
               )}
             </div>
-            <span className="small muted login-what">{on ? 'Connected' : `Log in with ${PROVIDER_NAMES[p]} on any device.`}</span>
+            <span className="small muted login-what">{on ? 'Connected' : `Not connected. Connect it to log in with ${PROVIDER_NAMES[p]} too.`}</span>
             {!on && id && (
               <div className={`login-connect${busy ? ' busy' : ''}`}>
-                {p === 'google' ? (
-                  <GoogleButton clientId={id} text="continue_with" onToken={(t) => connect('google', t)} />
-                ) : (
-                  <AppleButton clientId={id} onToken={(t) => connect('apple', t)} onError={setError} />
-                )}
+                <SignInButton provider={p} clientId={id} onProof={(proof) => connect(p, proof)} onError={setError} />
               </div>
             )}
           </div>

@@ -18,6 +18,8 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		C0102AD02F0000000000B001 /* BackgroundTripPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B002 /* BackgroundTripPlugin.swift */; };
 		C0102AD02F0000000000B003 /* PaperIRLViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B004 /* PaperIRLViewController.swift */; };
+		C0102AD02F0000000000B005 /* SignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B006 /* SignInPlugin.swift */; };
+		C0102AD02F0000000000B007 /* GoogleOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B008 /* GoogleOAuth.swift */; };
 		C0102AD02F0000000000A001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -35,6 +37,9 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		C0102AD02F0000000000B002 /* BackgroundTripPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTripPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B004 /* PaperIRLViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperIRLViewController.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000B006 /* SignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInPlugin.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000B008 /* GoogleOAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleOAuth.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000A003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -75,10 +80,13 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				C0102AD02F0000000000B004 /* PaperIRLViewController.swift */,
 				C0102AD02F0000000000B002 /* BackgroundTripPlugin.swift */,
+				C0102AD02F0000000000B006 /* SignInPlugin.swift */,
+				C0102AD02F0000000000B008 /* GoogleOAuth.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				C0102AD02F0000000000A003 /* App.entitlements */,
 				C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -172,6 +180,8 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				C0102AD02F0000000000B003 /* PaperIRLViewController.swift in Sources */,
 				C0102AD02F0000000000B001 /* BackgroundTripPlugin.swift in Sources */,
+				C0102AD02F0000000000B005 /* SignInPlugin.swift in Sources */,
+				C0102AD02F0000000000B007 /* GoogleOAuth.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +321,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -333,6 +344,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;

@@ -13,7 +13,7 @@ export function supportPage({ contact, email }: { contact?: string; email: boole
     ? `If your account has a confirmed email, use “Forgot password?” on the log-in screen. If it
     doesn't, get in touch (below): once it's clear the account is yours, you'll get a link to set a
     new password.`
-    : `If you joined with Google or Apple on the website, log in with it there and set a new password
+    : `If you joined with Google or Apple, or connected them, log in with that and set a new password
     in your profile. Otherwise get in touch (below): once it's clear the account is yours, you'll get
     a link to set a new password.`;
   const reach = contact

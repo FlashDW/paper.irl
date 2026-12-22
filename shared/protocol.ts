@@ -137,15 +137,16 @@ export interface ServerConfig {
   nearbyRadius: number;
   /**
    * Ways to sign in that are set up on this server: email (confirming addresses, logging in with
-   * them, resetting passwords), and the client ids for Google and Apple sign-in (null: off).
+   * them, resetting passwords), and the website's client ids for Google and Apple sign-in (null: off).
    */
   signIn: { email: boolean; google: string | null; apple: string | null };
   /**
    * The iPhone app: the oldest version that still works with this server (an older one asks the
-   * player to update instead of starting the game; null: every version plays), and the app's App
-   * Store page, for the button to it (null: not given).
+   * player to update instead of starting the game; null: every version plays), the app's App Store
+   * page, for the button to it (null: not given), and the app's own client ids for Google and Apple
+   * sign-in (null: off).
    */
-  app: { minVersion: string | null; storeUrl: string | null };
+  app: { minVersion: string | null; storeUrl: string | null; google: string | null; apple: string | null };
 }
 
 /** An app version as on the App Store: one to three numbers with dots between, like 1.0 or 1.2.3. */

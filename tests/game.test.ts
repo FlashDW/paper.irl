@@ -1552,6 +1552,7 @@ test('deleting your account erases it everywhere and takes its pixels off the ma
   const carolId = app.store.playerByName('carol')!.id;
   app.store.setTeam(id, 'red');
   app.store.addLogin('google', 'g-leaver', id);
+  app.store.setAppleToken(id, 'a-leaver', 'the.app', 'secret');
   app.store.setEmail(id, 'leaver@example.com');
   app.store.createEmailLink(id, 'reset', 'leaver@example.com', 60_000);
   // A trip of 5 pixels, and a watcher of that part of the map.
@@ -1588,7 +1589,7 @@ test('deleting your account erases it everywhere and takes its pixels off the ma
   assert.equal((await post('/api/login', { username: 'leaver', password: 'leaverpass' })).status, 401);
   assert.equal((await fetch(`${url}/api/players/leaver`)).status, 404);
   const db = (app.store as unknown as { db: DatabaseSync }).db;
-  for (const table of ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'email_links', 'reports']) {
+  for (const table of ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports']) {
     assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE player_id = ?`).get(id) as { n: number }).n, 0, table);
   }
   assert.equal(app.store.edits(from.x, from.y, from.x + 5, from.y, 100).length, 1, 'only Carol\'s pixel is in the time-lapse');

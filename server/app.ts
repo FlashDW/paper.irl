@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Store, type LoginProvider, type Painted, type Player } from './db.js';
-import { IdTokens, SignInError, type Identity } from './oauth.js';
+import { APP_BUNDLE_ID, type AppleAccess } from './apple.js';
+import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js';
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
 import { privacyPage } from './privacy.js';
 import { supportPage } from './support.js';
@@ -118,17 +119,23 @@ export interface AppOptions {
   mailer?: Mailer | null;
   /** The site's address for links in emails (development: the address a request came to). */
   publicUrl?: string;
-  /** Sign in with Google / Apple: this game's client ids (missing: off). */
+  /** Sign in with Google / Apple on the website: this game's client ids (missing: off). */
   googleClientId?: string;
   appleClientId?: string;
+  /**
+   * The same in the iPhone app: its own Google client id, and what disconnects players from Apple
+   * when they delete their account (Apple asks for that of apps with Sign in with Apple).
+   */
+  googleIosClientId?: string;
+  appleAccess?: AppleAccess | null;
   /** Shown on the privacy policy, for questions about your data and deleting accounts. */
   contactEmail?: string;
   /** The oldest iPhone app version that still works with this server: older ones ask to be updated. */
   minAppVersion?: string;
   /** The iPhone app's App Store page, for the button on that request. */
   appStoreUrl?: string;
-  /** Checks Google and Apple sign-ins (tests give one with their own keys). */
-  idTokens?: IdTokens;
+  /** Where Google's and Apple's public keys for checking sign-ins come from (tests give their own). */
+  fetchSignInKeys?: FetchKeys;
 }
 
 /** Server-side knowledge of where a connected player is. Never sent to other players. */
@@ -434,6 +441,7 @@ export function createApp(opts: AppOptions) {
   const http = createServer(app);
   const io = new Server(http, { cors: { origin: true } });
 
+  const appleAccess = opts.appleAccess ?? null;
   const publicConfig: ServerConfig = {
     gridLevel: L,
     chunkSize: CHUNK_SIZE,
@@ -446,7 +454,12 @@ export function createApp(opts: AppOptions) {
       google: opts.googleClientId ?? null,
       apple: opts.appleClientId ?? null,
     },
-    app: { minVersion: opts.minAppVersion ?? null, storeUrl: opts.appStoreUrl ?? null },
+    app: {
+      minVersion: opts.minAppVersion ?? null,
+      storeUrl: opts.appStoreUrl ?? null,
+      google: opts.googleIosClientId ?? null,
+      apple: appleAccess ? APP_BUNDLE_ID : null,
+    },
   };
   const n = 2 ** L;
   const maxChunk = n / CHUNK_SIZE;
@@ -474,7 +487,13 @@ export function createApp(opts: AppOptions) {
   /** Where links in emails lead: the site's address (in development, the address the request came to). */
   const siteUrl = (req: Request) =>
     opts.publicUrl ?? (opts.devLocationAllowed ? String(req.headers.origin ?? `${req.protocol}://${req.headers.host}`) : null);
-  const idTokens = opts.idTokens ?? new IdTokens({ google: opts.googleClientId, apple: opts.appleClientId });
+  const idTokens = new IdTokens(
+    {
+      google: [opts.googleClientId, opts.googleIosClientId],
+      apple: [opts.appleClientId, appleAccess && APP_BUNDLE_ID],
+    },
+    opts.fetchSignInKeys,
+  );
   /** How the player can sign in (sent to them only). */
   const accountOf = (id: number): Account => ({
     hasPassword: store.hasPassword(id),
@@ -872,7 +891,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- Google and Apple ----------
   /** Google and Apple accounts signing in for the first time, waiting for a username (by ticket). */
-  const newcomers = new Map<string, { id: Identity; until: number }>();
+  const newcomers = new Map<string, { id: Identity; until: number; apple: Promise<string | null> | null }>();
   const providerOf = (v: string): LoginProvider | null => (v === 'google' || v === 'apple' ? v : null);
   const nameFor = (id: Identity, hint: unknown) => {
     const from = (typeof hint === 'string' && hint.trim()) || id.name || id.email?.split('@')[0] || '';
@@ -913,6 +932,31 @@ export function createApp(opts: AppOptions) {
     }
   };
 
+  /**
+   * Signed in with Apple in the iPhone app: trades the one-time code that came with it for Apple's
+   * token for ending the connection one day (see apple.ts). Nobody waits for it, and signing in
+   * works without.
+   */
+  const appleToken = (id: Identity, code: unknown): Promise<string | null> | null => {
+    if (!appleAccess || id.provider !== 'apple' || id.audience !== APP_BUNDLE_ID) return null;
+    if (typeof code !== 'string' || !code || code.length > 2048) return null;
+    return appleAccess.exchange(id.audience, code).catch((e: Error) => {
+      console.warn(`[apple] could not get the token for disconnecting a player later: ${e.message}`);
+      return null;
+    });
+  };
+  const endAppleAccess = (clientId: string, token: string) =>
+    void appleAccess?.revoke(clientId, token).catch((e: Error) => console.warn(`[apple] could not disconnect a player: ${e.message}`));
+  /** Keeps that token with the account (or, if Apple no longer opens it by then, uses it at once). */
+  const keepAppleToken = (playerId: number, id: Identity, token: Promise<string | null> | null) =>
+    void token
+      ?.then((t) => {
+        if (!t) return;
+        if (store.playerByLogin(id.provider, id.subject)?.id === playerId) store.setAppleToken(playerId, id.subject, id.audience, t);
+        else endAppleAccess(id.audience, t);
+      })
+      .catch((e: Error) => console.warn(`[apple] ${e.message}`));
+
   /** A first sign-in with Google or Apple, with the username picked: makes the account. */
   app.post('/api/signin/finish', async (req, res) => {
     const pending = newcomers.get(String(req.body?.ticket ?? ''));
@@ -930,6 +974,7 @@ export function createApp(opts: AppOptions) {
     const already = store.playerByLogin(pending.id.provider, pending.id.subject);
     if (already) {
       newcomers.delete(String(req.body.ticket));
+      keepAppleToken(already.id, pending.id, pending.apple);
       return res.json(authResult(already, store.createSession(already.id)));
     }
     let p: ReturnType<Store['createPlayer']>;
@@ -943,6 +988,7 @@ export function createApp(opts: AppOptions) {
     newcomers.delete(String(req.body.ticket));
     if (!local) signupByIp.record(ip);
     store.addLogin(pending.id.provider, pending.id.subject, p.id);
+    keepAppleToken(p.id, pending.id, pending.apple);
     adoptEmail(p.id, pending.id.email);
     res.json({ ...authResult(p, p.token), created: true });
   });
@@ -957,12 +1003,16 @@ export function createApp(opts: AppOptions) {
       p = store.playerByEmail(id.email);
       if (p) store.addLogin(id.provider, id.subject, p.id);
     }
-    if (p) return res.json(authResult(p, store.createSession(p.id)) satisfies SignInReply);
+    const apple = appleToken(id, req.body?.code);
+    if (p) {
+      keepAppleToken(p.id, id, apple);
+      return res.json(authResult(p, store.createSession(p.id)) satisfies SignInReply);
+    }
     const now = Date.now();
     for (const [k, v] of newcomers) if (v.until < now) newcomers.delete(k);
     if (newcomers.size > 10_000) newcomers.clear(); // memory guard
     const ticket = newToken();
-    newcomers.set(ticket, { id, until: now + 15 * 60_000 });
+    newcomers.set(ticket, { id, until: now + 15 * 60_000, apple });
     res.json({ needsName: true, ticket, suggestion: nameFor(id, req.body?.name), email: id.email } satisfies SignInReply);
   });
 
@@ -976,6 +1026,7 @@ export function createApp(opts: AppOptions) {
     if (!store.addLogin(id.provider, id.subject, player.id)) {
       return res.status(409).json({ error: `That ${label} account already opens another paper.irl account.` });
     }
+    keepAppleToken(player.id, id, appleToken(id, req.body?.code));
     adoptEmail(player.id, id.email);
     accountChanged(player.id);
     res.json({ ok: true, account: accountOf(player.id) });
@@ -991,7 +1042,9 @@ export function createApp(opts: AppOptions) {
     if (!store.hasPassword(player.id) && !others.length) {
       return res.status(400).json({ error: 'Set a password first, so you can still log in.' });
     }
+    const connections = provider === 'apple' ? store.appleTokens(player.id) : [];
     store.removeLogin(player.id, provider);
+    for (const c of connections) endAppleAccess(c.clientId, c.token);
     accountChanged(player.id);
     res.json({ ok: true, account: accountOf(player.id) });
   });
@@ -1378,7 +1431,9 @@ export function createApp(opts: AppOptions) {
       const rooms = fillRooms(job.spans);
       if (rooms.length) io.to(rooms).emit('fillDone', { id: job.id }); // (no rooms would mean everyone)
     }
+    const connections = store.appleTokens(id);
     const erased = store.deletePlayer(id);
+    for (const c of connections) endAppleAccess(c.clientId, c.token);
     disconnectSessions(id);
     // Whoever watches those chunks sees them go.
     const byChunk = new Map<string, { cx: number; cy: number; at: number[] }>();

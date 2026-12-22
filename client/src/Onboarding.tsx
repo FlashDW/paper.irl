@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AuthResult, LoginProvider, ServerConfig } from '../../shared/protocol';
-import { api } from './api';
+import { api, type SignInProof } from './api';
 import { IconClose, Logo } from './icons';
 import { ProviderButtons } from './SignInButtons';
 import { isApp, SERVER } from './native';
@@ -88,9 +88,9 @@ export function Onboarding({
     }
   };
 
-  const withProvider = (provider: LoginProvider, idToken: string, given?: string) =>
+  const withProvider = (provider: LoginProvider, proof: SignInProof) =>
     run(async () => {
-      const r = await api.signIn(provider, idToken, given);
+      const r = await api.signIn(provider, proof);
       if ('needsName' in r) {
         setNewcomer({ ticket: r.ticket, provider, email: r.email });
         setName(r.suggestion);
@@ -146,7 +146,7 @@ export function Onboarding({
                 Log in
               </button>
             </div>
-            <ProviderButtons google={signIn.google} apple={signIn.apple} busy={busy} onToken={withProvider} onError={setError} />
+            <ProviderButtons google={signIn.google} apple={signIn.apple} busy={busy} onProof={withProvider} onError={setError} />
             <label className="field">
               <span>{view === 'login' && signIn.email ? 'Username or email' : 'Username'}</span>
               <input
@@ -179,9 +179,8 @@ export function Onboarding({
                 autoComplete={view === 'create' ? 'new-password' : 'current-password'}
               />
             </div>
-            {/* The app has no Google or Apple buttons (see App.tsx), so those players need a password. */}
-            {/* (It doesn't name Google or Apple: the app offers neither, see the App Store guide.) */}
-            {isApp && view === 'login' && (
+            {/* Without Google and Apple in the app (not set up on the server), those players need a password. */}
+            {isApp && !signIn.google && !signIn.apple && view === 'login' && (
               <p className="small muted modal-note">
                 Made your account on the website without a password? Set one in your profile there, then log in here
                 with your username and that password.{' '}
@@ -241,7 +240,9 @@ export function Onboarding({
             </p>
             <p className="small muted">
               No email on your account? Log in on a device where you're still logged in and add one in your profile, or
-              {isApp ? ' log in on the website another way, if your account has one.' : ' sign in with Google or Apple if you connected them.'}
+              {isApp && !signIn.google && !signIn.apple
+                ? ' log in on the website another way, if your account has one.'
+                : ' sign in with Google or Apple if you connected them.'}
             </p>
           </>
         )}

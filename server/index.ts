@@ -34,9 +34,24 @@ if (copyDatabaseOnce(LEGACY_DB_PATH, config.dbPath)) {
 const { logMailer, resendMailer } = await import('./mail.js');
 // Email goes through Resend when it is set up; in development the links are written to this log.
 const mailer = config.resendApiKey && config.mailFrom ? resendMailer(config.resendApiKey, config.mailFrom) : config.isProd ? null : logMailer;
+// Apple sign-in in the app: on once Apple takes the key (waiting for its answer a few seconds at most).
+const { APP_BUNDLE_ID, AppleAccess } = await import('./apple.js');
+let appleAccess = config.appleKey ? new AppleAccess(config.appleKey) : null;
+if (appleAccess) {
+  const answer = await Promise.race([appleAccess.works(APP_BUNDLE_ID), new Promise<true>((r) => setTimeout(() => r(true), 5000).unref())]);
+  if (!answer) {
+    appleAccess = null;
+    console.warn(
+      "Apple doesn't take the Sign in with Apple key, so Apple sign-in is off in the app. Check that APPLE_TEAM_ID, " +
+        'APPLE_KEY_ID and APPLE_PRIVATE_KEY belong together, that the key was made for Sign in with Apple (not the App ' +
+        `Store Connect one), and that Sign in with Apple is ticked for ${APP_BUNDLE_ID} at developer.apple.com.`,
+    );
+  }
+}
 const app = createApp({
   ...config,
   mailer,
+  appleAccess,
   hoodProvider: config.neighbourhoods ? overpassProvider() : null,
   ...(config.places && (({ place, shape }) => ({ placeProvider: place, shapeProvider: shape }))(nominatim())),
   staticDir: 'dist',
@@ -56,8 +71,18 @@ console.log(
       : config.resendApiKey && config.mailFrom
         ? 'off (set PUBLIC_URL, for the links in emails)'
         : 'off (set RESEND_API_KEY and MAIL_FROM)'
-  }, Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}`,
+  }, Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}; in the iPhone app: ` +
+    `Google ${config.googleIosClientId ? 'on' : 'off'}, Apple ${appleAccess ? 'on' : 'off'}`,
 );
+if (config.googleIosClientId && !config.googleIosClientId.endsWith('.apps.googleusercontent.com')) {
+  console.warn('GOOGLE_IOS_CLIENT_ID should end in .apps.googleusercontent.com: Google sign-in in the app may not work.');
+}
+if (!config.appleKey && (process.env.APPLE_TEAM_ID || process.env.APPLE_KEY_ID || process.env.APPLE_PRIVATE_KEY)) {
+  console.warn(
+    'Apple sign-in in the app is off: it needs APPLE_TEAM_ID and APPLE_KEY_ID (10 letters and digits each) and ' +
+      "APPLE_PRIVATE_KEY (the whole text of the key's .p8 file).",
+  );
+}
 const testers = config.locationTesters?.map((u) => u.trim()).filter(Boolean) ?? [`${OWNER.username} (the owner's account)`];
 if (testers.length) console.log(`Setting the location by hand is allowed for: ${testers.join(', ')}`);
 const admins = config.admins?.map((u) => u.trim()).filter(Boolean) ?? [`${OWNER.username} (the owner's account)`];

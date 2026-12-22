@@ -2,9 +2,10 @@ import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import type { LoginProvider } from './db.js';
 
 /**
- * Signing in with Google or Apple. The browser gets a signed ID token from Google's or Apple's own
- * sign-in window and sends it here; this checks it is genuine (signed with the provider's published
- * keys), meant for this game (its client id), and still valid, and says which account it is.
+ * Signing in with Google or Apple. The browser (or the iPhone app) gets a signed ID token from
+ * Google's or Apple's own sign-in window and sends it here; this checks it is genuine (signed with
+ * the provider's published keys), meant for this game (one of its client ids), and still valid, and
+ * says which account it is.
  */
 export interface Identity {
   provider: LoginProvider;
@@ -14,6 +15,8 @@ export interface Identity {
   email: string | null;
   /** A name to suggest for the username (Google only: Apple gives it to the browser, once). */
   name: string | null;
+  /** Which of this game's client ids it was made for: the website's or the app's. */
+  audience: string;
 }
 
 const ISSUERS: Record<LoginProvider, string[]> = {
@@ -54,18 +57,20 @@ export class IdTokens {
   private keys = new Map<LoginProvider, { byKid: Map<string, KeyObject>; at: number }>();
   private loading = new Map<LoginProvider, Promise<void>>();
 
+  private clientIds: Record<LoginProvider, string[]>;
+
   /**
-   * `clientIds`: this game's client id with each provider (Google: the OAuth client id; Apple: the
-   * Services ID). A provider without one is off.
+   * `clientIds`: this game's client ids with each provider: the website's (Google: the OAuth client
+   * id; Apple: the Services ID) and the iPhone app's (Google: its own OAuth client id; Apple: the
+   * app's bundle ID). A provider without any is off.
    */
   constructor(
-    private clientIds: Partial<Record<LoginProvider, string>>,
+    clientIds: Partial<Record<LoginProvider, string | (string | null | undefined)[]>>,
     private fetcher: FetchKeys = fetchKeys,
     private now: () => number = Date.now,
-  ) {}
-
-  enabled(provider: LoginProvider) {
-    return !!this.clientIds[provider];
+  ) {
+    const list = (v: string | (string | null | undefined)[] | undefined) => [v].flat().filter((id): id is string => !!id);
+    this.clientIds = { google: list(clientIds.google), apple: list(clientIds.apple) };
   }
 
   private async load(provider: LoginProvider) {
@@ -100,8 +105,8 @@ export class IdTokens {
 
   /** The account an ID token is for; throws SignInError if it isn't genuine, for this game, or valid. */
   async verify(provider: LoginProvider, token: unknown): Promise<Identity> {
-    const audience = this.clientIds[provider];
-    if (!audience) throw new SignInError(`Signing in with ${provider === 'google' ? 'Google' : 'Apple'} is not set up here.`);
+    const ours = this.clientIds[provider];
+    if (!ours.length) throw new SignInError(`Signing in with ${provider === 'google' ? 'Google' : 'Apple'} is not set up here.`);
     if (typeof token !== 'string' || token.length > 8192) throw new SignInError('That sign-in is not valid.');
     const [h, p, sig] = token.split('.');
     let header: Record<string, unknown>, claims: Record<string, unknown>;
@@ -123,7 +128,8 @@ export class IdTokens {
     }
     const now = this.now() / 1000;
     const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-    if (!ISSUERS[provider].includes(String(claims.iss)) || !aud.includes(audience)) throw new SignInError('That sign-in is not for this game.');
+    const audience = ours.find((id) => aud.includes(id));
+    if (!ISSUERS[provider].includes(String(claims.iss)) || !audience) throw new SignInError('That sign-in is not for this game.');
     if (typeof claims.exp !== 'number' || claims.exp < now - SKEW_S) throw new SignInError('That sign-in has expired. Try again.');
     if (typeof claims.iat === 'number' && claims.iat > now + SKEW_S) throw new SignInError('That sign-in is not valid.');
     if (typeof claims.sub !== 'string' || !claims.sub) throw new SignInError('That sign-in is not valid.');
@@ -131,6 +137,6 @@ export class IdTokens {
     const verified = claims.email_verified === true || claims.email_verified === 'true';
     const email = verified && typeof claims.email === 'string' && claims.email.length <= 254 ? claims.email : null;
     const name = provider === 'google' && typeof claims.name === 'string' ? claims.name : null;
-    return { provider, subject: claims.sub, email, name };
+    return { provider, subject: claims.sub, email, name, audience };
   }
 }

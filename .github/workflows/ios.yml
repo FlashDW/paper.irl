@@ -53,6 +53,11 @@ jobs:
           sudo xcode-select -s "$latest"
           xcodebuild -version
 
+      - name: Try out the app's Google sign-in code
+        run: |
+          swiftc ios/App/App/GoogleOAuth.swift ios/checks/main.swift -o "$RUNNER_TEMP/check-google"
+          "$RUNNER_TEMP/check-google"
+
       - name: Build the game's pages into the app
         env:
           # The simulator build's page says how its start is going (client/src/startupLog.ts),
@@ -172,6 +177,8 @@ jobs:
             echo "::error::The app's page never loaded."; failed=1
           elif ! grep -qE "To Native -> +SplashScreen hide" "$out/console.txt"; then
             echo "::error::The page loaded, but the game never came up."; failed=1
+          elif grep -q "Google and Apple sign-in: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find the app's Google and Apple sign-in (SignInPlugin.swift)."; failed=1
           elif [ -n "$metal" ]; then
             echo "::warning::The simulator's graphics gave out on GitHub's Mac (WebKit's GPU process lost the simulator's Metal service), so the screen stayed black or half drawn and the screenshots don't show the game. GitHub's Macs are virtual, with no real GPU: this isn't a fault in the app, whose page did start (see its [startup] lines)."
           elif [ -n "$logged" ] && [ "$(drawn)" != 1 ]; then
@@ -250,6 +257,16 @@ jobs:
           echo "paper.irl $VERSION (build $build), $bundle"
           sed -i '' -e "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $VERSION;/" \
             -e "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $build;/" ios/App/App.xcodeproj/project.pbxproj
+
+          # Sign in with Apple has to be on for the app at Apple, or signing fails with a riddle. (If
+          # Apple can't be asked, go on and see.)
+          id=$(app-store-connect bundle-ids list --bundle-id-identifier "$bundle" --strict-match-identifier --json 2> /dev/null \
+            | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8'))[0].id" 2> /dev/null || true)
+          if [ -n "$id" ] && can=$(app-store-connect bundle-ids capabilities "$id" --json 2> /dev/null) \
+              && ! printf '%s' "$can" | grep -q APPLE_ID_AUTH; then
+            echo "::error::Turn on Sign in with Apple for the app first: developer.apple.com/account/resources/identifiers/list, click paper irl, tick Sign in with Apple, Save (see docs/APP_STORE.md, step 8b)."
+            exit 1
+          fi
 
           keychain initialize
           app-store-connect fetch-signing-files "$bundle" --type IOS_APP_STORE --strict-match-identifier --create

@@ -1,4 +1,5 @@
 import { APP_VERSION_RE } from '../shared/protocol.js';
+import { readAppleKey } from './apple.js';
 import { defaultDbPath } from './storage.js';
 
 const env = process.env;
@@ -86,6 +87,13 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID?.trim() || undefined,
   /** Sign in with Apple: the Services ID (Apple Developer account). */
   appleClientId: env.APPLE_CLIENT_ID?.trim() || undefined,
+  /** Google in the iPhone app: its own OAuth client id (Google Cloud console, an "iOS" client). */
+  googleIosClientId: env.GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
+  /**
+   * Apple in the iPhone app: a "Sign in with Apple" key (Apple Developer account), which turns it on.
+   * It is what disconnects players from Apple when they delete their account (see apple.ts).
+   */
+  appleKey: readAppleKey(env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY) ?? undefined,
   /** Where players can ask about their data or have their account deleted (shown on /privacy). */
   contactEmail: env.CONTACT_EMAIL?.trim() || undefined,
   /**

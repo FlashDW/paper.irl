@@ -66,6 +66,16 @@ const post = (path: string, body: object, token?: string | null) =>
 type Area = { x0: number; y0: number; x1: number; y1: number };
 const box = (a: Area) => `x0=${a.x0}&y0=${a.y0}&x1=${a.x1}&y1=${a.y1}`;
 
+/** What Google or Apple give when a player signs in with them. */
+export interface SignInProof {
+  /** The signed ID token, which the server checks. */
+  token: string;
+  /** Apple in the iPhone app: a one-time code for the server (see server/apple.ts). */
+  code?: string;
+  /** Apple, the first time only: the player's name, to suggest a username. */
+  name?: string;
+}
+
 export const api = {
   config: () => request(`/api/config`).then((r) => json<ServerConfig>(r)),
   /** A new account; with an email, a link to confirm it is sent there. */
@@ -83,13 +93,13 @@ export const api = {
   setEmail: (token: string, email: string | null) =>
     post('/api/email', { email }, token).then((r) => json<{ ok: true; account: Account }>(r)),
   cancelEmail: (token: string) => post('/api/email/cancel', {}, token).then((r) => json<{ ok: true; account: Account }>(r)),
-  /** Sign in with a Google or Apple ID token. A first sign-in asks for a username (`needsName`). */
-  signIn: (provider: LoginProvider, idToken: string, name?: string) =>
-    post(`/api/signin/${provider}`, { token: idToken, ...(name ? { name } : {}) }).then((r) => json<SignInReply>(r)),
+  /** Sign in with Google or Apple. A first sign-in asks for a username (`needsName`). */
+  signIn: (provider: LoginProvider, proof: SignInProof) =>
+    post(`/api/signin/${provider}`, proof).then((r) => json<SignInReply>(r)),
   finishSignIn: (ticket: string, username: string) =>
     post('/api/signin/finish', { ticket, username }).then((r) => json<AuthResult>(r)),
-  linkLogin: (token: string, provider: LoginProvider, idToken: string) =>
-    post(`/api/signin/${provider}/link`, { token: idToken }, token).then((r) => json<{ ok: true; account: Account }>(r)),
+  linkLogin: (token: string, provider: LoginProvider, proof: SignInProof) =>
+    post(`/api/signin/${provider}/link`, proof, token).then((r) => json<{ ok: true; account: Account }>(r)),
   unlinkLogin: (token: string, provider: LoginProvider) =>
     post(`/api/signin/${provider}/unlink`, {}, token).then((r) => json<{ ok: true; account: Account }>(r)),
   logout: (token: string) => post('/api/logout', {}, token).catch(() => undefined),

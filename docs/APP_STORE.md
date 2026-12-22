@@ -18,12 +18,12 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   [help page](https://paper-irl.up.railway.app/support); the privacy manifest; the text
   iPhones show when asking for location; and the export answer (the app uses no encryption beyond
   HTTPS, so you're never asked about it).
-- **Sign-in** in the app is username and password. The Google and Apple buttons are hidden there:
-  they'd need to be built natively for the app, and Apple's rules say an app with Google sign-in
-  must offer Sign in with Apple too. Someone who made their account with Google on the website can
-  give it a password in their profile there, then log in to the app with their username (the app's
-  Log in tab says so, with a link to the website, without naming Google or Apple, so the app never
-  looks as if it offered them).
+- **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
+  Google**. The last two show once you've set them up (step 8b), and open the same accounts as on
+  the website. Turn both on or neither: Apple's rules (4.8) want an app with Google sign-in to offer
+  an option as private as Apple's own. Until then, someone who made their account with Google on the
+  website can give it a password in their profile there and log in with that (the app's Log in tab
+  says so).
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
   closes by itself, never finishes drawing its map or doesn't show the sign-up card shows up as a
@@ -51,7 +51,7 @@ couple of days.
 - Description: `paper irl`, with a space (Apple allows no full stop or other symbols in this box; players
   never see it)
 - Bundle ID: **Explicit**, `io.github.flashdw.paperirl`
-- Capabilities: leave them all off.
+- Capabilities: tick **Sign in with Apple** and leave the rest off.
 
 Continue → Register. (This ID can't change once the app is uploaded. To use another one, change
 `appId` in `capacitor.config.json` and both `PRODUCT_BUNDLE_IDENTIFIER` lines in
@@ -153,6 +153,51 @@ computer, the website shows it growing every 10 seconds or so. Then unlock the p
 what was drawn meanwhile, and a message sums it up. Tap Stop: the blue bubble goes. Do this once
 before submitting, and record it (see the review notes in step 9).
 
+## 8b. Google and Apple sign-in
+
+Until this is done the app has only usernames and passwords. Do both, then upload again.
+
+**Google.** In the same Google Cloud project as the website's sign-in, open
+[Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients) → **Create client**:
+
+- Application type: **iOS**
+- Name: `paper.irl app`
+- Bundle ID: `io.github.flashdw.paperirl` (leave the App Store ID and Team ID empty)
+
+Copy its **Client ID** (it ends in `.apps.googleusercontent.com`). Under
+[Audience](https://console.cloud.google.com/auth/audience), the publishing status should be **In
+production**; while it says *Testing*, only the test users listed there can sign in.
+
+**Apple.** Three things from your developer account:
+
+1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **paper irl** →
+   tick **Sign in with Apple** → **Save** → Confirm. (It warns that profiles stop working. That's
+   fine: the next upload makes a new one.)
+2. [Keys](https://developer.apple.com/account/resources/authkeys/list) → **+** → name `paper irl
+   sign in` → tick **Sign in with Apple** → **Configure** → primary App ID **paper irl** → Save →
+   Continue → Register → **Download** the `.p8` file (you can only do that once) and copy the **Key
+   ID**. This is a different key from step 4's, though both files are called `AuthKey_….p8`: the Key
+   ID is in the name.
+3. Your **Team ID**: 10 letters and digits, under **Membership details** on
+   [your account page](https://developer.apple.com/account).
+
+**Railway.** Your service → **Variables** → **New Variable**, four times, then **Deploy**:
+
+| Name                   | Value                                                      |
+| ---------------------- | ---------------------------------------------------------- |
+| `GOOGLE_IOS_CLIENT_ID` | the iOS client ID from Google                              |
+| `APPLE_TEAM_ID`        | your Team ID                                               |
+| `APPLE_KEY_ID`         | the new key's Key ID                                       |
+| `APPLE_PRIVATE_KEY`    | everything in the new key's `.p8` file (open with Notepad) |
+
+Never put the `.p8` file's text anywhere else. The server tries the key when it starts: if Apple
+doesn't take it, the app has no Apple button, and the deploy's log says what to check.
+
+Then **upload again** (step 7, same version) and update the app in TestFlight. Check: making an
+account with each button, logging out and in again, connecting one to an account you already have
+(profile → Logging in), and deleting a test account made with Apple: paper.irl should then be gone
+from your iPhone's **Settings → your name → Sign in with Apple**.
+
 ## 9. The App Store page
 
 App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
@@ -217,7 +262,8 @@ type below, the use is **App Functionality**, it **is linked** to the player, an
 for tracking**:
 
 - Location → **Precise Location** (drawing where you go)
-- Contact Info → **Email Address** (only if a player adds one: sign-in and password reset)
+- Contact Info → **Email Address** (only if a player adds one, or signs in with Google or Apple:
+  sign-in and password reset)
 - Identifiers → **User ID** (the account)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
   (reports about players)
@@ -256,6 +302,9 @@ for tracking**:
   TEST). Tick it, tap "Move here" to put yourself at the center of the map, tap Start drawing, then
   use the arrows to walk one pixel at a time. Going around a square and back to the start closes a
   loop and fills it in.
+
+  Besides a username and password, players can sign up with Sign in with Apple or Google. Deleting
+  an account made with Apple also revokes its Sign in with Apple token.
 
   Players can report or block another player from their profile (tap a name on the leaderboard).
   The account owner reviews reports daily and can rename or remove players. Account deletion is at

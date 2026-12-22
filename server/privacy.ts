@@ -4,7 +4,7 @@
  * contact address set in CONTACT_EMAIL. Keep it true to what the code does when that changes.
  */
 
-const UPDATED = 'December 18, 2026';
+const UPDATED = 'December 22, 2026';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -76,7 +76,9 @@ the app doesn't use your location in the background.</p>
     day (confirming) or an hour (resetting a password).</li>
   <li><strong>Google or Apple, if you sign in with them:</strong> the ID they give your account, so
     they can open it again, and the email they say is verified (which becomes your account's email if
-    it doesn't have one). The name they share is only used to suggest a username, and isn't kept.</li>
+    it doesn't have one). The name they share is only used to suggest a username, and isn't kept.
+    If you sign in with Apple in the iPhone app, also a token Apple gives the game for ending that
+    connection, which is used when you delete your account or disconnect Apple.</li>
   <li><strong>Your devices:</strong> one login token per device, stored only as a hash.</li>
   <li><strong>What you draw:</strong> the pixels you color, with your account and the time, and how
     many pixels you hold in each area of about 1 km by the hour you colored them. This is how your
@@ -101,7 +103,8 @@ sets no tracking cookies.</p>
 <ul>
   <li><strong>Railway</strong> hosts the game and stores its database.</li>
   <li><strong>Google and Apple</strong>, only if you choose to sign in with them. When those buttons
-    are shown, the sign-up screen loads them from Google and Apple, which may set their own cookies.
+    are shown on the website, the sign-up screen loads them from Google and Apple, which may set their
+    own cookies. The iPhone app loads nothing from them until you tap one.
     Their privacy policies apply to what they handle.</li>
   <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
@@ -115,7 +118,8 @@ sets no tracking cookies.</p>
 <p>Your account and what you've drawn are kept while your account exists. You can remove your email
 and disconnect Google or Apple at any time in your profile, under Logging in.</p>
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
-it straight away: your username, password, email, Google and Apple sign-ins, signed-in devices,
+it straight away: your username, password, email, Google and Apple sign-ins (if you signed in with
+Apple in the iPhone app, Apple is told to disconnect the game from your account), signed-in devices,
 achievements and counts are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data
 are replaced as they age: what was deleted is gone from them within 30 days. To ask about your data,

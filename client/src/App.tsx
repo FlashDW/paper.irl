@@ -56,6 +56,7 @@ import {
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
 import { APP_VERSION, appReady, buzz, isApp, keepScreenOn, SERVER } from './native';
 import { startupMark } from './startupLog';
+import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
@@ -306,12 +307,12 @@ export function App() {
         (c) => {
           if (stopped) return;
           startupMark('server answered');
+          startupMark(`the app's Google and Apple sign-in: ${canSignInInApp ? 'there' : 'missing'}`);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
           const old = updateNeeded(c);
           if (old) return setOutdated(old);
-          // The Google and Apple buttons are for web pages: the app offers the other ways in.
-          setConfig(isApp ? { ...c, signIn: { ...c.signIn, google: null, apple: null } } : c);
+          setConfig(forThisDevice(c));
         },
         () => {
           if (stopped) return;

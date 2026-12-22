@@ -104,7 +104,7 @@ export const MAP_RESET = 2;
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'email_links', 'reports'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -241,6 +241,16 @@ const SCHEMA = `
     player_id  INTEGER NOT NULL REFERENCES players(id),
     created_at INTEGER NOT NULL,
     PRIMARY KEY (provider, subject)
+  ) WITHOUT ROWID;
+  -- For players who signed in with Apple in the iPhone app: Apple's token for ending that connection
+  -- when they delete their account or disconnect Apple (see server/apple.ts), and the client id it is
+  -- for. It is no use to anyone without the game's own Apple key.
+  CREATE TABLE IF NOT EXISTS apple_tokens (
+    player_id INTEGER NOT NULL REFERENCES players(id),
+    subject   TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    token     TEXT NOT NULL,
+    PRIMARY KEY (player_id, subject)
   ) WITHOUT ROWID;
   -- Players reported by other players, for the game's owner to look at (one report per player and
   -- reporter: reporting again replaces it). reason: 'name', 'cheating' or 'other'; note: their words.
@@ -388,6 +398,10 @@ export class Store {
       playerByLogin: p('SELECT pl.id, pl.username, pl.team FROM logins l JOIN players pl ON pl.id = l.player_id WHERE l.provider = ? AND l.subject = ?'),
       addLogin: p('INSERT INTO logins (provider, subject, player_id, created_at) VALUES (?, ?, ?, ?)'),
       removeLogin: p('DELETE FROM logins WHERE player_id = ? AND provider = ?'),
+      appleTokens: p('SELECT client_id AS clientId, token FROM apple_tokens WHERE player_id = ?'),
+      setAppleToken: p(`INSERT INTO apple_tokens (player_id, subject, client_id, token) VALUES (?, ?, ?, ?)
+                        ON CONFLICT (player_id, subject) DO UPDATE SET client_id = excluded.client_id, token = excluded.token`),
+      dropAppleTokens: p('DELETE FROM apple_tokens WHERE player_id = ?'),
       addLink: p('INSERT INTO email_links (token, player_id, kind, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)'),
       dropLinks: p('DELETE FROM email_links WHERE player_id = ? AND kind = ?'),
       dropOldLinks: p('DELETE FROM email_links WHERE expires_at < ?'),
@@ -841,6 +855,16 @@ export class Store {
 
   removeLogin(playerId: number, provider: LoginProvider) {
     this.q.removeLogin.run(playerId, provider);
+    if (provider === 'apple') this.q.dropAppleTokens.run(playerId);
+  }
+
+  /** Apple's tokens for ending this player's connection with Apple (see apple.ts). */
+  appleTokens(playerId: number): { clientId: string; token: string }[] {
+    return this.q.appleTokens.all(playerId) as { clientId: string; token: string }[];
+  }
+
+  setAppleToken(playerId: number, subject: string, clientId: string, token: string) {
+    this.q.setAppleToken.run(playerId, subject, clientId, token);
   }
 
   /**

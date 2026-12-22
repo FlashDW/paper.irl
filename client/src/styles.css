@@ -199,12 +199,14 @@ button:disabled { cursor: default; }
 .providers { display: flex; flex-direction: column; gap: 10px; }
 .providers.busy, .login-connect.busy { opacity: 0.5; pointer-events: none; }
 .gsi-btn { min-height: 44px; display: flex; justify-content: center; color-scheme: light; }
-.apple-btn {
+.apple-btn, .google-btn {
   height: 44px; width: 100%; border-radius: 22px; background: #000; color: #fff; display: flex; align-items: center;
   justify-content: center; gap: 8px; font-size: 15px; font-weight: 500; letter-spacing: 0.005em;
 }
+/* (Google's colors for a light button: white, #747775 around it and #1f1f1f text.) */
+.google-btn { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
 .apple-btn svg { margin-top: -2px; }
-.apple-btn:disabled { opacity: 0.6; }
+.apple-btn:disabled, .google-btn:disabled { opacity: 0.6; }
 .provider-failed { margin: 0; text-align: center; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12.5px; margin: -2px 0; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }

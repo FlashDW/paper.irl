@@ -277,6 +277,14 @@ window instead of being sent.
    Communication**.
 3. In Railway add `APPLE_CLIENT_ID` (the Services ID).
 
+**In the iPhone app** the two buttons have settings of their own, `GOOGLE_IOS_CLIENT_ID` and
+`APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`: step 8b of
+[docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. They open the same accounts as the
+website's. Apple's key is also what tells Apple to disconnect a player who deletes their account
+(Apple asks for that; see `server/apple.ts`). When the server starts it checks that Apple takes the
+key, and leaves the app's Apple button off if it doesn't; the `Sign-in:` line in the log says which
+buttons are on, and `/api/config` too (`app`).
+
 **Other hosts:** the `Dockerfile` runs anywhere that keeps a disk (Fly.io, Render with a paid
 instance and a disk, a VPS). Point `DB_PATH` at the disk, run a single instance (the database is
 one SQLite file), and set `CLIENT_IP_HEADER` to the header your host's proxy sets to the visitor's

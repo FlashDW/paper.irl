@@ -1,10 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.js';
+import { APP_BUNDLE_ID, AppleAccess, readAppleKey } from '../server/apple.js';
 import { IdTokens, type Jwk } from '../server/oauth.js';
 import type { Mail } from '../server/mail.js';
 import type { PlayerStats, ServerConfig } from '../shared/protocol.js';
@@ -30,6 +31,38 @@ const gToken = (sub: string, extra: Record<string, unknown> = {}) =>
   idToken({ iss: 'https://accounts.google.com', aud: 'g-client', sub, ...extra });
 const aToken = (sub: string, extra: Record<string, unknown> = {}) =>
   idToken({ iss: 'https://appleid.apple.com', aud: 'a-services', sub, ...extra }, apple.privateKey, { alg: 'RS256', kid: 'a1' });
+
+// A stand-in for the part of Apple that trades codes for tokens and ends connections, and the game's
+// key with it (as the .p8 file Apple gives).
+const appleKey = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const p8 = appleKey.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+const asked: { path: string; form: Record<string, string> }[] = [];
+let appleSays: (path: string) => { status: number; body?: object } = () => ({ status: 200 });
+const appleAccess = new AppleAccess(
+  readAppleKey('TEAM123456', 'KEY1234567', p8)!,
+  async (to, init) => {
+    const u = new URL(to);
+    assert.equal(u.origin, 'https://appleid.apple.com');
+    const form = Object.fromEntries(new URLSearchParams(String(init.body)));
+    asked.push({ path: u.pathname, form });
+    const { status, body } = appleSays(u.pathname);
+    if (!status) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify(body ?? (u.pathname === '/auth/token' ? { refresh_token: `r-${form.code}` } : {})), { status });
+  },
+  [20, 20],
+);
+/** Waits (briefly) for something the server does after it has answered. */
+const until = async (what: string, ok: () => boolean) => {
+  for (let i = 0; !ok(); i++) {
+    assert.ok(i < 200, `still waiting: ${what}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+};
+/** What Apple was asked, without the proof of who is asking. */
+const askedFor = (path: string) =>
+  asked.filter((a) => a.path === path).map(({ form: { client_secret: _, ...rest } }) => rest);
+/** An Apple ID token as the iPhone app gets it. */
+const appToken = (sub: string, extra: Record<string, unknown> = {}) => aToken(sub, { aud: APP_BUNDLE_ID, ...extra });
 
 const mails: Mail[] = [];
 let failMail = false;
@@ -57,8 +90,10 @@ before(async () => {
     },
     googleClientId: 'g-client',
     appleClientId: 'a-services',
+    googleIosClientId: 'g-ios',
+    appleAccess,
     contactEmail: 'help@paperirl.test',
-    idTokens: new IdTokens({ google: 'g-client', apple: 'a-services' }, fetchKeys),
+    fetchSignInKeys: fetchKeys,
   });
   url = `http://localhost:${await app.listen()}`;
 });
@@ -87,7 +122,7 @@ const lastLink = (kind: 'confirm' | 'reset') => {
 test('ID tokens: genuine ones for this game pass; forged, foreign, expired or unsigned ones do not', async () => {
   const ids = new IdTokens({ google: 'g-client', apple: 'a-services' }, fetchKeys);
   assert.deepEqual(await ids.verify('google', gToken('111', { email: 'ann@example.com', email_verified: true, name: 'Ann Lee' })), {
-    provider: 'google', subject: '111', email: 'ann@example.com', name: 'Ann Lee',
+    provider: 'google', subject: '111', email: 'ann@example.com', name: 'Ann Lee', audience: 'g-client',
   });
   // Apple says "true" as a string; an unconfirmed email is not taken.
   assert.equal((await ids.verify('apple', aToken('a-9', { email: 'x@privaterelay.appleid.com', email_verified: 'true' }))).email, 'x@privaterelay.appleid.com');
@@ -108,6 +143,12 @@ test('ID tokens: genuine ones for this game pass; forged, foreign, expired or un
   await later.verify('google', gToken('1'));
   assert.equal((await later.verify('google', idToken({ iss: 'accounts.google.com', aud: 'g-client', sub: '2' }, rotated.privateKey, { alg: 'RS256', kid: 'g2' }))).subject, '2');
   assert.ok(keyFetches.length > before);
+  // The website and the app each have a client id: either is this game.
+  const both = new IdTokens({ google: ['g-client', 'g-ios'], apple: [undefined, null] }, fetchKeys);
+  assert.equal((await both.verify('google', gToken('1'))).audience, 'g-client');
+  assert.equal((await both.verify('google', gToken('1', { aud: 'g-ios' }))).audience, 'g-ios');
+  await assert.rejects(both.verify('google', gToken('1', { aud: 'g-other' })), /not for this game/);
+  await assert.rejects(both.verify('apple', aToken('1')), /not set up/);
   // Off without a client id.
   await assert.rejects(new IdTokens({}, fetchKeys).verify('apple', aToken('1')), /not set up/);
 });
@@ -130,7 +171,11 @@ test('with email on, the help page sends players who forgot their password to th
 test('the server says which ways to sign in are set up', async () => {
   const c = (await (await fetch(`${url}/api/config`)).json()) as ServerConfig;
   assert.deepEqual(c.signIn, { email: true, google: 'g-client', apple: 'a-services' });
-  assert.deepEqual(c.app, { minVersion: null, storeUrl: null }, 'unless the server says otherwise, every app version plays');
+  assert.deepEqual(
+    c.app,
+    { minVersion: null, storeUrl: null, google: 'g-ios', apple: APP_BUNDLE_ID },
+    'unless the server says otherwise, every app version plays',
+  );
 });
 
 test('an email given at sign-up is confirmed by a link, then logs in and resets a forgotten password', async () => {
@@ -278,4 +323,126 @@ test('a Google account with the confirmed email of an existing player opens that
   const s = await post('/api/signin/google', { token: gToken('g-201', { email: 'pro2@example.com', email_verified: false }) });
   assert.equal(s.body.needsName, true);
   assert.equal(s.body.suggestion, 'player');
+});
+
+test('the app signs in with its own client ids, and opens the same accounts as the website', async () => {
+  const first = await post('/api/signin/google', { token: gToken('g-300', { aud: 'g-ios', name: 'Ira' }) });
+  const made = await post('/api/signin/finish', { ticket: first.body.ticket, username: 'ira' });
+  assert.equal(made.body.created, true);
+  assert.equal((await post('/api/signin/google', { token: gToken('g-300') })).body.username, 'ira', 'on the website');
+  assert.equal((await post('/api/signin/apple/link', { token: appToken('a-300') }, made.body.token)).status, 200);
+  assert.equal((await post('/api/signin/apple', { token: appToken('a-300') })).body.username, 'ira');
+  assert.equal((await post('/api/signin/apple', { token: aToken('a-300') })).body.username, 'ira', 'on the website');
+  assert.equal((await post('/api/signin/apple', { token: aToken('a-300', { aud: 'io.github.someone.else' }) })).status, 401);
+});
+
+test('deleting an account made with Apple in the app disconnects it from Apple', async () => {
+  asked.length = 0;
+  const first = await post('/api/signin/apple', { token: appToken('a-400'), code: 'c1/+ =&x', name: 'Mo Wren' });
+  assert.equal(first.body.suggestion, 'MoWren');
+  const made = await post('/api/signin/finish', { ticket: first.body.ticket, username: 'mowren' });
+  const id = app.store.playerByName('mowren')!.id;
+  await until("Apple's token is kept", () => app.store.appleTokens(id).length === 1);
+  assert.deepEqual(app.store.appleTokens(id).map((t) => ({ ...t })), [{ clientId: APP_BUNDLE_ID, token: 'r-c1/+ =&x' }]);
+  assert.deepEqual(askedFor('/auth/token'), [{ client_id: APP_BUNDLE_ID, grant_type: 'authorization_code', code: 'c1/+ =&x' }]);
+  // Who asks is proven with the game's key.
+  const [h, p, sig] = asked[0].form.client_secret.split('.');
+  assert.ok(verify('sha256', Buffer.from(`${h}.${p}`), { key: appleKey.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')));
+  assert.deepEqual(JSON.parse(Buffer.from(h, 'base64url').toString()), { alg: 'ES256', kid: 'KEY1234567' });
+  const { iat, exp, ...claims } = JSON.parse(Buffer.from(p, 'base64url').toString());
+  assert.deepEqual(claims, { iss: 'TEAM123456', aud: 'https://appleid.apple.com', sub: APP_BUNDLE_ID });
+  assert.ok(Math.abs(iat - Date.now() / 1000) < 10 && exp > iat && exp - iat <= 600);
+  // Signing in again: the newer token replaces it.
+  await post('/api/signin/apple', { token: appToken('a-400'), code: 'c2' });
+  await until('the newer token is kept', () => app.store.appleTokens(id)[0].token === 'r-c2');
+  assert.equal(askedFor('/auth/revoke').length, 0);
+  assert.equal((await post('/api/account/delete', { username: 'mowren' }, made.body.token)).status, 200);
+  await until('Apple is told', () => askedFor('/auth/revoke').length === 1);
+  assert.deepEqual(askedFor('/auth/revoke'), [{ client_id: APP_BUNDLE_ID, token: 'r-c2', token_type_hint: 'refresh_token' }]);
+  assert.deepEqual(app.store.appleTokens(id), []);
+});
+
+test('disconnecting Apple in the profile disconnects it at Apple too', async () => {
+  asked.length = 0;
+  const { body } = await post('/api/register', { username: 'unlinker', password: 'secret123' });
+  const id = app.store.playerByName('unlinker')!.id;
+  assert.equal((await post('/api/signin/apple/link', { token: appToken('a-500'), code: 'c5' }, body.token)).status, 200);
+  await until("Apple's token is kept", () => app.store.appleTokens(id).length === 1);
+  // Someone else's Apple account can't be connected, and its code isn't used.
+  const other = await post('/api/register', { username: 'unlinker2', password: 'secret123' });
+  assert.equal((await post('/api/signin/apple/link', { token: appToken('a-500'), code: 'c6' }, other.body.token)).status, 409);
+  assert.equal(askedFor('/auth/token').length, 1);
+  assert.equal((await post('/api/signin/apple/unlink', {}, body.token)).status, 200);
+  await until('Apple is told', () => askedFor('/auth/revoke').length === 1);
+  assert.equal(askedFor('/auth/revoke')[0].token, 'r-c5');
+  assert.deepEqual(app.store.appleTokens(id), []);
+});
+
+test('signing in and deleting an account work while Apple is unreachable or says no; Apple is told later', async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    asked.length = 0;
+    // No token to be had: signed in all the same, with nothing to end later.
+    appleSays = () => ({ status: 400, body: { error: 'invalid_grant' } });
+    const first = await post('/api/signin/apple', { token: appToken('a-600'), code: 'used' });
+    const made = await post('/api/signin/finish', { ticket: first.body.ticket, username: 'offapple' });
+    assert.equal(made.body.created, true);
+    const id = app.store.playerByName('offapple')!.id;
+    assert.deepEqual(app.store.appleTokens(id), []);
+    // Signed in on the website, or with something that isn't a code: nothing is asked of Apple.
+    asked.length = 0;
+    await post('/api/signin/apple', { token: aToken('a-600'), code: 'web' });
+    await post('/api/signin/apple', { token: appToken('a-600'), code: { not: 'text' } });
+    await post('/api/signin/apple', { token: appToken('a-600') });
+    assert.equal(asked.length, 0);
+    appleSays = () => ({ status: 200 });
+    await post('/api/signin/apple', { token: appToken('a-600'), code: 'c7' });
+    await until("Apple's token is kept", () => app.store.appleTokens(id).length === 1);
+    // Unreachable, then out of order, then back.
+    let tries = 0;
+    appleSays = (path) => (path === '/auth/revoke' ? { status: [0, 503, 200][tries++] ?? 200 } : { status: 200 });
+    assert.equal((await post('/api/account/delete', { username: 'offapple' }, made.body.token)).status, 200);
+    await until('Apple is told in the end', () => tries === 3);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(tries, 3);
+    // Told no: asking again wouldn't help.
+    appleSays = () => ({ status: 400, body: { error: 'invalid_client' } });
+    asked.length = 0;
+    await assert.rejects(appleAccess.revoke(APP_BUNDLE_ID, 'x'), /HTTP 400 invalid_client/);
+    assert.equal(asked.length, 1);
+    // At the start, the server asks Apple whether it takes the key.
+    assert.equal(await appleAccess.works(APP_BUNDLE_ID), false, 'the wrong key');
+    appleSays = () => ({ status: 400, body: { error: 'invalid_grant' } });
+    assert.equal(await appleAccess.works(APP_BUNDLE_ID), true, "only the made-up code isn't taken");
+    appleSays = () => ({ status: 0 });
+    assert.equal(await appleAccess.works(APP_BUNDLE_ID), true, "can't tell");
+  } finally {
+    console.warn = warn;
+    appleSays = () => ({ status: 200 });
+  }
+});
+
+test("the game's Apple key is read however its lines came through pasting, and nothing else is taken for one", () => {
+  const read = (text?: string, team = 'TEAM123456', id = 'KEY1234567') => readAppleKey(team, id, text);
+  const same = (text: string) => assert.ok(read(text)?.key.equals(appleKey.privateKey), JSON.stringify(text));
+  same(p8);
+  same(p8.trim().replace(/\n/g, '\r\n'));
+  same(p8.replace(/\n/g, ' '));
+  same(p8.replace(/\n/g, ''));
+  same(p8.replace(/\n/g, '\\n'));
+  same(`"${p8}"`);
+  same(p8.replace(/-----[A-Z ]+-----\n/g, ''));
+  assert.deepEqual([read(p8)!.teamId, read(p8, ' TEAM123456 ', 'KEY1234567\n')!.keyId], ['TEAM123456', 'KEY1234567']);
+  for (const bad of [undefined, '', 'hello', p8.slice(0, 80), google.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string]) assert.equal(read(bad), null);
+  assert.equal(read(generateKeyPairSync('ec', { namedCurve: 'secp384r1' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) as string), null);
+  assert.equal(read(p8, 'My Team'), null);
+  assert.equal(read(p8, 'TEAM123456', ''), null);
+});
+
+test("the app's bundle ID is the same everywhere", () => {
+  const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.equal(JSON.parse(file('capacitor.config.json')).appId, APP_BUNDLE_ID);
+  const ids = [...file('ios/App/App.xcodeproj/project.pbxproj').matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
+  assert.deepEqual(ids, [APP_BUNDLE_ID, APP_BUNDLE_ID]);
 });
