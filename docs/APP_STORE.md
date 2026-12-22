@@ -48,7 +48,8 @@ couple of days.
 [Certificates, Identifiers & Profiles → Identifiers](https://developer.apple.com/account/resources/identifiers/list)
 → **+** → **App IDs** → **App** → Continue:
 
-- Description: `paper.irl`
+- Description: `paper irl`, with a space (Apple allows no full stop or other symbols in this box; players
+  never see it)
 - Bundle ID: **Explicit**, `io.github.flashdw.paperirl`
 - Capabilities: leave them all off.
 
