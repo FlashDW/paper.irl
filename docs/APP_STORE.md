@@ -160,9 +160,11 @@ App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and
 
 **Screenshots** (3 to 10, upright): Apple needs the 6.9-inch size, **1320 × 2868** pixels, and
 makes the smaller sizes from it. Take screenshots on your iPhone while playing (side button +
-volume up), copy them to your computer into one folder, and run
+volume up), copy them to your computer into one folder, and run (in the game's folder; the first
+line is only needed once)
 
 ```
+npm install
 npm run ios:screenshots -- "C:\path\to\the\folder"
 ```
 
@@ -231,7 +233,10 @@ for tracking**:
   while drawing is on), and Apple looks closely at apps that do: reviewers often ask to see it.
   Record one on your walk from step 8: start a screen recording (Control Center → the record
   button), open paper.irl, tap Start drawing, lock the phone, walk for a minute or two, unlock it
-  (the recording shows the trail drawn meanwhile), tap Stop, and stop the recording. Add it under
+  (the recording shows the trail drawn meanwhile), tap Stop, and stop the recording. Some iPhones
+  stop a screen recording when they lock, so try it at home first: start one, lock the phone for ten
+  seconds, unlock it, and see if it's still recording. If it isn't, open another app instead of
+  locking the phone (that's background location too), or have someone film the phone. Add it under
   **App Review Information → Attachment**, or upload it somewhere and put the link in the notes.
 - Notes:
 
