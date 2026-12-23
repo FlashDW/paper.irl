@@ -2,15 +2,18 @@
 //
 //   npm run ios:screenshots -- "C:\path\to\the\folder"
 //
-// Apple wants the 6.9-inch size, exactly 1320 × 2868 pixels, upright. Every .png in the folder is
-// scaled to cover that size (keeping its shape) and centred, trimming the few pixels that don't
-// fit, and saved without transparency in a "For the App Store" folder inside it.
+// Apple wants exact sizes: 1206 × 2622 pixels ("iPhone with Dynamic Island, medium display", the one
+// it requires) and, for the biggest iPhones, 1320 × 2868 ("large display"). Every .png in the folder
+// is scaled to cover each size (keeping its shape) and centred, trimming the few pixels that don't
+// fit, and saved without transparency in a "For the App Store" folder inside it, one folder a size.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 
-const W = 1320;
-const H = 2868;
+const SIZES = [
+  { name: 'medium', W: 1206, H: 2622 },
+  { name: 'large', W: 1320, H: 2868 },
+];
 
 const dir = process.argv[2];
 if (!dir) {
@@ -31,10 +34,11 @@ if (!names.length) {
   process.exit(1);
 }
 const out = join(dir, 'For the App Store');
-mkdirSync(out, { recursive: true });
+const folder = (size) => join(out, `${size.name} (${size.W} x ${size.H})`);
+for (const size of SIZES) mkdirSync(folder(size), { recursive: true });
 
 /** The picture scaled by `s` and cropped to W × H around its centre, as RGBA. */
-function fit(src, s) {
+function fit(src, s, { W, H }) {
   const dst = Buffer.alloc(W * H * 4);
   const offX = (src.width * s - W) / 2;
   const offY = (src.height * s - H) / 2;
@@ -86,13 +90,15 @@ for (const name of names) {
     console.log(`  skipped ${name}: it's sideways (${src.width} × ${src.height}); the game is played upright`);
     continue;
   }
-  const s = Math.max(W / src.width, H / src.height);
-  const png = new PNG({ width: W, height: H });
-  png.data = fit(src, s);
-  // No transparency: App Store screenshots are flat RGB.
-  writeFileSync(join(out, name), PNG.sync.write(png, { colorType: 2, bgColor: { red: 255, green: 255, blue: 255 } }));
-  console.log(`  ${name}: ${src.width} × ${src.height} → ${W} × ${H}`);
+  for (const size of SIZES) {
+    const { W, H } = size;
+    const png = new PNG({ width: W, height: H });
+    png.data = fit(src, Math.max(W / src.width, H / src.height), size);
+    // No transparency: App Store screenshots are flat RGB.
+    writeFileSync(join(folder(size), name), PNG.sync.write(png, { colorType: 2, bgColor: { red: 255, green: 255, blue: 255 } }));
+  }
+  console.log(`  ${name}: ${src.width} × ${src.height} → ${SIZES.map(({ W, H }) => `${W} × ${H}`).join(' and ')}`);
   made++;
 }
 for (const name of others) console.log(`  skipped ${name}: only .png pictures (iPhone screenshots are .png; copy the originals)`);
-console.log(made ? `\n${made} screenshot${made === 1 ? '' : 's'} ready in ${out}` : '\nNo screenshots were made.');
+console.log(made ? `\n${made} screenshot${made === 1 ? '' : 's'} ready, in both sizes, in ${out}` : '\nNo screenshots were made.');

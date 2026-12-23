@@ -205,20 +205,24 @@ from your iPhone's **Settings → your name → Sign in with Apple**.
 App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
 **Pricing and Availability**, **App Privacy** on the left).
 
-**Screenshots** (3 to 10, upright): Apple needs the 6.9-inch size, **1320 × 2868** pixels, and
-makes the smaller sizes from it. Take screenshots on your iPhone while playing (side button +
-volume up), copy them to your computer into one folder, and run (in the game's folder; the first
-line is only needed once)
+**Screenshots** (up to 10, upright): Apple needs them in exact sizes, **1206 × 2622** pixels
+([required](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/),
+*iPhone with Dynamic Island, medium display*) and 1320 × 2868 for the biggest iPhones (*large
+display*). Take screenshots on your iPhone while playing (side button + volume up), copy them to
+your computer into one folder, and run (in the game's folder; `npm install` is only needed once)
 
 ```
+git pull
 npm install
 npm run ios:screenshots -- "C:\path\to\the\folder"
 ```
 
-It makes 1320 × 2868 copies of every `.png` in that folder, in a `For the App Store` folder next to
-them. Good ones: your trail on a walk, a loop filling in, the leaderboard, your profile with levels
-and achievements. (The screenshot each GitHub build keeps is already this size, but it only shows
-the sign-up screen.)
+It makes copies of every `.png` in that folder in both sizes, in a `For the App Store` folder next to
+them: drop the pictures of its `medium` and `large` folders on the matching sizes in App Store
+Connect. Good ones: your trail on a walk, a loop filling in, the leaderboard, your profile with
+levels and achievements. Leave out any that show where you live, someone else's name, or the
+**Simulate location** box (your own account has it; to take one without it, set `LOCATION_TESTERS`
+to `AppReview` only, see below, and reopen the app).
 
 **Text** (change anything you like):
 
@@ -254,10 +258,24 @@ the sign-up screen.)
 - **Pricing and Availability**: Free. Untick **China mainland**: games there need a government
   license.
 
-**Age rating** (App Information → Age Rating → Edit): answer honestly; for paper.irl it's "None"
-for the violence, mature themes, gambling and similar questions, and **Yes** for user-generated
-content (players' usernames and drawings, which other players see). It has no chat or messaging,
-no web browsing, and no ads.
+**Age rating** (App Information → Age Ratings → **Set Up Age Ratings**): answer honestly. For
+paper.irl:
+
+- **Yes**: User-Generated Content (usernames and drawings), Shared Location (trails show up live for
+  everyone, though without a name)
+- **No**: Parental Controls, Age Assurance, Unrestricted Web Access, Social Media (there's no feed),
+  Messaging and Chat, Advertising, Gambling, Loot Boxes
+- **Contests: Frequent** (the leaderboards never stop)
+- **None** for everything else (violence, mature themes, medical and so on)
+
+It should come to **13+**, which fits the privacy policy (not for children under 13). If it comes out
+lower, choose **Override to Higher Age Rating** → 13+.
+
+**European Union** (**Business** → Agreements → Compliance → Digital Services Act → **Complete
+Compliance Requirements**): Apple asks every developer whether they're a *trader*, and new apps can't
+be submitted without an answer. Only you can decide; Apple says a hobbyist who isn't making money
+from the app may well not be one. A non-trader has nothing more to fill in; a trader's address, phone
+number and email are shown on the App Store in the EU.
 
 **App Privacy** (Get Started / Edit). Data is collected; nothing is used for tracking. For each
 type below, the use is **App Functionality**, it **is linked** to the player, and it's **not used
@@ -272,8 +290,9 @@ for tracking**:
 
 **App Review Information**:
 
-- Sign-in required: yes. Make an account for Apple on the website, for example `AppReview` with a
-  long random password, and enter them here.
+- Sign-in required: yes. Apple's rule 2.1 asks for a working account from any app with a login. Make
+  one for them on the website, for example `AppReview` with a long random password, and enter them
+  here.
 - Let that account set its location by hand: in Railway → Variables, set
   `LOCATION_TESTERS` to `wbk2011,AppReview` (a list replaces the default, so keep your own name in
   it). It then gets the **Simulate location** panel described in the README.
@@ -313,8 +332,9 @@ for tracking**:
   the bottom of the player's own profile.
   ```
 
-Then choose the build (**Build → +**, the one from step 7), **Add for Review**, and **Submit for
-Review**. Apple usually answers within one or two days. If they reject it, their message says
+Then choose the build (**Build → +**, the one from step 7), pick under **App Store Version Release**
+whether it goes out by itself once approved or when you say so, **Save**, **Add for Review**, and
+**Submit for Review**. Apple usually answers within one or two days. If they reject it, their message says
 which rule and why; reply in App Store Connect or fix it and send a new build (step 7 with the same
 version).
 
