@@ -29,10 +29,10 @@ on:
         type: string
         default: '1.0'
       mac:
-        description: Which Mac builds it (Intel if the usual ones are all busy; the app is the same)
+        description: Which Mac builds it (the newer ones are faster but often all busy; the app is the same)
         type: choice
-        options: [usual, intel]
-        default: usual
+        options: [intel, newer]
+        default: intel
 
 # A newer change replaces the build of the one before, but never stops an upload.
 concurrency:
@@ -42,9 +42,10 @@ concurrency:
 jobs:
   build:
     name: ${{ inputs.upload && 'Build and upload to TestFlight' || 'Build for the simulator' }}
-    # Both are free for public repositories. GitHub gives up if no Mac is free within 15 minutes.
-    runs-on: ${{ inputs.mac == 'intel' && 'macos-26-intel' || 'macos-latest' }}
-    timeout-minutes: 45
+    # Both are free for public repositories. GitHub gives up if no Mac is free within 15 minutes,
+    # which is common for the newer (arm64) ones, so everything runs on Intel unless asked.
+    runs-on: ${{ inputs.mac == 'newer' && 'macos-latest' || 'macos-26-intel' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -94,7 +95,7 @@ jobs:
 
       - name: Open the app in the simulator
         if: ${{ !inputs.upload }}
-        timeout-minutes: 30 # GitHub's Macs are sometimes slow to start a simulator
+        timeout-minutes: 40 # GitHub's Macs, the Intel ones above all, are slow to start a simulator
         run: |
           app=build/Build/Products/Debug-iphonesimulator/App.app
           bundle=$(node -p "require('./capacitor.config.json').appId")
