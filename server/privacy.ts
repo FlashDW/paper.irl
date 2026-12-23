@@ -4,7 +4,7 @@
  * contact address set in CONTACT_EMAIL. Keep it true to what the code does when that changes.
  */
 
-const UPDATED = 'December 22, 2026';
+const UPDATED = 'December 23, 2026';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -29,16 +29,14 @@ export function privacyPage({ contact }: { contact?: string }): string {
   li { margin: 6px 0; }
   .updated { color: #777; margin: 0 0 24px; font-size: 14px; }
   a { color: #141414; text-underline-offset: 3px; }
-  .back { font-weight: 600; font-size: 15px; }
 </style>
 </head>
 <body>
 <main>
-<a class="back" href="/">← Back to paper.irl</a>
 <h1>Privacy policy</h1>
 <p class="updated">Last updated ${UPDATED}</p>
 
-<p>paper.irl is a game played on a map of the whole world: with drawing on, the places you go turn
+<p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
 your team's color. This page explains what the game keeps about you, why, and who else sees it.
 There are no ads and no tracking, and nothing about you is sold or shared for marketing.</p>
 
@@ -59,7 +57,7 @@ pixels you pass. It is kept only in the server's memory, while the game is conne
 draw, the last place drawn for up to a day after, so the trip can carry on from there: it is never
 saved and never shown to anyone. If the connection drops while you draw, the places you pass are kept
 on your device until it's back (for up to a day), so they can still be drawn.</p>
-<p>In the iPhone app, drawing also carries on with the screen locked or while you use other apps.
+<p>Drawing also carries on with the screen locked or while you use other apps.
 While drawing is on, the app keeps using your location in the background (your iPhone shows that it
 does) and sends the places you pass to the game's server as you go, about every 10 seconds, where
 they are used the same way: the pixels you pass are colored as you walk. Without a connection, it
@@ -77,7 +75,7 @@ the app doesn't use your location in the background.</p>
   <li><strong>Google or Apple, if you sign in with them:</strong> the ID they give your account, so
     they can open it again, and the email they say is verified (which becomes your account's email if
     it doesn't have one). The name they share is only used to suggest a username, and isn't kept.
-    If you sign in with Apple in the iPhone app, also a token Apple gives the game for ending that
+    If you sign in with Apple, also a token Apple gives the game for ending that
     connection, which is used when you delete your account or disconnect Apple.</li>
   <li><strong>Your devices:</strong> one login token per device, stored only as a hash.</li>
   <li><strong>What you draw:</strong> the pixels you color, with your account and the time, and how
@@ -94,24 +92,23 @@ the app doesn't use your location in the background.</p>
 It isn't saved with your account.</p>
 
 <h2>On your device</h2>
-<p>Your browser (or, on iPhone, the paper.irl app) keeps your login token, a few settings, the players
-you've blocked and the drawing trip in progress in its local storage. While you draw with the screen
-locked, the app also keeps the places you pass in a file on your phone, until it sends them. The game
-sets no tracking cookies.</p>
+<p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in
+progress on your phone. While you draw with the screen locked, it also keeps the places you pass in a
+file there, until it sends them. It sets no tracking cookies.</p>
 
 <h2>Other services the game uses</h2>
 <ul>
   <li><strong>Railway</strong> hosts the game and stores its database.</li>
-  <li><strong>Google and Apple</strong>, only if you choose to sign in with them. When those buttons
-    are shown on the website, the sign-up screen loads them from Google and Apple, which may set their
-    own cookies. The iPhone app loads nothing from them until you tap one.
+  <li><strong>Google and Apple</strong>, only if you choose to sign in with them: the app
+    loads nothing from them until you tap one. Google's page opens in the iPhone's own browser sheet,
+    where Google may set its own cookies.
     Their privacy policies apply to what they handle.</li>
   <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
     borders of neighbourhoods, cities and countries where players have been or drawn. These requests
     contain map coordinates, never who you are.</li>
-  <li><strong>OpenFreeMap</strong> provides the background map, so your browser or the app loads map
-    images from it, like any website or app showing a map.</li>
+  <li><strong>OpenFreeMap</strong> provides the background map, so the app loads map images from
+    it, like any app showing a map.</li>
 </ul>
 
 <h2>Keeping and deleting your data</h2>
@@ -119,7 +116,7 @@ sets no tracking cookies.</p>
 and disconnect Google or Apple at any time in your profile, under Logging in.</p>
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
 it straight away: your username, password, email, Google and Apple sign-ins (if you signed in with
-Apple in the iPhone app, Apple is told to disconnect the game from your account), signed-in devices,
+Apple, Apple is told to disconnect the game from your account), signed-in devices,
 achievements and counts are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data
 are replaced as they age: what was deleted is gone from them within 30 days. To ask about your data,

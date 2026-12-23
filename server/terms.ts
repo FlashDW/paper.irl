@@ -29,12 +29,10 @@ export function termsPage({ contact }: { contact?: string }): string {
   li { margin: 6px 0; }
   .updated { color: #777; margin: 0 0 24px; font-size: 14px; }
   a { color: #141414; text-underline-offset: 3px; }
-  .back { font-weight: 600; font-size: 15px; }
 </style>
 </head>
 <body>
 <main>
-<a class="back" href="/">← Back to paper.irl</a>
 <h1>Terms of use</h1>
 <p class="updated">Last updated ${UPDATED}</p>
 

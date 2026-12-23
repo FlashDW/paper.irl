@@ -131,10 +131,6 @@ button:disabled { cursor: default; }
 .help-steps li::marker { font-weight: 650; }
 .help-retry { width: 100%; }
 .help-failed { margin: 10px 0 0; color: var(--danger); }
-.help-other { margin-top: 16px; font-size: 13px; }
-.help-other summary { cursor: pointer; color: var(--ink-2); font-weight: 600; }
-.help-other h4 { margin: 12px 0 0; font-size: 13px; }
-.help-other .help-steps { margin: 6px 0 4px; font-size: 13px; }
 .sheet-body { padding: 4px 18px 18px; overflow-y: auto; }
 /* tabs */ .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 10px; padding: 3px; margin: 6px 0 10px; }
 .tabs button { height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }

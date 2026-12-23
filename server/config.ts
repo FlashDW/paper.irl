@@ -8,11 +8,19 @@ export const appVersion = (v: string | undefined) => (v && APP_VERSION_RE.test(v
 /** An https:// address; anything else counts as not set. */
 export const httpsAddress = (v: string | undefined) => (v && /^https:\/\/[^\s"'<>]+$/i.test(v.trim()) ? v.trim() : undefined);
 const isProd = env.NODE_ENV === 'production';
+const localTools = env.LOCAL_TOOLS === '1' || process.argv.includes('--local-tools');
+/**
+ * Whether the game can be played in a web browser at the server's address. It is an iPhone app, so
+ * the live server only says so there (WEBSITE=on brings the browser version back). In development
+ * and with the Play launchers it can, to try changes out.
+ */
+const website = !isProd || localTools || env.WEBSITE?.trim().toLowerCase() === 'on';
 /** Hosted on Railway (it sets these on every service). */
 export const onRailway = !!(env.RAILWAY_PROJECT_ID || env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_ENVIRONMENT);
 
 export const config = {
   isProd,
+  website,
   port: Number(env.PORT ?? 3001),
   /** The SQLite database (see storage.ts: on Windows it is kept out of OneDrive). */
   dbPath: defaultDbPath(),
@@ -50,9 +58,9 @@ export const config = {
    * Production, but the person on the computer running the server (a browser on localhost, not
    * through a tunnel or proxy) still gets the testing tools. Used by the Play launchers.
    */
-  localTools: env.LOCAL_TOOLS === '1' || process.argv.includes('--local-tools'),
+  localTools,
   /**
-   * Accounts (usernames, comma-separated) that may set their location by hand anywhere, live site
+   * Accounts (usernames, comma-separated) that may set their location by hand anywhere, the app
    * included: the "Simulate location" tool, without the looser accuracy. Not set: the owner's
    * account (OWNER in app.ts). LOCATION_TESTERS= (empty) turns it off.
    */
@@ -83,10 +91,10 @@ export const config = {
    */
   resendApiKey: env.RESEND_API_KEY?.trim() || undefined,
   mailFrom: env.MAIL_FROM?.trim() || undefined,
-  /** Sign in with Google: the OAuth client id (Google Cloud console, a "Web application" client). */
-  googleClientId: env.GOOGLE_CLIENT_ID?.trim() || undefined,
-  /** Sign in with Apple: the Services ID (Apple Developer account). */
-  appleClientId: env.APPLE_CLIENT_ID?.trim() || undefined,
+  /** Google in a browser: the OAuth client id (Google Cloud console, a "Web application" client). */
+  googleClientId: (website && env.GOOGLE_CLIENT_ID?.trim()) || undefined,
+  /** Apple in a browser: the Services ID (Apple Developer account). */
+  appleClientId: (website && env.APPLE_CLIENT_ID?.trim()) || undefined,
   /** Google in the iPhone app: its own OAuth client id (Google Cloud console, an "iOS" client). */
   googleIosClientId: env.GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
   /**

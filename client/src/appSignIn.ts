@@ -5,7 +5,7 @@ import { isApp } from './native';
 
 /**
  * Signing in with Google or Apple in the iPhone app, which opens the iPhone's own sheets for them
- * (ios/App/App/SignInPlugin.swift): the website's buttons don't work inside apps.
+ * (ios/App/App/SignInPlugin.swift): the buttons Google and Apple make for web pages don't work inside apps.
  */
 interface SignInPlugin {
   google(o: { clientId: string }): Promise<{ token: string }>;

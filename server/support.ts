@@ -35,23 +35,20 @@ export function supportPage({ contact, email }: { contact?: string; email: boole
   ul { padding-left: 20px; }
   li { margin: 6px 0; }
   a { color: #141414; text-underline-offset: 3px; }
-  .back { font-weight: 600; font-size: 15px; }
 </style>
 </head>
 <body>
 <main>
-<a class="back" href="/">← Back to paper.irl</a>
 <h1>Help</h1>
 
 <h2>How to play</h2>
 <p>You're on one of four teams. Tap <strong>Start drawing</strong> and walk, run or ride (as a
 passenger): your path is drawn on the map in your team's color. Come back to your own trail to close
-a loop, and everything inside it becomes your team's. In the iPhone app, you can lock your phone and
-put it away while you move (see below). On the website, keep the game open on screen while you move;
-it keeps the screen on while you draw.</p>
+a loop, and everything inside it becomes your team's. You can lock your phone and put it away while
+you move (see below).</p>
 
 <h2>Drawing with the phone locked</h2>
-<p>In the iPhone app, drawing goes on when you lock your phone or switch to another app, until you
+<p>Drawing goes on when you lock your phone or switch to another app, until you
 tap <strong>Stop</strong>. Meanwhile your iPhone shows that paper.irl is using your location (a blue
 bubble or a location arrow at the top of the screen). Your trail is drawn as you walk, every 10
 seconds or so, and other players see it as it happens. Where you have no signal, it's drawn once you
@@ -60,16 +57,13 @@ stops by itself after an hour without moving or after 10 hours, and if you swipe
 the app switcher. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
 <h2>My location isn't working</h2>
-<p>In the iPhone app:</p>
 <ul>
   <li>Settings → Privacy &amp; Security → Location Services: on.</li>
   <li>Settings → Apps → paper.irl → Location (on older iOS, Settings → paper.irl → Location):
     <strong>While Using the App</strong>, with <strong>Precise Location</strong> on.</li>
   <li>Go outside or near a window: indoors, your position can be off by a lot.</li>
 </ul>
-<p>In a web browser, allow location for this site when asked. On an iPhone, Safari also needs
-Settings → Privacy &amp; Security → Location Services → Safari Websites set to While Using the App.
-When the game can't find you, tap its location message for step-by-step help for your device.</p>
+<p>When the game can't find you, tap its location message for step-by-step help.</p>
 
 <h2>My account</h2>
 <ul>

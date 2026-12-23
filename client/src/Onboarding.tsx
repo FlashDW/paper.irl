@@ -179,16 +179,6 @@ export function Onboarding({
                 autoComplete={view === 'create' ? 'new-password' : 'current-password'}
               />
             </div>
-            {/* Without Google and Apple in the app (not set up on the server), those players need a password. */}
-            {isApp && !signIn.google && !signIn.apple && view === 'login' && (
-              <p className="small muted modal-note">
-                Made your account on the website without a password? Set one in your profile there, then log in here
-                with your username and that password.{' '}
-                <a className="link inline" href={`${SERVER}/`} target="_blank" rel="noopener">
-                  Open the website
-                </a>
-              </p>
-            )}
             {view === 'create' && signIn.email && (
               <label className="field">
                 <span>
@@ -239,10 +229,8 @@ export function Onboarding({
               Nothing there? Look in your spam folder.
             </p>
             <p className="small muted">
-              No email on your account? Log in on a device where you're still logged in and add one in your profile, or
-              {isApp && !signIn.google && !signIn.apple
-                ? ' log in on the website another way, if your account has one.'
-                : ' sign in with Google or Apple if you connected them.'}
+              No email on your account? Add one in your profile on a device where you're still logged in
+              {signIn.google || signIn.apple ? ', or sign in with Google or Apple if you connected them.' : '.'}
             </p>
           </>
         )}

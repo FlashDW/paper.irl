@@ -71,9 +71,9 @@ const BACKGROUND_WALK = 'Drawing in where you walked while paper.irl was in the 
 /** A link from one of the game's emails that opened this page (taken out of the address). */
 const EMAIL_LINK = takeEmailLink();
 
-/** Played from a server on someone's own computer (Play on computer / Play on phone), not the live site or the app. */
+/** Played from a server on someone's own computer (Play on computer / Play on phone), not from the live server or in the app. */
 const playedAtHome =
-  !SERVER && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.trycloudflare\.com$/.test(location.hostname);
+  !isApp && !SERVER && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.trycloudflare\.com$/.test(location.hostname);
 
 const SIM_KEY = 'paperirl.sim';
 const SCOPE_KEY = 'paperirl.scope';
@@ -707,7 +707,7 @@ export function App() {
   useEffect(() => (drawing && !inBackground ? keepScreenOn() : undefined), [drawing, inBackground]);
 
   // Phones stop running a page that is in the background (another app, or the screen locked), so on
-  // the website drawing pauses there: coming back, say so, and how long it was away. The app records
+  // a web page drawing pauses there: coming back, say so, and how long it was away. The app records
   // the walk meanwhile, and draws it in when the page is back.
   useEffect(() => {
     if (!drawing) return;

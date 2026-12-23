@@ -19,11 +19,8 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   iPhones show when asking for location; and the export answer (the app uses no encryption beyond
   HTTPS, so you're never asked about it).
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
-  Google**. The last two show once you've set them up (step 8b), and open the same accounts as on
-  the website. Turn both on or neither: Apple's rules (4.8) want an app with Google sign-in to offer
-  an option as private as Apple's own. Until then, someone who made their account with Google on the
-  website can give it a password in their profile there and log in with that (the app's Log in tab
-  says so).
+  Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
+  rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
   closes by itself, never finishes drawing its map or doesn't show the sign-up card shows up as a
@@ -150,8 +147,8 @@ Check: making an account, the location question, drawing on a walk, closing a lo
 buzzes), the leaderboard, Privacy policy / Terms / Help (they open in Safari), and deleting a test
 account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
-bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you walk: on a
-computer, the website shows it growing every 10 seconds or so. Then unlock the phone: the bar counts
+bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you walk, every 10
+seconds or so. Then unlock the phone: the bar counts
 what was drawn meanwhile, and a message sums it up. Tap Stop: the blue bubble goes. Do this once
 before submitting, and record it (see the review notes in step 9).
 
@@ -159,7 +156,8 @@ before submitting, and record it (see the review notes in step 9).
 
 Until this is done the app has only usernames and passwords. Do both, then upload again.
 
-**Google.** In the same Google Cloud project as the website's sign-in, open
+**Google.** In your Google Cloud project (the one you already have: accounts made with Google open only with
+clients of the same project), open
 [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients) → **Create client**:
 
 - Application type: **iOS**
@@ -251,7 +249,7 @@ to `AppReview` only, see below, and reopen the app).
 
 - Keywords: `walk,map,territory,paint,team,steps,outdoor,running,gps,location,pixel,explore`
 - Support URL: `https://paper-irl.up.railway.app/support`
-- Marketing URL (optional): `https://paper-irl.up.railway.app`
+- Marketing URL: leave it empty (paper.irl has no website)
 - Copyright: `2026 ` and your name
 - **App Information**: Category **Games**, subcategories **Adventure** and **Casual** (or Strategy).
   Privacy Policy URL: `https://paper-irl.up.railway.app/privacy`.
@@ -291,8 +289,8 @@ for tracking**:
 **App Review Information**:
 
 - Sign-in required: yes. Apple's rule 2.1 asks for a working account from any app with a login. Make
-  one for them on the website, for example `AppReview` with a long random password, and enter them
-  here.
+  one for them in the app (log out, then **Create account**), for example `AppReview` with a long
+  random password, and enter them here.
 - Let that account set its location by hand: in Railway → Variables, set
   `LOCATION_TESTERS` to `wbk2011,AppReview` (a list replaces the default, so keep your own name in
   it). It then gets the **Simulate location** panel described in the README.
@@ -340,7 +338,8 @@ version).
 
 ## After it's out
 
-- **The server must stay up:** the app plays on the live server, like the website.
+- **The server must stay up:** the app plays on it, and Apple needs its `/privacy` and `/support`
+  pages. (Its address has no game to play: it only says that paper.irl is an iPhone app.)
 - **Reports:** look at the reports in your profile at least once a day (the terms promise that,
   and Apple expects it).
 - **Forgotten passwords:** with no email set up, a player who forgets their password writes to
@@ -375,7 +374,7 @@ version).
   `ios/App/App.xcodeproj` in Xcode on a Mac runs it in the simulator or on a phone.
 - In the app (`client/src/native.ts`), location comes from `@capacitor/geolocation`, the buzz from
   `@capacitor/haptics`, and keeping the screen on (only if it can't draw in the background) from
-  `@capacitor-community/keep-awake`; the website keeps using the browser's own.
+  `@capacitor-community/keep-awake`; in a web browser (only for trying changes out) the browser's own.
 - **Drawing in the background** is the app's own plugin, `ios/App/App/BackgroundTripPlugin.swift`
   (registered in `PaperIRLViewController.swift`, which the scene delegate and storyboard use). It
   runs only between Start drawing and Stop: a `CLLocationManager` with background updates and the

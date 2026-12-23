@@ -2,7 +2,7 @@
 
 > **Disclaimer:** This project was made using AI. The code was written with Claude Code, Anthropic's AI coding assistant.
 
-A real-world territory game. The whole planet is one map of pixels (each about 13 m across), and
+A real-world territory game for the iPhone. The whole planet is one map of pixels (each about 13 m across), and
 four teams, **Red**, **Blue**, **Green** and **Yellow**, race to color it. Each new player joins the
 team with the fewest players (a random one of those, if several tie), so the teams stay even.
 
@@ -26,10 +26,10 @@ flashes once as it settles (and "+N pixels" rises for you); everyone watching th
 While you draw, a white line over your trail shows the part you've walked since your last loop
 closed, so you can see the ring you're making; it starts again from where you are each time a loop
 closes, and goes when you press Stop. The map follows you and a dark beam from your dot shows which way you're facing,
-from the phone's compass (there's no beam without one, e.g. on a computer). On iPhone the compass
+from the phone's compass (there's no beam without one). The compass
 needs permission, asked the first time you press Start drawing or the target button. The bar at the bottom counts the pixels you have colored, the distance and the loops.
 
-**In the iPhone app, put your phone away:** drawing carries on with the screen locked or while you
+**Put your phone away:** drawing carries on with the screen locked or while you
 use other apps, until you press Stop. The app keeps taking your location in the background meanwhile
 (the iPhone shows that it does) and sends it to the server as you go, about every 10 seconds, so your
 trail is drawn live, loops included, and other players see it as it happens. Without signal it keeps
@@ -37,11 +37,7 @@ the places you pass and sends them once it can, or when you open paper.irl again
 walked them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
 stops by itself after an hour without moving or 10 hours in the background, and says so when you're
 back. (If it can't draw in the background, it keeps
-the screen on and asks you to keep it open, as the website does.) **On the website, keep paper.irl
-open while you draw:** phones pause web pages that are in the background or behind a locked screen,
-so drawing pauses too, and the screen stays on while you draw. A notice above the bar says so the
-whole time you draw; coming back after the page was in the background, it says for how long drawing
-was paused, and closing the page while drawing asks first.
+the screen on and asks you to keep it open.)
 
 **No signal on the way?** Keep walking: the places you pass are kept on the phone and drawn in as
 soon as the connection is back (up to a day later), joined up as you walked them, loops
@@ -49,8 +45,8 @@ included. **The page reloaded, or the app was closed?** Phones sometimes reload 
 away, and iOS can close an app in the background. Coming back within 30 minutes, a card offers to
 **Resume** the trip, with its count so far (in the app, after drawing in what it recorded until it
 closed); the line carries on from where it stopped. If only the app's page was reloaded while it
-went on recording, drawing simply carries on. **Location off?** The notice at the top opens step-by-step help for your
-device (browsers don't ask a second time once location was refused); once it is allowed, the game
+went on recording, drawing simply carries on. **Location off?** The notice at the top opens step-by-step help
+(iPhones don't ask a second time once location was refused); once it is allowed, the game
 picks it up by itself.
 
 A few rules keep trails honest:
@@ -126,7 +122,11 @@ time the new server starts (a few seconds for a big map). A copy of the old data
 in the `backups` folder (`paperirl-before-blocks.db`). Browser tabs left open from before need a
 reload to show pixels.
 
-## Play
+## Try it on a computer
+
+Players use the iPhone app (see [iPhone app](#iphone-app)). To try changes out, the game also runs in
+a web browser from your own computer, with a separate map and accounts.
+
 
 Requires [Node.js](https://nodejs.org) 22.13 or newer (it uses the built-in `node:sqlite`) and
 [Git](https://git-scm.com).
@@ -159,7 +159,7 @@ report. Players coming in through the phone link never get these: they need a re
 location (±150 m to be located, ±40 m to draw).
 
 The accounts listed in `LOCATION_TESTERS` (usernames, comma-separated; set it empty to turn this
-off) get the Simulate location panel everywhere, the live site and phones included, to set their
+off) get the Simulate location panel everywhere, the iPhone app included, to set their
 location by hand. If it is not set, only the owner's account `wbk2011` gets it, and only the one
 made before 16 December 2026 (so a new server's `wbk2011` is an ordinary player). Their real GPS
 fixes keep the normal precision rules. Pixels drawn this way count like any others.
@@ -172,7 +172,7 @@ choose another place. The server prints the location when it starts. Each day it
 in a `backups` folder next to the database and keeps the newest 3 (`BACKUPS=0` turns this off,
 `BACKUPS=7` keeps a week).
 
-**Clearing the map** (say, after test drawing on the live site): raise `MAP_RESET` in
+**Clearing the map** (say, after test drawing on the live map): raise `MAP_RESET` in
 `server/db.ts` and deploy. The next time the server starts it erases every pixel, trail, loop,
 leaderboard count, time-lapse stroke, level and achievement, once; accounts, teams, signed-in devices
 and the looked-up places and borders are kept. A copy of the map as it was is saved first, in
@@ -180,10 +180,10 @@ and the looked-up places and borders are kept. A copy of the map as it was is sa
 in the database's place (it is marked so it is not cleared again). Reset 1 (December 2026) cleared
 the drawing made while trying out the location simulator; reset 2 (December 2026) cleared it again.
 
-## Put it online
+## The live server
 
-To have paper.irl always on at a real web address (no computer left running, the same link every
-time, and it updates itself whenever `main` changes), host it on [Railway](https://railway.com).
+The app plays on a server that is always on, hosted on [Railway](https://railway.com); it updates
+itself whenever `main` changes.
 It needs a server that stays running and a disk that keeps the database, so free "static site"
 hosts will not work. Railway's Hobby plan is $5 a month, which covers a game this size.
 
@@ -193,10 +193,15 @@ hosts will not work. Railway's Hobby plan is $5 a month, which covers a game thi
 3. **Add a volume, or the game data is wiped on every update:** right-click the service on the
    project canvas → **Attach volume**, and set the mount path to `/data`. The server finds it by
    itself (the log shows `Game data: /data/paperirl.db`; without a volume it prints a WARNING).
-4. **Settings → Networking → Generate Domain** gives the game an address such as
-   `https://paper-irl.up.railway.app`. Open it on any phone or computer.
+4. **Settings → Networking → Generate Domain** gives the server an address such as
+   `https://paper-irl.up.railway.app`. The app is built to use it (`client/.env.app`).
 
-From then on every push to `main` redeploys the site, and nothing needs to be running at home.
+**There is no website to play on.** At that address people only see that paper.irl is an iPhone app
+(with a button to the App Store once `APP_STORE_URL` is set), plus the pages the app and the App Store
+link to: `/privacy`, `/terms`, `/support`, and the page behind password reset and email links
+(`server/pages.ts`). `WEBSITE=on` in Railway's Variables lets people play in a web browser again.
+
+From then on every push to `main` redeploys the server, and nothing needs to be running at home.
 The Play launchers still work for trying changes locally; they use their own separate database.
 
 **Your own domain** (e.g. `paperirl.fun`): buy one from a registrar such as Cloudflare, Porkbun or
@@ -235,8 +240,8 @@ comma-separated); if it is not set, only the owner's account `wbk2011` (the one 
 **A player who forgot their password** and has no confirmed email (or when email isn't set up)
 can't get back in by themselves, so the help page tells them to get in touch. Once you're sure the
 account is theirs (they can tell you when they joined, their team, where they play…), open their
-profile, tap **Password reset link** and send them the link: it opens the website, where they pick
-a new password. It works once, within a day, and logs them out on their other devices.
+profile, tap **Password reset link** and send them the link: it opens a page where they pick a new
+password, to log in to the app with. It works once, within a day, and logs them out everywhere.
 
 Usernames and passwords always work. The rest turn on when their settings are in Railway's
 **Variables** tab (the server log's `Sign-in:` line says which are on); any can be left out.
@@ -250,40 +255,19 @@ Usernames and passwords always work. The rest turn on when their settings are in
 3. In Railway add `RESEND_API_KEY` (the key) and `MAIL_FROM`, e.g.
    `paper.irl <hello@paperirl.fun>` (an address on that domain).
 
-The links in emails go to the site's Railway address; with your own domain, also set `PUBLIC_URL`
+The links in emails go to the server's Railway address; with your own domain, also set `PUBLIC_URL`
 (e.g. `https://paperirl.fun`). In development, without Resend, the links are printed in the server
 window instead of being sent.
 
-**Google** (free):
-
-1. In the [Google Cloud console](https://console.cloud.google.com), create a project and set up its
-   **OAuth consent screen** (called **Google Auth Platform** in newer consoles): an External app
-   with its name, a support email and your domain.
-2. **Credentials → Create credentials → OAuth client ID**, type **Web application**. Under
-   **Authorized JavaScript origins** add the site's address (e.g. `https://paperirl.fun` and the
-   Railway one). No redirect URI is needed.
-3. In Railway add `GOOGLE_CLIENT_ID` (the client ID, ending `.apps.googleusercontent.com`).
-
-**Apple** needs a paid [Apple Developer Program](https://developer.apple.com/programs/) membership
-($99 a year):
-
-1. In **Certificates, Identifiers & Profiles → Identifiers**, make an **App ID** with **Sign in with
-   Apple** ticked, then a **Services ID** (e.g. `fun.paperirl.web`). Tick **Sign in with Apple** on
-   the Services ID, **Configure**, pick the App ID, and add your domain (e.g. `paperirl.fun`) and
-   the return URL `https://paperirl.fun/` (the site's address with a `/` at the end; Apple doesn't
-   accept `localhost`, so try it on the real site).
-2. People who choose "Hide My Email" get an `@privaterelay.appleid.com` address; for your emails to
-   reach them, add your sending domain under **Services → Sign in with Apple for Email
-   Communication**.
-3. In Railway add `APPLE_CLIENT_ID` (the Services ID).
-
-**In the iPhone app** the two buttons have settings of their own, `GOOGLE_IOS_CLIENT_ID` and
-`APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`: step 8b of
-[docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. They open the same accounts as the
-website's. Apple's key is also what tells Apple to disconnect a player who deletes their account
-(Apple asks for that; see `server/apple.ts`). When the server starts it checks that Apple takes the
-key, and leaves the app's Apple button off if it doesn't; the `Sign-in:` line in the log says which
-buttons are on, and `/api/config` too (`app`).
+**Google and Apple** in the app: `GOOGLE_IOS_CLIENT_ID`, and `APPLE_TEAM_ID`, `APPLE_KEY_ID` and
+`APPLE_PRIVATE_KEY`; step 8b of [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them.
+Apple's key is also what tells Apple to disconnect a player who deletes their account (Apple asks for
+that; see `server/apple.ts`). When the server starts it checks that Apple takes the key, and leaves
+the Apple button off if it doesn't; the `Sign-in:` line in the log says which buttons are on, and
+`/api/config` too (`app`). People who choose "Hide My Email" get an `@privaterelay.appleid.com`
+address; for your emails to reach them, add your sending domain at Apple under **Services → Sign in
+with Apple for Email Communication**. (In a web browser, with `WEBSITE=on`, the two buttons have
+client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
 **Other hosts:** the `Dockerfile` runs anywhere that keeps a disk (Fly.io, Render with a paid
 instance and a disk, a VPS). Point `DB_PATH` at the disk, run a single instance (the database is
@@ -307,7 +291,7 @@ Railway to the oldest version that still works with it (like `1.1`): older apps 
 version of paper.irl is out of date* and send the player to the App Store instead of starting the
 game (one already open switches over when it reconnects, as it does when the server restarts with
 the new setting). `APP_STORE_URL` (the app's `https://apps.apple.com/…` address) gives that screen its button.
-Each upload builds its own version number into the app; the website is never asked.
+Each upload builds its own version number into the app.
 
 ## Develop
 
@@ -319,7 +303,7 @@ npm run typecheck
 ```
 
 In development everyone gets the testing tools. Production: `npm run build`, then `npm start`
-(serves the built client and API on :3001, testing tools off). Geolocation only works on `localhost`
+(the server on :3001, testing tools off; with `WEBSITE=on` it serves the built game too). Geolocation only works on `localhost`
 or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.example`.
 
 ## How it works

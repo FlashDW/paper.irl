@@ -2,20 +2,22 @@ import { Capacitor } from '@capacitor/core';
 import { startupMark } from './startupLog';
 
 /**
- * The game as an iPhone app (Capacitor: these same pages, in an app), not in a browser. The app
- * uses the phone's own location, buzz and keep-awake, and talks to the live server (SERVER).
+ * The game as an iPhone app (Capacitor: these same pages, in an app). The app uses the phone's own
+ * location, buzz and keep-awake, and talks to the live server (SERVER). Otherwise it runs in a web
+ * browser, which is only for trying changes out (see `website` in server/config.ts). A build for the
+ * app (vite --mode app) knows it is one, so what only a browser needs is left out of it.
  */
-export const isApp = Capacitor.isNativePlatform();
+export const isApp = import.meta.env.MODE === 'app' || Capacitor.isNativePlatform();
 
 /**
- * The game server's address: empty for the website (the server that served the page), and the
+ * The game server's address: empty in a browser (the server that served the page), and the
  * live server for the app, set when it is built (VITE_SERVER_URL in client/.env.app).
  */
 export const SERVER = ((import.meta.env.VITE_SERVER_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
 
 /**
  * The app's version as on the App Store (1.0, 1.0.1…), built in when GitHub builds it for upload
- * (VITE_APP_VERSION). Empty on the website and in other builds, which are never asked to update.
+ * (VITE_APP_VERSION). Empty in a browser and in other builds, which are never asked to update.
  */
 export const APP_VERSION = isApp ? ((import.meta.env.VITE_APP_VERSION as string | undefined) ?? '').trim() : '';
 

@@ -54,7 +54,7 @@ const app = createApp({
   appleAccess,
   hoodProvider: config.neighbourhoods ? overpassProvider() : null,
   ...(config.places && (({ place, shape }) => ({ placeProvider: place, shapeProvider: shape }))(nominatim())),
-  staticDir: 'dist',
+  staticDir: config.website ? 'dist' : undefined,
 });
 const port = await app.listen();
 console.log(
@@ -71,9 +71,10 @@ console.log(
       : config.resendApiKey && config.mailFrom
         ? 'off (set PUBLIC_URL, for the links in emails)'
         : 'off (set RESEND_API_KEY and MAIL_FROM)'
-  }, Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}; in the iPhone app: ` +
-    `Google ${config.googleIosClientId ? 'on' : 'off'}, Apple ${appleAccess ? 'on' : 'off'}`,
+  }; in the iPhone app: Google ${config.googleIosClientId ? 'on' : 'off'}, Apple ${appleAccess ? 'on' : 'off'}` +
+    (config.website ? `; in a browser: Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}` : ''),
 );
+if (config.isProd && !config.website) console.log("Playing in a web browser is off: paper.irl is an iPhone app (WEBSITE=on turns it on).");
 if (config.googleIosClientId && !config.googleIosClientId.endsWith('.apps.googleusercontent.com')) {
   console.warn('GOOGLE_IOS_CLIENT_ID should end in .apps.googleusercontent.com: Google sign-in in the app may not work.');
 }

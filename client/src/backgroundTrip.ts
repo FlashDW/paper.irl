@@ -12,7 +12,7 @@ import { parseRecorded, type Fix, type Recorded } from './trip';
  * seconds or so (TRIP_UPLOAD_PATH), which draws it at once, on the trip's trail: other players see
  * it as it happens. What it couldn't send (no signal) it hands over when the page is back, which
  * sends it like fixes held back while offline (trip.ts), and with it what the uploads drew, for the
- * page to count. So the whole route is drawn, loops included. The website can't do this: there,
+ * page to count. So the whole route is drawn, loops included. A browser can't do this: there,
  * drawing pauses in the background.
  */
 export const canDrawInBackground = isApp;
@@ -34,7 +34,7 @@ const uploadUrl = () => new URL(TRIP_UPLOAD_PATH, SERVER || location.origin).hre
 /**
  * Starts recording trip `trip` while the app is in the background (going on with it if that's the
  * one it is recording), sending it to the server as the player whose login is `token`. Whether it
- * can (false on the website).
+ * can (false in a browser).
  */
 export async function startRecording(trip: number, token: string): Promise<boolean> {
   if (!plugin) return false;

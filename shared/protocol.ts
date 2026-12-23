@@ -137,7 +137,7 @@ export interface ServerConfig {
   nearbyRadius: number;
   /**
    * Ways to sign in that are set up on this server: email (confirming addresses, logging in with
-   * them, resetting passwords), and the website's client ids for Google and Apple sign-in (null: off).
+   * them, resetting passwords), and the client ids for Google and Apple sign-in in a browser (null: off).
    */
   signIn: { email: boolean; google: string | null; apple: string | null };
   /**

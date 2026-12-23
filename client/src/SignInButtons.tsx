@@ -7,7 +7,7 @@ import { isApp } from './native';
 /**
  * "Continue with Google" and "Continue with Apple". Each gives an ID token from the provider, which
  * the server checks (server/oauth.ts). They show only when the server has the provider's client id.
- * On the website they are Google's and Apple's own; in the iPhone app, buttons that open the iPhone's
+ * In a browser they are Google's and Apple's own; in the iPhone app, buttons that open the iPhone's
  * sheets (appSignIn.ts).
  */
 

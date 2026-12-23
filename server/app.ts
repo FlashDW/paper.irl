@@ -7,6 +7,7 @@ import { Store, type LoginProvider, type Painted, type Player } from './db.js';
 import { APP_BUNDLE_ID, type AppleAccess } from './apple.js';
 import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js';
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
+import { confirmPage, homePage, resetPage } from './pages.js';
 import { privacyPage } from './privacy.js';
 import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
@@ -106,6 +107,7 @@ export interface AppOptions {
    * those: a first round soon after start, then one every `everyMs` (off when not given).
    */
   prepareBorders?: { everyMs: number; firstAfterMs?: number; pauseMs?: number };
+  /** The built game, to play in a web browser. Without it, the address says it's an iPhone app (pages.ts). */
   staticDir?: string;
   /** The clock location fixes are timed by (tests move it on). */
   now?: () => number;
@@ -886,6 +888,8 @@ export function createApp(opts: AppOptions) {
     store.setPasswordHash(player.id, await hashPassword(password));
     store.deleteAllSessions(player.id);
     disconnectSessions(player.id);
+    // (Set on the server's own page, the player logs in to the app with it: see pages.ts.)
+    if (req.body?.logIn === false) return res.json({ ok: true, username: player.username });
     res.json(authResult(player, store.createSession(player.id)));
   });
 
@@ -1365,6 +1369,14 @@ export function createApp(opts: AppOptions) {
     res.type('html').send(supportPage({ contact: opts.contactEmail, email: emailOn }));
   });
 
+  // Without the game itself here (the live server: it's an iPhone app), the address says so, and
+  // answers the links to set a new password or confirm an email.
+  if (!opts.staticDir) {
+    app.get('/', (req, res) => {
+      res.set('Cache-Control', 'no-cache');
+      res.type('html').send(req.query.reset ? resetPage() : req.query.confirm ? confirmPage() : homePage({ appStoreUrl: opts.appStoreUrl }));
+    });
+  }
   // The built game. Checked per request, so a build made while the server runs is picked up.
   if (opts.staticDir) {
     const dir = resolve(opts.staticDir);
