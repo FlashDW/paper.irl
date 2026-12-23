@@ -115,6 +115,7 @@ of the repository on other accounts don't get them.
 - Branch: `main`
 - Tick **Build for real and upload to TestFlight**
 - Version: `1.0`
+- Which Mac: `usual` (or `intel`, see the last point below)
 
 Then **Run workflow**. It takes about 10 minutes. The first time, it registers a distribution
 certificate and an App Store profile for paper.irl in your Apple account (you'll see them under
@@ -133,9 +134,10 @@ with the ✗: the red lines say what went wrong.
 - *maximum number of certificates* → in Certificates, Identifiers & Profiles, revoke an old
   **Apple Distribution** certificate you don't use, and run it again.
 - *The version should look like…* → type a version like `1.0` or `1.0.1`.
-- Grey (cancelled) with *The job was not acquired by Runner…* → GitHub had no Mac free (their
-  Macs are sometimes in short supply). Nothing is wrong: open the run and **Re-run all jobs**, or
-  try again later.
+- Still *Queued* after 10 minutes, or red with *The job was not acquired by Runner…* → GitHub had no
+  Mac free and gives up after 15 minutes. Nothing is wrong: **Run workflow** again with **intel** as
+  the Mac (they're a separate, less busy kind, also free, and make the same app). *Re-run all jobs*
+  waits for the same kind of Mac as before.
 
 ## 8. Try it on your iPhone
 
