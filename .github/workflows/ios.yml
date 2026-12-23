@@ -28,15 +28,22 @@ on:
         description: Version people see in the App Store (raise it for each release)
         type: string
         default: '1.0'
+      mac:
+        description: Which Mac builds it (Intel if the usual ones are all busy; the app is the same)
+        type: choice
+        options: [usual, intel]
+        default: usual
 
+# A newer change replaces the build of the one before, but never stops an upload.
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}${{ inputs.upload && '-upload' || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: ${{ inputs.upload && 'Build and upload to TestFlight' || 'Build for the simulator' }}
-    runs-on: macos-latest
+    # Both are free for public repositories. GitHub gives up if no Mac is free within 15 minutes.
+    runs-on: ${{ (inputs.mac == 'intel' || github.event_name == 'push') && 'macos-26-intel' || 'macos-latest' }} # REHEARSAL
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -69,6 +76,20 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run app:build
+
+      - name: Rehearse an upload on this Mac # REHEARSAL
+        run: |
+          uname -m
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --disable-pip-version-check codemagic-cli-tools==0.73.2
+          "$RUNNER_TEMP/tools/bin/app-store-connect" --version
+          "$RUNNER_TEMP/tools/bin/keychain" --version
+          "$RUNNER_TEMP/tools/bin/xcode-project" --version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/try.xcarchive" -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO archive > archive.log 2>&1 || { tail -60 archive.log; exit 1; }
+          lipo -archs "$RUNNER_TEMP"/try.xcarchive/Products/Applications/App.app/App
+          defaults read "$RUNNER_TEMP"/try.xcarchive/Products/Applications/App.app/Info.plist DTSDKName
 
       - name: Build for the simulator
         if: ${{ !inputs.upload }}
