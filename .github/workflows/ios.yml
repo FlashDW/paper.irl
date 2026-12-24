@@ -275,6 +275,10 @@ jobs:
             echo "::error::Turn on Sign in with Apple for the app first: developer.apple.com/account/resources/identifiers/list, click paper irl, tick Sign in with Apple, Save (see docs/APP_STORE.md, step 8b)."
             exit 1
           fi
+          if [ -n "$id" ] && [ -n "$can" ] && ! printf '%s' "$can" | grep -q PUSH_NOTIFICATIONS; then
+            echo "::error::Turn on Push Notifications for the app first: developer.apple.com/account/resources/identifiers/list, click paper irl, tick Push Notifications, Save (see docs/APP_STORE.md, step 8c)."
+            exit 1
+          fi
 
           keychain initialize
           app-store-connect fetch-signing-files "$bundle" --type IOS_APP_STORE --strict-match-identifier --create

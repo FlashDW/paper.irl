@@ -48,10 +48,15 @@ if (appleAccess) {
     );
   }
 }
+// Alerts when land is taken: on once Apple takes their key (asked below, and again until it does: a
+// new key takes Apple a while to know).
+const { ApplePush } = await import('./push.js');
+const push = config.pushKey ? new ApplePush(config.pushKey, APP_BUNDLE_ID) : null;
 const app = createApp({
   ...config,
   mailer,
   appleAccess,
+  push,
   hoodProvider: config.neighbourhoods ? overpassProvider() : null,
   ...(config.places && (({ place, shape }) => ({ placeProvider: place, shapeProvider: shape }))(nominatim())),
   staticDir: config.website ? 'dist' : undefined,
@@ -82,6 +87,30 @@ if (!config.appleKey && (process.env.APPLE_TEAM_ID || process.env.APPLE_KEY_ID |
   console.warn(
     'Apple sign-in in the app is off: it needs APPLE_TEAM_ID and APPLE_KEY_ID (10 letters and digits each) and ' +
       "APPLE_PRIVATE_KEY (the whole text of the key's .p8 file).",
+  );
+}
+if (push) {
+  let said: string | null = null;
+  const check = async () => {
+    const no = await push.check();
+    if (no === null) return console.log('Alerts when land is taken: on');
+    if (no !== said) {
+      console.warn(
+        no === ''
+          ? "Alerts when land is taken: off for now (Apple can't be reached). Trying again every 10 minutes."
+          : `Alerts when land is taken: off, as Apple doesn't take their key (${no}). A new key can take 15 minutes to work; if ` +
+              'it stays off, check that APPLE_TEAM_ID, APNS_KEY_ID and APNS_PRIVATE_KEY belong together, and that the key is for ' +
+              'the Apple Push Notifications service, for production. Trying again every 10 minutes.',
+      );
+      said = no;
+    }
+    setTimeout(check, 10 * 60_000).unref();
+  };
+  void check();
+} else if (process.env.APNS_KEY_ID || process.env.APNS_PRIVATE_KEY) {
+  console.warn(
+    'Alerts when land is taken are off: they need APPLE_TEAM_ID and APNS_KEY_ID (10 letters and digits each) and ' +
+      "APNS_PRIVATE_KEY (the whole text of the key's .p8 file).",
   );
 }
 const testers = config.locationTesters?.map((u) => u.trim()).filter(Boolean) ?? [`${OWNER.username} (the owner's account)`];

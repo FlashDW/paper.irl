@@ -5,10 +5,13 @@
  */
 
 const UPDATED = 'December 23, 2026';
+/** With alerts (they came later). */
+const UPDATED_ALERTS = 'December 24, 2026';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function privacyPage({ contact }: { contact?: string }): string {
+/** `alerts`: this server can send alerts when a player's land is taken. */
+export function privacyPage({ contact, alerts = false }: { contact?: string; alerts?: boolean }): string {
   const reach = contact
     ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
     : 'contact the person who runs this game';
@@ -34,7 +37,7 @@ export function privacyPage({ contact }: { contact?: string }): string {
 <body>
 <main>
 <h1>Privacy policy</h1>
-<p class="updated">Last updated ${UPDATED}</p>
+<p class="updated">Last updated ${alerts ? UPDATED_ALERTS : UPDATED}</p>
 
 <p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
 your team's color. This page explains what the game keeps about you, why, and who else sees it.
@@ -86,7 +89,16 @@ the app doesn't use your location in the background.</p>
     distance, loops closed and the days you played.</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
     for whoever looks after the game to read. The player you report isn't told who sent it. Reports
-    are deleted once they have been dealt with, or with either account.</li>
+    are deleted once they have been dealt with, or with either account.</li>${
+    alerts
+      ? `
+  <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
+    notifications, and its time zone, so that none come at night. While they're on, also how many of
+    your pixels other teams took since your last alert, when, and the spot on the map where they took
+    the most, so the app can show it to you. Turning alerts off or logging out deletes your iPhone's
+    address and time zone.</li>`
+      : ''
+  }
 </ul>
 <p>Your IP address is used briefly, in memory, to limit repeated sign-up, log-in and email attempts.
 It isn't saved with your account.</p>
@@ -103,7 +115,13 @@ file there, until it sends them. It sets no tracking cookies.</p>
     loads nothing from them until you tap one. Google's page opens in the iPhone's own browser sheet,
     where Google may set its own cookies.
     Their privacy policies apply to what they handle.</li>
-  <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.</li>
+${
+    alerts
+      ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
+    "Red took 312 of your pixels"), never where that was.</li>
+`
+      : ''
+  }  <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
     borders of neighbourhoods, cities and countries where players have been or drawn. These requests
     contain map coordinates, never who you are.</li>
@@ -116,7 +134,7 @@ file there, until it sends them. It sets no tracking cookies.</p>
 and disconnect Google or Apple at any time in your profile, under Logging in.</p>
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
 it straight away: your username, password, email, Google and Apple sign-ins (if you signed in with
-Apple, Apple is told to disconnect the game from your account), signed-in devices,
+Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
 achievements and counts are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data
 are replaced as they age: what was deleted is gone from them within 30 days. To ask about your data,

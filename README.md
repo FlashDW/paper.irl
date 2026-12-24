@@ -273,6 +273,15 @@ address; for your emails to reach them, add your sending domain at Apple under *
 with Apple for Email Communication**. (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
+**Alerts** on players' iPhones when another team takes their land: `APNS_KEY_ID` and
+`APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of [docs/APP_STORE.md](docs/APP_STORE.md)
+says where to get them. Players turn them on in their profile, or on the card shown after a walk.
+The server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
+pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
+and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
+the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
+alerts are on (`app.alerts`).
+
 **Other hosts:** the `Dockerfile` runs anywhere that keeps a disk (Fly.io, Render with a paid
 instance and a disk, a VPS). Point `DB_PATH` at the disk, run a single instance (the database is
 one SQLite file), and set `CLIENT_IP_HEADER` to the header your host's proxy sets to the visitor's
@@ -375,7 +384,8 @@ or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.exa
   tunnel and print its QR code.
 - **Storage** (`server/db.ts`, schema version 5): `players` (scrypt-hashed passwords, team),
   `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
-  Apple account IDs), `email_links` (hashed links waiting to be opened), `progress` and `progress_marks` (each player's counts for
+  Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
+  get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), the caches of neighbourhood,
   city and country lookups, and the map itself in three compact tables, all updated in the same
   transaction as each change:

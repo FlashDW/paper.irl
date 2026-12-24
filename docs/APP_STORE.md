@@ -21,6 +21,8 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
   Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
+- **Alerts** when another team takes a player's land (versions after 1.0), once you've set them up
+  (step 8c). Each player turns them on themselves.
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
   closes by itself, never finishes drawing its map or doesn't show the sign-up card shows up as a
@@ -198,6 +200,33 @@ account with each button, logging out and in again, connecting one to an account
 (profile → Logging in), and deleting a test account made with Apple: paper.irl should then be gone
 from your iPhone's **Settings → your name → Sign in with Apple**.
 
+## 8c. Alerts when land is taken
+
+For the first version after 1.0. Until this is done, the app doesn't mention alerts, and the upload
+stops at the first step below if that one is missing.
+
+1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **paper irl** →
+   tick **Push Notifications** (nothing to configure there) → **Save** → Confirm. (It warns that
+   profiles stop working. That's fine: the next upload makes a new one.)
+2. [Keys](https://developer.apple.com/account/resources/authkeys/list) → **+** → name `paper irl
+   alerts` → tick **Apple Push Notifications service (APNs)** → **Configure** → environment
+   **Sandbox & Production**, key restriction **Team Scoped** → Save → Continue → Register →
+   **Download** the `.p8` file (you can only do that once) and copy the **Key ID**. (A new key can
+   take 15 minutes to start working.)
+3. Railway → your service → **Variables** → **New Variable**, twice, then **Deploy** (it also uses
+   the `APPLE_TEAM_ID` from step 8b):
+
+| Name               | Value                                                      |
+| ------------------ | ---------------------------------------------------------- |
+| `APNS_KEY_ID`      | this key's Key ID                                          |
+| `APNS_PRIVATE_KEY` | everything in this key's `.p8` file (open with Notepad)    |
+
+The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
+version (step 7), update the app in TestFlight, and try it: profile → **Alerts** → **Turn on** →
+**Test** (only you see that one), then lock your phone. The alert comes about 5 seconds later.
+
+Before you submit that version, add **Device ID** to App Privacy (step 9).
+
 ## 9. The App Store page
 
 App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
@@ -282,7 +311,8 @@ for tracking**:
 - Location → **Precise Location** (drawing where you go)
 - Contact Info → **Email Address** (only if a player adds one, or signs in with Google or Apple:
   sign-in and password reset)
-- Identifiers → **User ID** (the account)
+- Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
+  (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
   (reports about players)
 
@@ -388,6 +418,10 @@ version).
   meanwhile, opening it draws them in and offers to carry on. It stops by itself after an hour
   within about 50 m, 10 hours in the background, or if location access is taken away, and the page
   then says why.
+- **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
+  HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
+  The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App
+  Store; an app run from Xcode gets addresses for Apple's sandbox, which this server doesn't use.
 - A Capacitor plugin answers to any method name, `then` too, so a promise must never resolve to one
   (it never settles): use `import('@capacitor/geolocation').then(({ Geolocation }) => …)`, not
   `.then((m) => m.Geolocation)`.

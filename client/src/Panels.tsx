@@ -13,6 +13,7 @@ import type {
 } from '../../shared/protocol';
 import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { formatDistance } from '../../shared/levels';
+import type { Alerts } from './alerts';
 import { api, type SignInProof } from './api';
 import { IconClose, IconHelp } from './icons';
 import { AchievementList, LevelCard, levelLine } from './Levels';
@@ -408,6 +409,68 @@ function PasswordForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Alerts on this iPhone when another team takes your land: on or off. `canTest`: may send one to try them out. */
+function AlertSettings({ token, alerts, canTest }: { token: string; alerts: Alerts; canTest: boolean }) {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { state } = alerts;
+  const act = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      await work();
+    } catch (e) {
+      setNote('');
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const test = () =>
+    act(async () => {
+      setNote('Lock your phone now: the test comes in about 5 seconds.');
+      await api.alerts.test(token);
+      setNote('The test alert is sent.');
+    });
+  return (
+    <div className="logins">
+      <h4>Alerts</h4>
+      {note && <p className="small ok-note" role="status">{note}</p>}
+      {error && <p className="small error" role="alert">{error}</p>}
+      <div className="login-row">
+        <div className="login-head">
+          <span className="login-name">When your land is taken</span>
+          <span className="login-actions">
+            {state === 'on' && canTest && (
+              <button className="link small-link" disabled={busy} onClick={test}>
+                Test
+              </button>
+            )}
+            <button className="link small-link" disabled={busy} onClick={() => act(state === 'off' ? alerts.turnOn : alerts.turnOff)}>
+              {state === 'off' ? 'Turn on' : 'Turn off'}
+            </button>
+          </span>
+        </div>
+        {state !== 'blocked' && (
+          <span className="small muted login-what">
+            {state === 'on'
+              ? 'On. You get an alert when another team takes some of your pixels: at most every few hours, and never at night.'
+              : 'Off. Turn it on to get an alert when another team takes your pixels.'}
+          </span>
+        )}
+        {state === 'blocked' && (
+          <p className="small notice login-pending">
+            Your iPhone doesn’t let paper.irl send notifications.{' '}
+            <a className="link inline" href="app-settings:">Open its settings</a>, tap <b>Notifications</b> and allow them.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -956,6 +1019,7 @@ export function ProfilePanel({
   onSignOut,
   onDeleted,
   signIn,
+  alerts,
   onAccount,
   onTutorial,
   onOpenPlayer,
@@ -971,6 +1035,8 @@ export function ProfilePanel({
   onDeleted: () => void;
   /** The ways to log in this server offers. */
   signIn: ServerConfig['signIn'] | null;
+  /** Alerts on this phone when your land is taken. */
+  alerts: Alerts;
   /** Your ways to log in changed. */
   onAccount: (a: Account) => void;
   /** Shows how to play again. */
@@ -1075,6 +1141,7 @@ export function ProfilePanel({
           {isMe && token && me?.isAdmin && <OwnerReports token={token} onOpenPlayer={onOpenPlayer} />}
           {isMe && token && (
             <div className="account">
+              {alerts.state !== 'none' && <AlertSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
               {me?.account && <LoginMethods token={token} account={me.account} signIn={signIn} onAccount={onAccount} />}
               <button className="link danger" onClick={onSignOut}>Log out on this device</button>
               {me?.account && (

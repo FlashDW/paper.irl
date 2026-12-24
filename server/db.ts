@@ -40,6 +40,7 @@ import {
   type BlockPixels,
 } from './blocks.js';
 import { PLACE_TILE_LEVEL } from './places.js';
+import type { LandAlert } from '../shared/alerts.js';
 
 export interface Player {
   id: number;
@@ -101,10 +102,10 @@ const SCHEMA_VERSION = 5;
  */
 export const MAP_RESET = 2;
 /** What a map reset erases. */
-const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks'];
+const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'losses', 'alerts'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -272,6 +273,40 @@ const SCHEMA = `
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   ) WITHOUT ROWID;
+  -- iPhones that get alerts when their player's land is taken: the address Apple gave the phone
+  -- ('device'), its time zone (for none at night), and the login on it (as in sessions), which it goes
+  -- with: once logged out, no more alerts.
+  CREATE TABLE IF NOT EXISTS push_devices (
+    session    TEXT PRIMARY KEY,
+    device     TEXT NOT NULL UNIQUE,
+    player_id  INTEGER NOT NULL REFERENCES players(id),
+    zone       TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE TRIGGER IF NOT EXISTS push_devices_logout AFTER DELETE ON sessions
+    BEGIN DELETE FROM push_devices WHERE session = OLD.token; END;
+  -- Pixels other teams took from players with alerts on, not told yet: by the team that took them.
+  -- since, last_at: when it (last) began and last took some; piece: the most taken at once, and x, y:
+  -- a cell in the middle of that.
+  CREATE TABLE IF NOT EXISTS losses (
+    player_id INTEGER NOT NULL REFERENCES players(id),
+    team      TEXT NOT NULL,
+    n         INTEGER NOT NULL,
+    since     INTEGER NOT NULL,
+    last_at   INTEGER NOT NULL,
+    x         INTEGER NOT NULL,
+    y         INTEGER NOT NULL,
+    piece     INTEGER NOT NULL,
+    PRIMARY KEY (player_id, team)
+  ) WITHOUT ROWID;
+  -- The last alert each player got (taken: pixels by team, as JSON), for the app to show where it was.
+  CREATE TABLE IF NOT EXISTS alerts (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id),
+    at        INTEGER NOT NULL,
+    taken     TEXT NOT NULL,
+    x         INTEGER NOT NULL,
+    y         INTEGER NOT NULL
+  );
 `;
 
 const INDEXES = `
@@ -279,6 +314,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS logins_player ON logins (player_id);
   CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id);
   CREATE INDEX IF NOT EXISTS email_links_player ON email_links (player_id, kind);
+  CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
   CREATE INDEX IF NOT EXISTS ownership_rank ON ownership (owned DESC);
   CREATE INDEX IF NOT EXISTS hoods_bbox ON neighbourhoods (west, east, south, north);
   CREATE INDEX IF NOT EXISTS held_hour ON held (hour);
@@ -310,6 +346,17 @@ interface OpenStroke {
   y: number;
   count: number;
   w: Writer;
+}
+
+/** Pixels a team took from a player since their last alert (see the losses table). */
+interface Loss {
+  team: Team;
+  n: number;
+  since: number;
+  last_at: number;
+  x: number;
+  y: number;
+  piece: number;
 }
 
 /** A stored block, with or without its pixels. */
@@ -418,6 +465,25 @@ export class Store {
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
+      addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at) VALUES (?, ?, ?, ?, ?)'),
+      devices: p('SELECT device, zone FROM push_devices WHERE player_id = ? ORDER BY created_at DESC'),
+      dropDevice: p('DELETE FROM push_devices WHERE device = ?'),
+      dropSessionDevice: p('DELETE FROM push_devices WHERE session = ?'),
+      sessionDevice: p('SELECT device FROM push_devices WHERE session = ?'),
+      hasDevice: p('SELECT 1 FROM push_devices WHERE player_id = ? LIMIT 1'),
+      addLoss: p(`INSERT INTO losses (player_id, team, n, since, last_at, x, y, piece) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT (player_id, team) DO UPDATE SET n = n + excluded.n,
+                    since = CASE WHEN excluded.last_at - last_at > ? THEN excluded.since ELSE min(since, excluded.since) END,
+                    last_at = max(last_at, excluded.last_at),
+                    x = CASE WHEN excluded.piece > piece THEN excluded.x ELSE x END,
+                    y = CASE WHEN excluded.piece > piece THEN excluded.y ELSE y END,
+                    piece = max(piece, excluded.piece)`),
+      losers: p('SELECT DISTINCT player_id FROM losses'),
+      losses: p('SELECT team, n, since, last_at, x, y, piece FROM losses WHERE player_id = ?'),
+      clearLosses: p('DELETE FROM losses WHERE player_id = ?'),
+      saveAlert: p('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y) VALUES (?, ?, ?, ?, ?)'),
+      dropAlert: p('DELETE FROM alerts WHERE player_id = ?'),
+      lastAlert: p('SELECT at, taken, x, y FROM alerts WHERE player_id = ?'),
       addOwned: p(`INSERT INTO ownership (player_id, owned) VALUES (?, ?)
                    ON CONFLICT (player_id) DO UPDATE SET owned = owned + excluded.owned`),
       // (Losing pixels: only players who hold some, and still have an account.)
@@ -900,6 +966,65 @@ export class Store {
   /** Forgets the player's unconfirmed address. */
   cancelPendingEmail(playerId: number) {
     this.q.dropLinks.run(playerId, 'confirm');
+  }
+
+  // ---------- alerts when land is taken (see server/alerts.ts) ----------
+  /** This login's phone gets alerts from now on, at this address from Apple (which one login has at a time). */
+  addPushDevice(token: string, device: string, playerId: number, zone: string) {
+    this.q.addDevice.run(hashToken(token), device, playerId, zone, Date.now());
+  }
+
+  /** The newest first. */
+  pushDevices(playerId: number) {
+    return this.q.devices.all(playerId) as { device: string; zone: string }[];
+  }
+
+  hasPushDevice(playerId: number): boolean {
+    return !!this.q.hasDevice.get(playerId);
+  }
+
+  /** The address of the phone with this login, if it gets alerts. */
+  pushDeviceOf(token: string): string | undefined {
+    return (this.q.sessionDevice.get(hashToken(token)) as { device: string } | undefined)?.device;
+  }
+
+  dropPushDevice(device: string) {
+    this.q.dropDevice.run(device);
+  }
+
+  /** This login's phone gets no more alerts. */
+  dropPushDeviceOf(token: string) {
+    this.q.dropSessionDevice.run(hashToken(token));
+  }
+
+  /**
+   * Counts pixels `team` took from a player, `at` being a cell among them. After a break longer than
+   * `breakMs`, it counts as beginning again. (`old`: putting back what was counted before.)
+   */
+  addLoss(playerId: number, team: Team, n: number, at: Cell, now: number, breakMs: number, old?: Loss) {
+    this.q.addLoss.run(playerId, team, n, old?.since ?? now, now, at.x, at.y, old?.piece ?? n, breakMs);
+  }
+
+  playersWithLosses(): number[] {
+    return (this.q.losers.all() as { player_id: number }[]).map((r) => r.player_id);
+  }
+
+  losses(playerId: number): Loss[] {
+    return this.q.losses.all(playerId) as unknown as Loss[];
+  }
+
+  clearLosses(playerId: number) {
+    this.q.clearLosses.run(playerId);
+  }
+
+  saveAlert(playerId: number, alert: LandAlert | null) {
+    if (alert) this.q.saveAlert.run(playerId, alert.at, JSON.stringify(alert.taken), alert.x, alert.y);
+    else this.q.dropAlert.run(playerId);
+  }
+
+  lastAlert(playerId: number): LandAlert | null {
+    const r = this.q.lastAlert.get(playerId) as (Omit<LandAlert, 'taken'> & { taken: string }) | undefined;
+    return r ? { at: r.at, taken: JSON.parse(r.taken), x: r.x, y: r.y } : null;
   }
 
   // ---------- stats & leaderboards ----------

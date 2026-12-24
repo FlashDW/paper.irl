@@ -13,6 +13,8 @@ import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
+import { knownZone, LandAlerts, type AlertTimings } from './alerts.js';
+import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
 import { readFileSync } from 'node:fs';
 import { hoodOutline, Neighbourhoods, pointInRings, TILE_LEVEL as HOOD_TILE_LEVEL, type Hood, type HoodProvider } from './neighbourhoods.js';
@@ -130,6 +132,10 @@ export interface AppOptions {
    */
   googleIosClientId?: string;
   appleAccess?: AppleAccess | null;
+  /** Sends alerts to players' iPhones when their land is taken (see alerts.ts); null or missing: off. */
+  push?: Pusher | null;
+  /** When those alerts are sent (tests are less patient). */
+  alertTimings?: Partial<AlertTimings>;
   /** Shown on the privacy policy, for questions about your data and deleting accounts. */
   contactEmail?: string;
   /** The oldest iPhone app version that still works with this server: older ones ask to be updated. */
@@ -328,6 +334,12 @@ export function createApp(opts: AppOptions) {
     const captured = painted.filter((p) => p.prevTeam !== null && p.prevTeam !== team).length;
     store.recordProgress(playerId, { painted: painted.length, distance: Math.round(meters), captured, loops }, days);
   };
+  const push = opts.push ?? null;
+  const landAlerts = push && new LandAlerts(store, push, opts.alertTimings, clock);
+  const alertTimer =
+    landAlerts &&
+    setInterval(() => landAlerts.tick().catch((e) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`)), 30_000).unref();
+
   type Someone = { id: number; username: string } | null | undefined;
   const nameSet = (names?: string[]) => names && new Set(names.map((u) => u.trim().toLowerCase()).filter(Boolean));
   const isOwner = (p: Someone) => !!p && p.username.toLowerCase() === OWNER.username && store.createdAt(p.id) < OWNER.madeBefore;
@@ -461,6 +473,7 @@ export function createApp(opts: AppOptions) {
       storeUrl: opts.appStoreUrl ?? null,
       google: opts.googleIosClientId ?? null,
       apple: appleAccess ? APP_BUNDLE_ID : null,
+      alerts: false,
     },
   };
   const n = 2 ** L;
@@ -532,7 +545,12 @@ export function createApp(opts: AppOptions) {
 
   app.get('/api/config', (req, res) => {
     const perks = perksFor(req.socket.remoteAddress, req.headers);
-    res.json({ ...publicConfig, devLocationAllowed: perks.simulate, maxAccuracyMeters: perks.maxAccuracy } satisfies ServerConfig);
+    res.json({
+      ...publicConfig,
+      app: { ...publicConfig.app, alerts: !!push?.ready },
+      devLocationAllowed: perks.simulate,
+      maxAccuracyMeters: perks.maxAccuracy,
+    } satisfies ServerConfig);
   });
 
   app.post('/api/register', async (req, res) => {
@@ -659,6 +677,41 @@ export function createApp(opts: AppOptions) {
     if (!store.playerById(player.id)) return res.json({ ok: true });
     deleteAccount(player.id);
     res.json({ ok: true });
+  });
+
+  // ---------- alerts on the iPhone when another team takes your land (see alerts.ts) ----------
+  /** This phone gets them from now on: `device` is the address Apple gave it, `zone` its time zone. */
+  app.post('/api/alerts', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!push?.ready) return res.status(503).json({ error: "Alerts aren't available right now." });
+    const device = String(req.body?.device ?? '').toLowerCase();
+    if (!/^[0-9a-f]{32,200}$/.test(device)) return res.status(400).json({ error: "Your iPhone's address for alerts isn't right." });
+    store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone));
+    res.json({ ok: true });
+  });
+  /** This phone gets no more. */
+  app.post('/api/alerts/off', (req, res) => {
+    store.dropPushDeviceOf(tokenOf(req));
+    res.json({ ok: true });
+  });
+  /** The last alert the player got, for the app to show where it was (that isn't sent through Apple). */
+  app.get('/api/alerts/last', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    res.json({ alert: store.lastAlert(player.id) });
+  });
+  /** One to this phone in a few seconds, to see that they work: for whoever looks after or tests the game. */
+  app.post('/api/alerts/test', async (req, res) => {
+    const player = playerOf(req);
+    if (!isAdmin(player) && !isTester(player)) return res.status(403).json({ error: "Only the game's owner can do that." });
+    const device = store.pushDeviceOf(tokenOf(req));
+    if (!landAlerts || !device) return res.status(400).json({ error: 'Alerts are off on this phone.' });
+    const result = await landAlerts.test(device);
+    if (result === 'sent') return res.json({ ok: true });
+    res.status(502).json({
+      error: result === 'gone' ? "Apple doesn't know this phone's address. Turn alerts off and on again." : "Apple didn't take the alert. Try again later.",
+    });
   });
 
   // ---------- keeping the game friendly: reports, and the owner's tools ----------
@@ -1357,7 +1410,7 @@ export function createApp(opts: AppOptions) {
   // The privacy policy and terms of use (linked from the sign-up screen and the profile).
   app.get('/privacy', (_req, res) => {
     res.set('Cache-Control', 'no-cache');
-    res.type('html').send(privacyPage({ contact: opts.contactEmail }));
+    res.type('html').send(privacyPage({ contact: opts.contactEmail, alerts: !!push }));
   });
   app.get('/terms', (_req, res) => {
     res.set('Cache-Control', 'no-cache');
@@ -1430,6 +1483,7 @@ export function createApp(opts: AppOptions) {
     }
     scheduleLeaderboard();
     scheduleOverview();
+    if (painted.length) landAlerts?.taken(painted, painted[0].pixel.team, actorId);
     for (const id of new Set(painted.map((p) => p.prevOwnerId))) {
       if (id !== null && id !== actorId) io.to(`p:${id}`).emit('me', ownStats(id));
     }
@@ -1998,6 +2052,8 @@ export function createApp(opts: AppOptions) {
     store,
     /** One round of looking up borders ahead of time (see prepareBorders): how many lookups it made. */
     prepareBorders,
+    /** Sends the land alerts that are due (done every 30 s anyway). */
+    sendAlerts: () => landAlerts?.tick() ?? Promise.resolve(),
     listen: () =>
       new Promise<number>((res) => {
         http.listen(opts.port, () => {
@@ -2014,7 +2070,7 @@ export function createApp(opts: AppOptions) {
         while (fills.length && Date.now() < until) fillTurn();
         if (fills.length) console.warn(`[fill] ${fills.length} big loop(s) were not finished before stopping.`);
         fills.length = 0;
-        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers]) if (t) clearTimeout(t);
+        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer]) if (t) clearTimeout(t);
         io.close();
         http.close(() => {
           store.close();

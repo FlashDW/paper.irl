@@ -104,6 +104,11 @@ export const config = {
    * It is what disconnects players from Apple when they delete their account (see apple.ts).
    */
   appleKey: readAppleKey(env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY) ?? undefined,
+  /**
+   * Alerts on players' iPhones when their land is taken: an "Apple Push Notifications" key (Apple
+   * Developer account), which turns them on (see push.ts). The team is the one above.
+   */
+  pushKey: readAppleKey(env.APPLE_TEAM_ID, env.APNS_KEY_ID, env.APNS_PRIVATE_KEY) ?? undefined,
   /** Where players can ask about their data or have their account deleted (shown on /privacy). */
   contactEmail: env.CONTACT_EMAIL?.trim() || undefined,
   /**

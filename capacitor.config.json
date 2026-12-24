@@ -16,6 +16,9 @@
     },
     "StatusBar": {
       "style": "LIGHT"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
     }
   }
 }

@@ -144,9 +144,9 @@ export interface ServerConfig {
    * The iPhone app: the oldest version that still works with this server (an older one asks the
    * player to update instead of starting the game; null: every version plays), the app's App Store
    * page, for the button to it (null: not given), and the app's own client ids for Google and Apple
-   * sign-in (null: off).
+   * sign-in (null: off). alerts: whether it can tell players when their land is taken (see server/alerts.ts).
    */
-  app: { minVersion: string | null; storeUrl: string | null; google: string | null; apple: string | null };
+  app: { minVersion: string | null; storeUrl: string | null; google: string | null; apple: string | null; alerts: boolean };
 }
 
 /** An app version as on the App Store: one to three numbers with dots between, like 1.0 or 1.2.3. */

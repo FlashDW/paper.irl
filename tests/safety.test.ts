@@ -280,7 +280,7 @@ test('the iPhone app\'s pages may call the server from their own origin; other s
 
 test('the server names the oldest iPhone app that still works with it, and where to get a newer one', async () => {
   const c = (await (await fetch(`${url}/api/config`, { headers: { origin: 'capacitor://localhost' } })).json()) as ServerConfig;
-  assert.deepEqual(c.app, { minVersion: '1.1', storeUrl: 'https://apps.apple.com/app/id123', google: null, apple: null });
+  assert.deepEqual(c.app, { minVersion: '1.1', storeUrl: 'https://apps.apple.com/app/id123', google: null, apple: null, alerts: false });
 
   // How an app compares its own version with that.
   assert.equal(versionBefore('1.0', '1.1'), true);

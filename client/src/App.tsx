@@ -22,6 +22,8 @@ import {
   type Team,
   versionBefore,
 } from '../../shared/protocol';
+import { takenText } from '../../shared/alerts';
+import { onAlerts, useAlerts, type AlertNote } from './alerts';
 import { api, clearToken, getToken, setToken } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import countriesUrl from '../../shared/countries.json?url';
@@ -29,7 +31,7 @@ import { DevPanel } from './DevPanel';
 import { ACHIEVEMENTS, earned, formatDistance } from '../../shared/levels';
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { celebrationText } from './Levels';
-import { IconAlert, IconBoard, IconClose, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconStop, IconWalk, Logo } from './icons';
+import { IconAlert, IconBell, IconBoard, IconClose, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconStop, IconWalk, Logo } from './icons';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { Tutorial, type SavedView } from './Tutorial';
@@ -62,6 +64,8 @@ type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: strin
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 /** Achievements just earned, or a new level. */
 type Celebration = { id: number; title: string; text: string };
+/** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
+type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
 type Replay = { plan: ReplayPlan; truncated: boolean; pos: number; playing: boolean };
 const NO_WALK: Walk = { painted: 0, meters: 0, loops: 0 };
@@ -277,6 +281,34 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // ---- alerts when another team takes your land (see alerts.ts) ----
+  const alerts = useAlerts(token, !!config?.app.alerts);
+  const [landCard, setLandCard] = useState<LandCard | null>(null);
+  /** After a walk, the card that offers them. */
+  const [offerAlerts, setOfferAlerts] = useState(false);
+  const [alertsBusy, setAlertsBusy] = useState(false);
+  const turnOnAlerts = async () => {
+    setAlertsBusy(true);
+    try {
+      const now = await alerts.turnOn();
+      if (now === 'on') say('Alerts are on.', 'ok');
+      else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
+      setOfferAlerts(false);
+    } catch (e) {
+      say((e as Error).message, 'error');
+    } finally {
+      setAlertsBusy(false);
+    }
+  };
+  /** An alert was tapped: the map goes to where it happened, once the game is up. */
+  const [alertTapped, setAlertTapped] = useState(0);
+  useEffect(() => {
+    // (One to try them out has nothing to show.)
+    const tapped = (a: AlertNote) => a.kind === 'land' && setAlertTapped(Date.now());
+    const received = (a: AlertNote) => (a.kind === 'land' ? setLandCard({ text: a.title, at: null }) : say(`${a.title}.`, 'ok'));
+    return onAlerts({ tapped, received });
+  }, [say]);
+
   // ---- achievements and levels ----
   // Whenever your counts come back from the server, anything newly earned is celebrated.
   const [celebration, setCelebration] = useState<Celebration | null>(null);
@@ -330,6 +362,9 @@ export function App() {
 
   const signOut = useCallback(() => {
     if (token) api.logout(token);
+    alerts.forget();
+    setLandCard(null);
+    setOfferAlerts(false);
     clearToken();
     setTok(null);
     setMe(null);
@@ -348,7 +383,7 @@ export function App() {
     flewHome.current = false;
     setJoin('create');
     sessionStorage.removeItem(BROWSING_KEY);
-  }, [token]);
+  }, [token, alerts.forget]);
 
   useEffect(() => {
     if (!token) return;
@@ -681,6 +716,32 @@ export function App() {
     }
   }, [here, tour]);
 
+  /** Takes the map to the land in your last alert. */
+  const showLostLand = async () => {
+    if (!token || !config) return;
+    const flew = flewHome.current;
+    flewHome.current = true; // (the map isn't to go to where you are now)
+    try {
+      const { alert } = await api.alerts.last(token);
+      setLandCard(null);
+      if (!alert) return;
+      setPanel(null);
+      if (live.current.replay) stopReplay();
+      setFollow(false);
+      const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
+      cm.current?.flyTo(lng, lat);
+      setLandCard({ text: takenText(alert.taken), at: alert.at });
+    } catch (e) {
+      flewHome.current = flew;
+      say((e as Error).message, 'error');
+    }
+  };
+  useEffect(() => {
+    if (!alertTapped || !token || !config || tour) return;
+    setAlertTapped(0);
+    void showLostLand();
+  }, [alertTapped, token, config, tour]);
+
   // You, on the map: your position, the pixel you are on, and which way you are facing.
   // (The tutorial moves the dot itself while it runs.)
   useEffect(() => {
@@ -915,6 +976,7 @@ export function App() {
           : 'Stopped drawing.'),
       message ? 'info' : 'ok',
     );
+    if (!message && walk.painted) setOfferAlerts(true);
   };
 
   // ---- how to play ----
@@ -1386,6 +1448,44 @@ export function App() {
           </div>
         ) : (
           <>
+            {landCard && (
+              <div className="keep-open resume" role="status">
+                <IconBell />
+                <span>
+                  <b>{landCard.text}</b>
+                  {landCard.at !== null && ` around here, ${awayText(Math.max(60, Math.round((Date.now() - landCard.at) / 1000)))} ago`}.
+                </span>
+                {landCard.at === null && (
+                  <button className="resume-btn" onClick={() => void showLostLand()}>
+                    Show me
+                  </button>
+                )}
+                <button className="keep-open-close" onClick={() => setLandCard(null)} aria-label="Dismiss">
+                  <IconClose />
+                </button>
+              </div>
+            )}
+            {!drawing && !landCard && !resumable && offerAlerts && alerts.canOffer && (
+              <div className="keep-open resume" role="status">
+                <IconBell />
+                <span>
+                  <b>Get an alert</b> when another team takes your land?
+                </span>
+                <button className="resume-btn" disabled={alertsBusy} onClick={() => void turnOnAlerts()}>
+                  Turn on
+                </button>
+                <button
+                  className="keep-open-close"
+                  onClick={() => {
+                    alerts.decline();
+                    setOfferAlerts(false);
+                  }}
+                  aria-label="Not now"
+                >
+                  <IconClose />
+                </button>
+              </div>
+            )}
             {!drawing && resumable && (
               <div className="keep-open resume" role="status">
                 <IconWalk />
@@ -1541,6 +1641,7 @@ export function App() {
             say('Your account was deleted.', 'ok');
           }}
           signIn={config?.signIn ?? null}
+          alerts={alerts}
           onAccount={(account) => setMe((m) => m && { ...m, account })}
           onTutorial={() => me && startTour(me.team)}
           onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}

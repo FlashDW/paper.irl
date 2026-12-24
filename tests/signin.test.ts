@@ -173,7 +173,7 @@ test('the server says which ways to sign in are set up', async () => {
   assert.deepEqual(c.signIn, { email: true, google: 'g-client', apple: 'a-services' });
   assert.deepEqual(
     c.app,
-    { minVersion: null, storeUrl: null, google: 'g-ios', apple: APP_BUNDLE_ID },
+    { minVersion: null, storeUrl: null, google: 'g-ios', apple: APP_BUNDLE_ID, alerts: false },
     'unless the server says otherwise, every app version plays',
   );
 });

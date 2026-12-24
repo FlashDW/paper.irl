@@ -1,0 +1,141 @@
+import { takenText, type LandAlert } from '../shared/alerts.js';
+import type { Team } from '../shared/protocol.js';
+import type { Painted, Store } from './db.js';
+import type { Pusher } from './push.js';
+
+/**
+ * Alerts on players' iPhones when another team takes their land. Losses are added up (kept in the
+ * database, so a restart doesn't lose them) and told in one go: once the other team has been quiet
+ * for a bit, not too often, and never at night where the player's phone is.
+ */
+export interface AlertTimings {
+  /** Fewer pixels than this aren't worth an alert: they count toward the next one. */
+  minPixels: number;
+  /** Wait until nothing was taken for this long (someone walking takes pixels one by one)… */
+  quietMs: number;
+  /** …but no longer than this since they started. */
+  longestMs: number;
+  /** At least this long between two alerts to the same player. */
+  gapMs: number;
+  /** The hours of the day (on the player's phone) alerts may come: from, and until before. */
+  day: [from: number, until: number];
+  /** After Apple couldn't be reached: try again after this long. */
+  retryMs: number;
+  /** An alert to try them out comes after this long: time to lock the phone, to see it arrive. */
+  testMs: number;
+}
+export const ALERT_TIMINGS: AlertTimings = {
+  minPixels: 10,
+  quietMs: 5 * 60_000,
+  longestMs: 30 * 60_000,
+  gapMs: 3 * 3600_000,
+  day: [8, 22],
+  retryMs: 10 * 60_000,
+  testMs: 5000,
+};
+
+/** A time zone's name as phones give it (America/New_York), or UTC if this server doesn't know it. */
+export function knownZone(zone: unknown): string {
+  if (typeof zone !== 'string' || !zone || zone.length > 64) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+const hourIn = (zone: string, now: number) =>
+  Number(new Intl.DateTimeFormat('en-US', { timeZone: knownZone(zone), hour: 'numeric', hourCycle: 'h23' }).format(now));
+
+export class LandAlerts {
+  private timings: AlertTimings;
+  /** Players an alert is on its way to. */
+  private sending = new Set<number>();
+  private retryAt = new Map<number, number>();
+
+  constructor(
+    private store: Store,
+    private push: Pusher,
+    timings: Partial<AlertTimings> = {},
+    private now: () => number = Date.now,
+  ) {
+    this.timings = { ...ALERT_TIMINGS, ...timings };
+  }
+
+  /** `team` turned these pixels its color: counts them for the players it took them from. */
+  taken(painted: Painted[], team: Team, byPlayer: number) {
+    const cells = new Map<number, Painted[]>();
+    for (const p of painted) {
+      if (p.prevOwnerId === null || p.prevOwnerId === byPlayer || p.prevTeam === team) continue;
+      const list = cells.get(p.prevOwnerId);
+      if (list) list.push(p);
+      else cells.set(p.prevOwnerId, [p]);
+    }
+    for (const [id, list] of cells) {
+      if (!this.store.hasPushDevice(id)) continue;
+      const middle = list[list.length >> 1].pixel;
+      this.store.addLoss(id, team, list.length, middle, this.now(), this.timings.quietMs);
+    }
+  }
+
+  /** Sends the alerts that are due (called every little while). */
+  async tick(): Promise<void> {
+    const now = this.now();
+    const t = this.timings;
+    const due: Promise<void>[] = [];
+    for (const id of this.store.playersWithLosses()) {
+      if (this.sending.has(id) || (this.retryAt.get(id) ?? 0) > now) continue;
+      const devices = this.store.pushDevices(id);
+      if (!devices.length) {
+        this.store.clearLosses(id); // (logged out, or turned them off)
+        continue;
+      }
+      const losses = this.store.losses(id);
+      if (losses.reduce((n, l) => n + l.n, 0) < t.minPixels) continue;
+      const last = Math.max(...losses.map((l) => l.last_at));
+      const since = Math.min(...losses.filter((l) => l.last_at > last - t.quietMs).map((l) => l.since));
+      if (now - last < t.quietMs && now - since < t.longestMs) continue;
+      const before = this.store.lastAlert(id);
+      if (before && now - before.at < t.gapMs) continue;
+      const hour = hourIn(devices[0].zone, now);
+      if (hour < t.day[0] || hour >= t.day[1]) continue;
+      due.push(this.send(id, devices.map((d) => d.device), losses, before));
+    }
+    await Promise.all(due);
+  }
+
+  private async send(id: number, devices: string[], losses: ReturnType<Store['losses']>, before: LandAlert | null) {
+    this.sending.add(id);
+    try {
+      const biggest = losses.reduce((a, b) => (b.piece > a.piece ? b : a));
+      const taken: LandAlert['taken'] = {};
+      for (const l of losses) taken[l.team] = l.n;
+      // Counted as told before Apple answers, so pixels taken meanwhile go toward the next one.
+      this.store.saveAlert(id, { at: this.now(), taken, x: biggest.x, y: biggest.y });
+      this.store.clearLosses(id);
+      const note = { title: takenText(taken), body: 'Tap to see where, and go take them back.', kind: 'land' };
+      const results = await Promise.all(devices.map((d) => this.deliver(d, note)));
+      this.retryAt.delete(id);
+      if (results.includes('sent') || !results.includes('later')) return;
+      // Nobody was told: as if it hadn't been tried (unless the account went meanwhile).
+      if (!this.store.playerById(id)) return;
+      this.store.saveAlert(id, before);
+      for (const l of losses) this.store.addLoss(id, l.team, l.n, l, l.last_at, 0, l);
+      this.retryAt.set(id, this.now() + this.timings.retryMs);
+    } finally {
+      this.sending.delete(id);
+    }
+  }
+
+  private async deliver(device: string, note: Parameters<Pusher['send']>[1]) {
+    const result = await this.push.send(device, note);
+    if (result === 'gone') this.store.dropPushDevice(device);
+    return result;
+  }
+
+  /** An alert to try them out, to this phone. */
+  async test(device: string) {
+    await new Promise((r) => setTimeout(r, this.timings.testMs));
+    return this.deliver(device, { title: 'Alerts are working', body: 'You’ll get one like this when another team takes your land.', kind: 'test' });
+  }
+}
