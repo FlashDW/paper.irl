@@ -14,9 +14,8 @@ before you included. Your teammates' pixels stay as they are. Press **Stop** whe
 team's color too, other teams' pixels included. The ring can be made of any of your team's pixels,
 touching side by side or corner to corner: your trail on this trip or earlier ones, your teammates'
 trails and land. Draw half a loop today and close it tomorrow, or finish a teammate's. Other teams'
-pixels never count as part of your ring. On the trip you're on, getting back within 2 pixels of your
-own trail closes the loop too (GPS doesn't always meet up exactly). Going out and back the same way
-surrounds nothing. Loops can be any size: small ones fill in at once, big ones (more than
+pixels never count as part of your ring, and a ring with a gap fills nothing: get back onto your color
+to close it. Going out and back the same way surrounds nothing. Loops can be any size: small ones fill in at once, big ones (more than
 20,000 pixels inside) fill in the background, and the game tells you when yours is done. Filled
 areas cost the server almost nothing to keep: a loop round a 50 km square (16 million pixels) fills
 in about 5 seconds and takes about 1 MB on disk, history included. When a loop closes, its new
@@ -335,8 +334,7 @@ or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.exa
   groups in turn, until each comes back round; the way an edge goes round says whether the ground
   beside it is surrounded. Following edges costs their length, not the area inside, so any size of
   loop is found at once (a 50 km loop in a few milliseconds), and what it surrounds comes out row by
-  row from the edge. Each connection also remembers the stretch walked on this trip, so coming within
-  2 cells of an older part of it closes a loop with a short line. Up to 20,000 cells are painted in the same transaction; more are painted in the
+  row from the edge. Up to 20,000 cells are painted in the same transaction; more are painted in the
   background, 16,000 cells a turn, taking turns between loops, and the player is sent `loopFilled`.
   Each loop's fill is announced with `fill` (its rows of cells and the cell that closed it, at most
   4,096 rows) just before its pixels, to whoever watches those chunks and to the player; a big one

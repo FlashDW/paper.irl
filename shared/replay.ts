@@ -67,18 +67,6 @@ export function cellsToSpans(cells: [number, number][]): Span[] {
   return spans;
 }
 
-/**
- * Pixels changed at the same moment in the same color, filling an area rather than drawing a
- * line: how a loop's fill was saved before fills were marked in the history. A trail is one
- * pixel wide, so it never has a 2 × 2 square of pixels; a fill's inside does.
- */
-function looksLikeFill(group: EditTuple[]) {
-  if (group.length < 4) return false;
-  const key = (x: number, y: number) => y * 4_194_304 + x; // 2^22 > the grid's width
-  const cells = new Set(group.map(([x, y]) => key(x, y)));
-  return group.some(([x, y]) => cells.has(key(x + 1, y)) && cells.has(key(x, y + 1)) && cells.has(key(x + 1, y + 1)));
-}
-
 export function planReplay(input: EditTuple[]): ReplayPlan {
   const edits: EditTuple[] = [];
   /** [start, end) of each fill's pixels in `edits`. */
@@ -92,9 +80,6 @@ export function planReplay(input: EditTuple[]): ReplayPlan {
       for (const e of group) if (e[4] !== 1) edits.push(e);
       groups.push([edits.length, edits.length + marked.length]);
       edits.push(...marked);
-    } else if (looksLikeFill(group)) {
-      groups.push([edits.length, edits.length + group.length]);
-      edits.push(...group);
     } else edits.push(...group);
     i = j;
   }

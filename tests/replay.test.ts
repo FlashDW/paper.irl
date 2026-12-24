@@ -49,24 +49,13 @@ test('a filled-in loop is one event: it floods in from the pixel that closed it,
   assert.equal(plan.fillAt(fill.at - 1), null);
 });
 
-test('fills saved before they were marked are still told apart from a fast trail', () => {
-  // Older saves: a loop's trail and inside all at one moment, unmarked. A trail drawn from a car
-  // is a line of pixels at one moment too, and stays a trail.
+test('only a marked fill plays as one: a walk drawn all at one moment stays a trail, squares in it or not', () => {
+  // (Sent late, with no signal, or the corner of a walk that doubles back.)
   const area: EditTuple[] = [];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) area.push([x, y, RED, 5000]);
-  const line: EditTuple[] = Array.from({ length: 12 }, (_, i) => [20 + i, 20 + (i >> 1), BLUE, 9000]);
-  const plan = planReplay([...line.map((e): EditTuple => [e[0], e[1], e[2], 1000]), ...area, ...line]);
-  assert.equal(plan.fills.length, 1);
-  assert.equal(plan.fills[0].start, 12);
-  assert.equal(plan.fills[0].end, 28);
-  assert.deepEqual(plan.fills[0].origin, [2, 2], 'no closing pixel before it: from its middle');
-  // The same moment in two colors is two things.
-  const two = planReplay([...area.slice(0, 8), ...area.slice(8).map((e): EditTuple => [e[0], e[1], BLUE, e[3]])]);
-  assert.equal(two.fills.length, 2);
-  // A whole ring at one moment (a quick test walk, say) is a trail, however many pixels.
-  const ring: EditTuple[] = [];
-  for (let i = 0; i < 6; i++) ring.push([i, 0, RED, 1], [i, 5, RED, 1], [0, i, RED, 1], [5, i, RED, 1]);
-  assert.equal(planReplay(ring).fills.length, 0);
+  const plan = planReplay(area);
+  assert.equal(plan.fills.length, 0);
+  assert.equal(plan.countAt(plan.total / 2), 8, 'pixel by pixel');
 });
 
 test('cells become rows, merged where they touch', () => {

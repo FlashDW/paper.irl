@@ -1573,7 +1573,16 @@ export class Store {
     // Newest strokes were read first; in the order drawn (a stroke spans a few minutes, so by time).
     const all = strokes.reverse().flat();
     all.sort((a, b) => a[3] - b[3]);
-    return all.slice(-limit);
+    const latest = all.slice(-limit);
+    // The app's version 1.0 takes trail pixels drawn at the same moment for a filled-in loop if they
+    // hold a 2 × 2 square (a walk sent late, say), so each is given a time of its own, a microsecond on.
+    let run = 0;
+    for (let i = 1; i < latest.length; i++) {
+      const [e, before] = [latest[i], latest[i - 1]];
+      run = !e[4] && !before[4] && Math.floor(before[3]) === e[3] ? run + 1 : 0;
+      e[3] += run / 1000;
+    }
+    return latest;
   }
 
   // ---------- achievements and levels ----------

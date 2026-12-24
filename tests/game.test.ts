@@ -113,13 +113,9 @@ async function step(s: Socket, c: Cell, extra?: object) {
 }
 /** Walks through these cells, drawing (one cell at a time is a walking pace): pixels colored and metres. */
 async function walk(s: Socket, cells: Cell[]) {
-  let painted = 0, meters = 0;
-  for (const c of cells) {
-    const d = await step(s, c);
-    painted += d.painted;
-    meters += d.meters;
-  }
-  return { painted, meters };
+  const steps: DrawnStep[] = [];
+  for (const c of cells) steps.push(await step(s, c));
+  return { painted: total(steps, 'painted'), meters: total(steps, 'meters'), loops: total(steps, 'loops'), filled: total(steps, 'filled') };
 }
 /** `n` cells in a row, going east from `from`. */
 const row = (from: Cell, n: number): Cell[] => Array.from({ length: n }, (_, i) => ({ x: from.x + i, y: from.y }));
@@ -635,7 +631,7 @@ test('a closed loop floods in on the map: watchers hear of it just before its pi
   assert.deepEqual(plan.fills[0].origin, [ev.at[0] + 0.5, ev.at[1] + 0.5]);
 });
 
-test('going out and back the same way fills nothing; a loop closed near the trail (not on it) still fills', async () => {
+test('going out and back the same way fills nothing; nor does getting close to your trail, until you are on it', async () => {
   const s = await joinGame(alice);
   const p = at(200, 20);
   await startAt(s, p);
@@ -643,20 +639,38 @@ test('going out and back the same way fills nothing; a loop closed near the trai
   assert.equal(r.painted, 6);
   assert.equal(drawnIn(p.x - 2, p.y - 2, p.x + 8, p.y + 2).length, 6, 'just the line');
   // From the start, round a 2×2 square to the north, ending a pixel short of the line.
-  const up = [
+  r = await walk(s, [
     ...lineCells({ x: p.x, y: p.y - 1 }, { x: p.x, y: p.y - 3 }),
     ...lineCells({ x: p.x + 1, y: p.y - 3 }, { x: p.x + 3, y: p.y - 3 }),
     { x: p.x + 3, y: p.y - 2 },
-  ];
-  let loops = 0, filled = 0;
-  for (const c of up) {
-    const d = await step(s, c);
-    loops += d.loops ?? 0;
-    filled += d.filled ?? 0;
-  }
-  assert.deepEqual([loops, filled], [1, 4], 'within 2 pixels of the trail closes the loop');
-  assert.equal(drawnIn(p.x + 1, p.y - 2, p.x + 2, p.y - 1).length, 4);
-  assert.equal(app.store.pixel(p.x + 3, p.y - 1)?.team, 'red', 'with a short line to the trail');
+  ]);
+  assert.equal(r.painted, 7);
+  assert.deepEqual([r.loops, r.filled], [0, 0], 'a pixel short: not a loop');
+  assert.equal(drawnIn(p.x + 1, p.y - 2, p.x + 3, p.y - 1).length, 1, 'only where Alice went');
+  r = await walk(s, [{ x: p.x + 3, y: p.y - 1 }]);
+  assert.deepEqual([r.painted, r.loops, r.filled], [5, 1, 4], 'back on the line: closed');
+  await setDrawing(s, false);
+});
+
+test('a curve that comes within a pixel of itself is not a loop, on the map or in the time-lapse', async () => {
+  // A walk on the live game (23 December 2026) that was filled in, though there was a gap of a pixel.
+  const s = await joinGame(alice);
+  const o = at(230, 20);
+  const c = (x: number, y: number): Cell => ({ x: o.x + x, y: o.y + y });
+  await startAt(s, c(5, 0));
+  let r = await walk(s, [c(5, 0), c(4, 0), c(4, 1), c(4, 2), c(4, 3), c(5, 3), c(6, 3)]);
+  const before = drawnIn(o.x, o.y, o.x + 8, o.y + 4).length;
+  // The last three pixels came with one fix, up beside the start, with a pixel in between.
+  const last = await step(s, c(7, 1));
+  assert.deepEqual([r.loops, last.painted, last.loops ?? 0, last.filled ?? 0], [0, 3, 0, 0]);
+  assert.equal(drawnIn(o.x, o.y, o.x + 8, o.y + 4).length, before + last.painted);
+  for (const p of [c(5, 1), c(5, 2), c(6, 0), c(6, 1)]) assert.equal(app.store.pixel(p.x, p.y), undefined, 'nobody went there');
+  const { edits } = (await (await fetch(`${url}/api/edits?x0=${o.x}&y0=${o.y}&x1=${o.x + 8}&y1=${o.y + 4}`)).json()) as { edits: EditTuple[] };
+  assert.equal(new Set(edits.map((e) => e[3])).size, edits.length, 'each pixel at a time of its own (for version 1.0 of the app)');
+  assert.equal(planReplay(edits).fills.length, 0);
+  // One more pixel, touching the start: now it is one.
+  r = await walk(s, [c(6, 1)]);
+  assert.deepEqual([r.painted, r.loops, r.filled], [3, 1, 2]);
   await setDrawing(s, false);
 });
 
@@ -675,10 +689,10 @@ async function upload(token: string | undefined, body: object, base = url) {
 const total = (steps: DrawnStep[], k: 'painted' | 'meters' | 'loops' | 'filled') => steps.reduce((t, d) => t + (d[k] ?? 0), 0);
 const drawTrip = (s: Socket, trip: number) => s.emitWithAck('draw', { on: true, trip }) as Promise<DrawStatus>;
 
-test('a trip goes on across connections: back near its trail after reconnecting still closes a loop', async () => {
+test('a loop begun on one connection closes on another, on the same trip or a new one', async () => {
   // (The iPhone app reconnects each time it comes back from the background, as a page does after a dead zone.)
   const { body } = await register('pocket');
-  /** Out east along a line on one connection; back on another, round a square to the north of it, ending a pixel short of it. */
+  /** Out east along a line on one connection; back on another, round a square to the north of it. */
   const outAndBack = async (p: Cell, trips: [number, number]) => {
     const out = await joinGame(body.token);
     assert.ok((await goTo(out, p)).ok);
@@ -689,21 +703,16 @@ test('a trip goes on across connections: back near its trail after reconnecting 
     assert.deepEqual(await drawTrip(back, trips[1]), { ok: true, drawing: true });
     // The page first sends the last fix the server had, so the line goes on from it.
     await step(back, { x: p.x + 5, y: p.y });
-    let loops = 0, filled = 0;
-    for (const c of [
+    const r = await walk(back, [
       ...lineCells({ x: p.x + 5, y: p.y - 1 }, { x: p.x + 5, y: p.y - 3 }),
       ...lineCells({ x: p.x + 4, y: p.y - 3 }, { x: p.x + 2, y: p.y - 3 }),
-      { x: p.x + 2, y: p.y - 2 },
-    ]) {
-      const d = await step(back, c);
-      loops += d.loops ?? 0;
-      filled += d.filled ?? 0;
-    }
+      ...lineCells({ x: p.x + 2, y: p.y - 2 }, { x: p.x + 2, y: p.y - 1 }),
+    ]);
     await setDrawing(back, false);
-    return [loops, filled];
+    return [r.loops, r.filled];
   };
-  assert.deepEqual(await outAndBack(at(300, 20), [77, 77]), [1, 4], 'the same trip: its trail is still there to get back near');
-  assert.deepEqual(await outAndBack(at(320, 20), [78, 79]), [0, 0], 'a new trip: a new trail');
+  assert.deepEqual(await outAndBack(at(300, 20), [77, 77]), [1, 4], 'the same trip');
+  assert.deepEqual(await outAndBack(at(320, 20), [78, 79]), [1, 4], 'a new trip');
 });
 
 test('the iPhone app sends the walk it records with the phone locked as it goes: drawn at once, on the trip\'s trail', async () => {
@@ -812,11 +821,11 @@ test('going out on the page and round and back with the phone locked closes a lo
   assert.deepEqual(await drawTrip(page, 95), { ok: true, drawing: true });
   await walk(page, row(p, 6));
   page.disconnect();
-  // Up and back round a square north of the line, ending a pixel short of it.
+  // Up and back round a square north of the line.
   const round = [
     ...lineCells({ x: p.x + 5, y: p.y - 1 }, { x: p.x + 5, y: p.y - 3 }),
     ...lineCells({ x: p.x + 4, y: p.y - 3 }, { x: p.x + 2, y: p.y - 3 }),
-    { x: p.x + 2, y: p.y - 2 },
+    ...lineCells({ x: p.x + 2, y: p.y - 2 }, { x: p.x + 2, y: p.y - 1 }),
   ];
   const sent = await upload(body.token, { trip: 95, fixes: round.map((c) => fixIn(c)) });
   assert.equal(sent.status, 200, JSON.stringify(sent.body));
