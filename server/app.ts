@@ -207,34 +207,11 @@ const CITY_SAMPLE_MAX = 1.5;
 const DRAW_GAP_MS = 120_000;
 const DRAW_GAP_M = 1_000;
 /**
- * Getting back within this many pixels of the trail drawn on this trip (not only onto it) closes a
- * loop too, for GPS that doesn't quite meet up.
- */
-const LOOP_REACH = 2;
-/**
- * How many pixels walked (repeats included) a stretch remembers for getting back near it, about
- * 2,500 km: older ones are forgotten.
- */
-const LOOP_PATH_MAX = 200_000;
-/**
- * The stretch of trail being drawn, for getting back near it (GPS that doesn't quite meet up): every
- * pixel walked, in order (with repeats), and when each was last walked on (its position in the walk,
- * counted from the stretch's start, `walkStart` being how many of the oldest have been forgotten).
- */
-interface Stretch {
-  walk: Cell[];
-  walkStart: number;
-  lastWalked: Map<number, number>;
-}
-const newStretch = (): Stretch => ({ walk: [], walkStart: 0, lastWalked: new Map() });
-/**
- * A trip being drawn, kept across connections (see `trips`): its stretch, its last point (whichever
- * device sent it: a page's connection, or the iPhone app while the phone is locked) and when it last
- * drew.
+ * A trip being drawn, kept across connections (see `trips`): its last point (whichever device sent it:
+ * a page's connection, or the iPhone app while the phone is locked) and when it last drew.
  */
 interface KeptTrip {
   trip: number;
-  stretch: Stretch;
   last: PlayerLocation | null;
   at: number;
 }
@@ -249,8 +226,6 @@ interface Loops {
   inside: Cell[];
   /** What big loops surround, to fill in the background (with their fill's id). */
   later: { spans: Span[]; id: number }[];
-  /** Pixels of the short lines that closed loops ending near this trip's trail rather than on it. */
-  links: Cell[];
   /** Loops that surrounded something. */
   count: number;
   /** Each loop's fill, for the map to show it flooding in. */
@@ -313,10 +288,9 @@ export function createApp(opts: AppOptions) {
   const drawAccuracy = opts.drawAccuracyMeters ?? 40;
   const clock = opts.now ?? Date.now;
   /**
-   * The trip each player is drawing (by player id), with its stretch of trail, kept across connections
-   * for as long as fixes can come late: a phone coming back from the background (the iPhone app
-   * records the walk meanwhile) or out of a dead zone reconnects, and getting back near the trail
-   * should still close a loop then (see 'draw').
+   * The trip each player is drawing (by player id), kept across connections for as long as fixes
+   * can come late: a phone coming back from the background (the iPhone app records the walk
+   * meanwhile) or out of a dead zone reconnects, and its line goes on from the last point (see 'draw').
    */
   const trips = new Map<number, KeptTrip>();
 
@@ -1631,35 +1605,9 @@ export function createApp(opts: AppOptions) {
      */
     let drawing = false;
     let trail: PlayerLocation | null = null;
-    /** The stretch of trail being drawn (the trip's, kept in `trips`, while drawing a trip). */
-    let stretch = newStretch();
-    /** The trip this device is drawing, if it is drawing one (and it hasn't been taken over since). */
-    const tripOf = () => {
-      const kept = trips.get(player.id);
-      return kept?.stretch === stretch ? kept : null;
-    };
-    const keyOf = (c: Cell) => c.x * n + c.y;
-    const restartTrail = () => {
-      stretch.walk = [];
-      stretch.walkStart = 0;
-      stretch.lastWalked = new Map();
-    };
-    const tread = (c: Cell) => {
-      const s = stretch;
-      if (s.walk.length >= LOOP_PATH_MAX) {
-        const drop = LOOP_PATH_MAX / 2;
-        s.walk = s.walk.slice(drop);
-        s.walkStart += drop;
-        s.lastWalked = new Map();
-        s.walk.forEach((p, k) => s.lastWalked.set(keyOf(p), s.walkStart + k));
-      }
-      s.lastWalked.set(keyOf(c), s.walkStart + s.walk.length);
-      s.walk.push(c);
-    };
-    /** Takes back the last pixels trodden (only ones that were new to the trail). */
-    const untread = (count: number) => {
-      for (let k = 0; k < count; k++) stretch.lastWalked.delete(keyOf(stretch.walk.pop()!));
-    };
+    /** The trip this device is drawing, if it is drawing one (and it hasn't been taken over since: tripOf). */
+    let mine: KeptTrip | null = null;
+    const tripOf = () => (trips.get(player.id) === mine ? mine : null);
 
     // Drawing on or off. A page drawing a trip says which (`trip`, its own id for it): turned on again
     // for the same trip, on this connection or a later one, the trip goes on where it got to.
@@ -1670,15 +1618,15 @@ export function createApp(opts: AppOptions) {
       const kept = trips.get(player.id);
       const now = clock();
       if (drawing && trip && kept?.trip === trip && now - kept.at <= LATE_FIX_MAX_MS) {
-        stretch = kept.stretch;
+        mine = kept;
         kept.at = now;
       } else {
         // (Off: the trip is over. On without a trip: drawing in fixes from one that is.)
-        if (kept && (kept.stretch === stretch || (drawing && trip))) trips.delete(player.id);
-        stretch = newStretch();
+        if (kept && (kept === mine || (drawing && trip))) trips.delete(player.id);
+        mine = null;
         if (drawing && trip) {
           for (const [id, t] of trips) if (now - t.at > LATE_FIX_MAX_MS) trips.delete(id);
-          trips.set(player.id, { trip, stretch, last: null, at: now });
+          trips.set(player.id, (mine = { trip, last: null, at: now }));
         }
       }
       return { ok: true, drawing };
@@ -1737,48 +1685,14 @@ export function createApp(opts: AppOptions) {
     /**
      * The trail moves on to pixel `c` (next to the last one), which turns the team's color. If that
      * closes a ring of the team's pixels (this trail, earlier ones, teammates' or filled land: touching,
-     * corner to corner too), what it surrounds is filled in. Getting within LOOP_REACH pixels of an
-     * older part of this trip's trail closes one too.
+     * corner to corner too), what it surrounds is filled in. (Only a ring that is really closed: getting
+     * close to the trail isn't enough, or places nobody walked round would fill in.)
      */
     const stepOnto = (c: Cell, view: TeamView, out: Loops) => {
-      const last = stretch.walk[stretch.walk.length - 1];
-      if (last && last.x === c.x && last.y === c.y) return;
       if (!isCellInt(c.x) || !isCellInt(c.y)) return;
-      const now = stretch.walkStart + stretch.walk.length;
-      const known = view.isTeam(c.x, c.y);
-      tread(c);
-      if (known) return; // already the team's: nothing new can be surrounded
-      view.added.add(keyOf(c));
-      if (closeLoops(c, view, out)) return;
-      // Close to an older part of this trip's trail (not the last few pixels, always close by): a
-      // short line to it closes a loop, if that would surround anything.
-      let to: Cell | null = null, toAt = 0, toDist = Infinity;
-      for (let dy = -LOOP_REACH; dy <= LOOP_REACH; dy++) {
-        for (let dx = -LOOP_REACH; dx <= LOOP_REACH; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) continue; // touching: handled above
-          const p = { x: c.x + dx, y: c.y + dy };
-          const k = stretch.lastWalked.get(keyOf(p));
-          if (k === undefined || now - k <= 4 || !view.isTeam(p.x, p.y)) continue;
-          const d = dx * dx + dy * dy;
-          if (d < toDist || (d === toDist && k < toAt)) [to, toAt, toDist] = [p, k, d];
-        }
-      }
-      if (!to) return;
-      const link = lineCells(c, to)
-        .slice(1, -1)
-        .filter((l) => isCellInt(l.x) && isCellInt(l.y) && !view.isTeam(l.x, l.y));
-      const before = out.count;
-      for (const l of link) {
-        tread(l);
-        view.added.add(keyOf(l));
-        closeLoops(l, view, out);
-      }
-      if (out.count > before) {
-        for (const l of link) out.links.push(l);
-        return;
-      }
-      for (const l of link) view.added.delete(keyOf(l));
-      untread(link.length);
+      if (view.isTeam(c.x, c.y)) return; // already the team's: nothing new can be surrounded
+      view.added.add(c.x * n + c.y);
+      closeLoops(c, view, out);
     };
 
     /**
@@ -1806,17 +1720,16 @@ export function createApp(opts: AppOptions) {
           walked = lineCells(prev.cell, here.cell);
           meters = dist;
         } else {
-          restartTrail();
           restart = true;
         }
       }
       if (kept) kept.last = here;
       else trail = here;
-      const loops: Loops = { inside: [], later: [], links: [], count: 0, shapes: [] };
+      const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
       const view = teamView(player.team);
       for (const c of walked) stepOnto(c, view, loops);
       const onGrid = (c: Cell) => isCellInt(c.x) && isCellInt(c.y);
-      const painted = store.paintCells([...walked, ...loops.links].filter(onGrid), player.team, player.id);
+      const painted = store.paintCells(walked.filter(onGrid), player.team, player.id);
       let filled = 0;
       if (loops.inside.length) {
         // The inside of each loop goes into the history whole, as a fill (the time-lapse floods it in).
