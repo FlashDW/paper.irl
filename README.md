@@ -237,6 +237,10 @@ least once a day: the terms promise that. These are the accounts in `ADMINS` (us
 comma-separated); if it is not set, only the owner's account `wbk2011` (the one made before
 16 December 2026). The tools don't work on those accounts themselves.
 
+**To see everyone who has an account**, including players with no pixels (the leaderboard leaves them
+out, but counts them), set `LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200
+usernames to its log when it starts. Delete the variable afterwards.
+
 **A player who forgot their password** and has no confirmed email (or when email isn't set up)
 can't get back in by themselves, so the help page tells them to get in touch. Once you're sure the
 account is theirs (they can tell you when they joined, their team, where they play…), open their

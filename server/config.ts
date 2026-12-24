@@ -70,6 +70,8 @@ export const config = {
    * can rename or remove players, from the profile. Not set: the owner's account (OWNER in app.ts).
    */
   admins: env.ADMINS?.split(','),
+  /** Writes the players' usernames to the server's log when it starts (LIST_PLAYERS=on), for the owner. */
+  listPlayers: env.LIST_PLAYERS === 'on',
   /**
    * Header with the visitor's real IP when hosted behind a proxy (see AppOptions.clientIpHeader).
    * Railway and Fly.io are recognised automatically; elsewhere set CLIENT_IP_HEADER, but only to a

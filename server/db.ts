@@ -416,6 +416,8 @@ export class Store {
               WHERE o.owned > 0 ORDER BY o.owned DESC, pl.id ASC LIMIT ?`),
       teamTotals: p(`SELECT pl.team, SUM(o.owned) AS n FROM ownership o JOIN players pl ON pl.id = o.player_id GROUP BY pl.team`),
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
+      newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
+                        FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
       addOwned: p(`INSERT INTO ownership (player_id, owned) VALUES (?, ?)
                    ON CONFLICT (player_id) DO UPDATE SET owned = owned + excluded.owned`),
       // (Losing pixels: only players who hold some, and still have an account.)
@@ -926,6 +928,11 @@ export class Store {
       teams,
       players: (this.q.playerCount.get() as { n: number }).n,
     };
+  }
+
+  /** Every account, with or without pixels: the newest first. */
+  newestPlayers(limit: number) {
+    return this.q.newestPlayers.all(limit) as { username: string; team: Team; owned: number; joined: number }[];
   }
 
   // ---------- pixels ----------

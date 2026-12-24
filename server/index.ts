@@ -88,6 +88,13 @@ const testers = config.locationTesters?.map((u) => u.trim()).filter(Boolean) ?? 
 if (testers.length) console.log(`Setting the location by hand is allowed for: ${testers.join(', ')}`);
 const admins = config.admins?.map((u) => u.trim()).filter(Boolean) ?? [`${OWNER.username} (the owner's account)`];
 if (admins.length) console.log(`Looking after the game (reports, renaming, removing players): ${admins.join(', ')}`);
+if (config.listPlayers) {
+  const all = app.store.newestPlayers(200);
+  console.log(`Players, the newest first (LIST_PLAYERS is on): ${all.length}${all.length === 200 ? ' shown' : ''}`);
+  for (const p of all) {
+    console.log(`  Player: ${p.username} (${p.team}, ${p.owned} pixels, joined ${new Date(p.joined).toISOString().slice(0, 10)})`);
+  }
+}
 const rawMin = process.env.MIN_APP_VERSION?.trim();
 if (rawMin && !config.minAppVersion) console.warn(`MIN_APP_VERSION should be a version like 1.1, not "${rawMin}": every app version plays.`);
 if (process.env.APP_STORE_URL?.trim() && !config.appStoreUrl) console.warn('APP_STORE_URL should be an https:// address: left out.');

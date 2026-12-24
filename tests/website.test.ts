@@ -90,6 +90,17 @@ test("the owner's password reset link opens a page that saves the new password, 
   assert.match((await page('/?confirm=abc')).text, /Confirming your email/);
 });
 
+test("the owner's list of players has everyone, the newest first, with or without pixels", async () => {
+  for (const username of ['Drew', 'NeverDrew']) assert.equal((await post('/api/register', { username, password: 'secret123' })).status, 200);
+  const drew = app.store.playerByName('Drew')!;
+  app.store.paintCells([{ x: 1000, y: 1000 }], drew.team, drew.id);
+  const [first, second] = app.store.newestPlayers(2);
+  assert.deepEqual([first.username, first.owned], ['NeverDrew', 0]);
+  assert.deepEqual([second.username, second.owned, second.team], ['Drew', 1, drew.team]);
+  assert.ok(Math.abs(Date.now() - first.joined) < 60_000);
+  assert.equal(app.store.newestPlayers(200).length, (await (await fetch(`${url}/api/leaderboard?scope=world&period=all`)).json() as any).players);
+});
+
 test('with the browser version on (development), the address is the game', async () => {
   const built = join(dir, 'dist');
   mkdirSync(join(built, 'assets'), { recursive: true });
