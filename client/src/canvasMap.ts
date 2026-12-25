@@ -5,6 +5,7 @@
  *   (Area fills, for the open leaderboard, sit under the overview so pixels stay true to color.)
  */
 import {
+  AttributionControl,
   setWorkerUrl,
   LngLat,
   Map as MLMap,
@@ -222,6 +223,9 @@ export class CanvasMap {
   private trail: number[][] | null = null;
   private overviewVersion = Date.now();
   private pendingOverview = false;
+  /** Pixels came off the map (a deleted account's): the overview tiles beneath still show them. */
+  private clearedUnder = false;
+  private credit: AttributionControl | null = null;
   private ready = false;
   private destroyed = false;
   private fx: FillFx | null = null;
@@ -229,6 +233,8 @@ export class CanvasMap {
 
   constructor(
     private container: HTMLElement,
+    /** Where the map's credit goes: among the buttons, so none of them covers it. */
+    private creditTo: HTMLElement | null,
     private cfg: ServerConfig,
     private ev: CanvasMapEvents,
   ) {
@@ -252,6 +258,12 @@ export class CanvasMap {
     this.updateViewport();
   }
 
+  /** Who made the map (it has to be credited): the map's own control, but in a place of ours. */
+  private addCredit() {
+    this.credit = new AttributionControl({ compact: true });
+    (this.creditTo ?? this.container).append(this.credit.onAdd(this.map));
+  }
+
   async init(center?: [number, number], zoom?: number) {
     const style = await loadStyle();
     startupMark(style === BLANK_STYLE ? 'map style not reached (blank map)' : 'map style loaded');
@@ -266,13 +278,14 @@ export class CanvasMap {
       zoom: zoom ?? 1.6,
       minZoom: MIN_ZOOM,
       maxZoom: this.level - 1.5, // one pixel ≈ 180 screen px at max zoom
-      attributionControl: { compact: true },
+      attributionControl: false, // see addCredit
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
       fadeDuration: 0,
       renderWorldCopies: false, // one world: keeps chunk maths simple at the antimeridian
     });
+    this.addCredit();
     this.map.touchZoomRotate.disableRotation();
     this.map.keyboard.disableRotation();
     await new Promise<void>((res) => this.map.once('load', () => res()));
@@ -594,8 +607,12 @@ export class CanvasMap {
   }
 
   private maybeReloadOverview() {
-    if (!this.ready || !this.pendingOverview || this.map.getZoom() >= LIVE_MIN_ZOOM) return;
+    if (!this.ready || !this.pendingOverview) return;
+    if (this.map.getZoom() >= LIVE_MIN_ZOOM && !this.clearedUnder) return;
+    // The new tiles have a loop filled in all the way: not while it is still flooding in.
+    for (const f of this.liveFills.values()) if (!f.flooded) return;
     this.pendingOverview = false;
+    this.clearedUnder = false;
     this.bumpOverview();
     (this.map.getSource('overview') as RasterTileSource).setTiles([this.tileUrl()]);
     this.drawnSoon('overview');
@@ -729,6 +746,7 @@ export class CanvasMap {
     if (!state || !writeUpdate(state.teams, update)) return;
     state.pending?.push(update);
     state.features = null;
+    if (update.cleared) this.clearedUnder = true;
     this.queueRender();
   }
 
@@ -773,6 +791,7 @@ export class CanvasMap {
         if (f.done && f.tilesDrawn) f.settle();
         if (f.done) this.liveFills.delete(ev.id);
         else f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
+        this.maybeReloadOverview(); // it waited for this flood
         return;
       }
       // Its pixels show as they really are (a huge loop is only roughly known here: never held),
@@ -781,6 +800,7 @@ export class CanvasMap {
       if (changed) this.afterDrawn('pixels', f.settle);
       else f.settle();
       if (!f.done && f.step === 1) f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
+      this.maybeReloadOverview();
     }, played.ms);
   }
 
@@ -834,8 +854,11 @@ export class CanvasMap {
     if (!f) return;
     f.done = true;
     if (!f.held) {
-      this.liveFills.delete(id);
-      clearTimeout(f.timer);
+      // (Still flooding in: its timer finishes it.)
+      if (f.flooded) {
+        this.liveFills.delete(id);
+        clearTimeout(f.timer);
+      }
       this.waitForTiles(f);
     } else if (f.flooded) this.endFill(id);
   }
@@ -1379,6 +1402,7 @@ export class CanvasMap {
     for (const f of this.liveFills.values()) clearTimeout(f.timer);
     this.fx?.destroy();
     for (const c of this.loading.values()) c.abort();
+    this.credit?.onRemove();
     this.map?.remove();
   }
 }

@@ -43,8 +43,6 @@ button:disabled { cursor: default; }
 .app { position: fixed; inset: 0; }
 /* Space around the globe when zoomed out (zoomed in, the flat map covers it all). */
 .map { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, #2a3350 0%, #161b2a 62%, #0e111a 100%); }
-.maplibregl-ctrl-attrib { font-size: 11px; }
-.maplibregl-ctrl-bottom-right { bottom: calc(118px + var(--safe-b)); }
 
 /* ---------- top bar ---------- */
 .topbar {
@@ -96,8 +94,18 @@ button:disabled { cursor: default; }
   padding: 0 12px calc(12px + var(--safe-b));
 }
 .bottom > * { pointer-events: auto; }
-.bottom-row { align-self: stretch; display: flex; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
-.bottom-row > * { pointer-events: auto; }
+.bottom-row, .bottom-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
+.bottom-row { align-self: stretch; flex-wrap: wrap; }
+.bottom-buttons > *, .credit > * { pointer-events: auto; }
+/* Who made the map: a small (i) at the left of the buttons. Open, its text goes beside them (on two
+   lines on a phone), or above them when there isn't room. */
+.credit { display: contents; }
+.credit > .maplibregl-ctrl-attrib.maplibregl-compact { margin: 0 auto 0 0; padding: 2px 0 2px 24px; font-size: 11px; line-height: 20px; color: rgba(0,0,0,0.75); box-shadow: var(--shadow); }
+.credit > .maplibregl-ctrl-attrib.maplibregl-compact-show { flex: 1 1 206px; max-width: max-content; padding: 4px 9px 4px 30px; line-height: 16px; }
+.credit .maplibregl-ctrl-attrib-button { left: 0; right: auto; }
+.credit .maplibregl-ctrl-attrib-button:focus:not(:focus-visible) { box-shadow: none; }
+.credit .maplibregl-compact-show .maplibregl-ctrl-attrib-button { inset-block: 0; margin-block: auto; }
+.credit .maplibregl-ctrl-attrib-button::before { content: ''; position: absolute; inset: -10px -4px -10px -10px; } /* easier to tap */
 .scale-note {
   font-size: 12px; color: var(--ink-2); background: rgba(255,255,255,0.92); padding: 5px 9px; border-radius: 8px;
   font-variant-numeric: tabular-nums;
@@ -409,7 +417,6 @@ button:disabled { cursor: default; }
     top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 56%;
     border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b);
   }
-  .maplibregl-ctrl-bottom-right { bottom: calc(140px + var(--safe-b)); }
   .dev { padding: 8px; font-size: 12px; }
   .toast { bottom: calc(170px + var(--safe-b)); }
   .draw-bar { padding-left: 14px; gap: 10px; }
@@ -489,7 +496,7 @@ button:disabled { cursor: default; }
 /* ---------- how to play (Tutorial.tsx) ---------- */
 .topbar, .bottom, .dev, .status, .celebrate { transition: opacity 320ms ease; }
 .app.touring .topbar, .app.touring .bottom, .app.touring .dev, .app.touring .status,
-.app.touring .toast, .app.touring .celebrate, .app.touring .maplibregl-ctrl-bottom-right { opacity: 0; pointer-events: none; }
+.app.touring .toast, .app.touring .celebrate { opacity: 0; pointer-events: none; }
 /* It covers the game, so the map can't be moved off the demo. */
 .tour { position: absolute; inset: 0; z-index: 30; }
 @keyframes tour-fade { from { opacity: 0; } }

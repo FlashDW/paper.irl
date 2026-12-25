@@ -1255,6 +1255,11 @@ test('overview tiles render', async () => {
   const r = await fetch(`${url}/tiles/${z}/${home.x >> 8}/${home.y >> 8}.png`);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'image/png');
+  // The map's own requests name the version they want: good until it asks for the next one, so the
+  // map doesn't fetch it again by itself (a filled loop would show before it has flooded in).
+  const versioned = await fetch(`${url}/tiles/${z}/${home.x >> 8}/${home.y >> 8}.png?v=1`);
+  assert.equal(versioned.headers.get('cache-control'), 'public, max-age=3600');
+  assert.equal(r.headers.get('cache-control'), 'public, max-age=5');
 });
 
 test('heat map counts drawn pixels per block, and refreshes after a change', async () => {

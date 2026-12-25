@@ -264,6 +264,7 @@ export function App() {
   const heading = useHeading(!!token && !outdated);
 
   const mapEl = useRef<HTMLDivElement>(null);
+  const creditEl = useRef<HTMLDivElement>(null);
   const cm = useRef<CanvasMap | null>(null);
   const socket = useRef<Socket | null>(null);
   const subs = useRef<string[]>([]);
@@ -412,7 +413,7 @@ export function App() {
   // ---- map ----
   useEffect(() => {
     if (!config || !mapEl.current) return;
-    const m = new CanvasMap(mapEl.current, config, {
+    const m = new CanvasMap(mapEl.current, creditEl.current, config, {
       onZoom: setZoom,
       onVisibleChunks: (keys) => {
         subs.current = keys;
@@ -1371,34 +1372,37 @@ export function App() {
       )}
 
       <div className="bottom">
-        {!replay && (
-          <div className="bottom-row">
-            {pixelMeters !== null && zoom >= SCALE_MIN_ZOOM && (
-              <span className="scale-note" title={roughFix ? 'Your location is approximate. Phones with GPS are more precise.' : undefined}>
-                1 pixel ≈ {pixelMeters} m{roughFix && <> · location ±{roughFix} m</>}
-              </span>
-            )}
-            <button className="icon-btn" onClick={startReplay} aria-label="Time-lapse" title="Time-lapse of this area">
-              <IconReplay />
-            </button>
-            {token && (
-              <button
-                className={`icon-btn${refreshing ? ' spinning' : ''}`}
-                onClick={refreshLocation}
-                aria-label="Refresh your location"
-                title="Refresh your location"
-                aria-busy={refreshing}
-              >
-                <IconRefresh />
+        <div className="bottom-row">
+          <div ref={creditEl} className="credit" />
+          {!replay && (
+            <div className="bottom-buttons">
+              {pixelMeters !== null && zoom >= SCALE_MIN_ZOOM && (
+                <span className="scale-note" title={roughFix ? 'Your location is approximate. Phones with GPS are more precise.' : undefined}>
+                  1 pixel ≈ {pixelMeters} m{roughFix && <> · location ±{roughFix} m</>}
+                </span>
+              )}
+              <button className="icon-btn" onClick={startReplay} aria-label="Time-lapse" title="Time-lapse of this area">
+                <IconReplay />
               </button>
-            )}
-            {token && (
-              <button className={`icon-btn locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label="Go to where you are" title="Go to where you are">
-                <IconLocate />
-              </button>
-            )}
-          </div>
-        )}
+              {token && (
+                <button
+                  className={`icon-btn${refreshing ? ' spinning' : ''}`}
+                  onClick={refreshLocation}
+                  aria-label="Refresh your location"
+                  title="Refresh your location"
+                  aria-busy={refreshing}
+                >
+                  <IconRefresh />
+                </button>
+              )}
+              {token && (
+                <button className={`icon-btn locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label="Go to where you are" title="Go to where you are">
+                  <IconLocate />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         {replay ? (
           <div className="replay-bar">
             <button

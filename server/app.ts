@@ -1377,7 +1377,10 @@ export function createApp(opts: AppOptions) {
     const png = tiles.render(Number(req.params.z), Number(req.params.x), Number(req.params.y));
     if (!png) return res.status(404).end();
     res.set('Content-Type', 'image/png');
-    res.set('Cache-Control', 'public, max-age=5');
+    // The game's map asks for a new version (?v=) whenever pixels changed, so a tile is good until
+    // then. (Told a few seconds, the map keeps fetching it again, and one with a loop filled in can
+    // show before the loop has finished flooding in.)
+    res.set('Cache-Control', `public, max-age=${req.query.v ? 3600 : 5}`);
     res.send(png);
   });
 
