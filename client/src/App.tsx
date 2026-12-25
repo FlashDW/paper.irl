@@ -56,7 +56,8 @@ import {
   type Walk,
 } from './trip';
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
-import { APP_VERSION, appReady, buzz, isApp, keepScreenOn, SERVER } from './native';
+import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, isApp, keepScreenOn, SERVER } from './native';
+import { ratingAsked, ratingDue } from './rating';
 import { startupMark } from './startupLog';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
@@ -330,6 +331,20 @@ export function App() {
     return () => clearTimeout(t);
   }, [celebration]);
 
+  // ---- Apple's rating pop-up, after a good walk (see rating.ts) ----
+  const [rateSoon, setRateSoon] = useState(false);
+  // Once nothing else is going on: what the walk brought has been read, and only the map is open.
+  const calm = !drawing && !panel && !replay && !tour && !celebration && !landCard;
+  useEffect(() => {
+    if (!rateSoon || !calm) return;
+    const t = setTimeout(() => {
+      setRateSoon(false);
+      if (document.visibilityState !== 'visible') return; // (the next good walk, then)
+      void askForRating().then((ok) => ok && ratingAsked());
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [rateSoon, calm]);
+
   // ---- bootstrap ----
   useEffect(() => {
     // The server may still be starting (or restarting): keep trying instead of giving up.
@@ -341,6 +356,7 @@ export function App() {
           if (stopped) return;
           startupMark('server answered');
           startupMark(`the app's Google and Apple sign-in: ${canSignInInApp ? 'there' : 'missing'}`);
+          startupMark(`the app's rating pop-up: ${canAskForRating ? 'there' : 'missing'}`);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
           const old = updateNeeded(c);
@@ -366,6 +382,7 @@ export function App() {
     alerts.forget();
     setLandCard(null);
     setOfferAlerts(false);
+    setRateSoon(false);
     clearToken();
     setTok(null);
     setMe(null);
@@ -929,6 +946,7 @@ export function App() {
       lastSent.current = null;
     }
     setTrail(resume?.trail ?? []);
+    setRateSoon(false);
     setResumable(null);
     setDrawing(true);
     live.current.drawing = true; // (for what runs before the next render)
@@ -977,7 +995,11 @@ export function App() {
           : 'Stopped drawing.'),
       message ? 'info' : 'ok',
     );
-    if (!message && walk.painted) setOfferAlerts(true);
+    if (message || !walk.painted) return;
+    // One question at a time: what they think of the game, or alerts.
+    const rate = canAskForRating && ratingDue(walk);
+    setRateSoon(rate);
+    setOfferAlerts(!rate);
   };
 
   // ---- how to play ----

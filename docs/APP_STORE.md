@@ -23,6 +23,9 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
 - **Alerts** when another team takes a player's land (versions after 1.0), once you've set them up
   (step 8c). Each player turns them on themselves.
+- **Apple's rating pop-up** ("Enjoying paper.irl?", versions after 1.1): a few seconds after a
+  walk that took land with a loop, from a player's second one on, and at most every four months. iOS
+  decides whether it really shows (never more than 3 times a year), and never shows it in TestFlight.
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
   closes by itself, never finishes drawing its map or doesn't show the sign-up card shows up as a
@@ -422,6 +425,9 @@ version).
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App
   Store; an app run from Xcode gets addresses for Apple's sandbox, which this server doesn't use.
+- **The rating pop-up** is Apple's (`ios/App/App/RatingPlugin.swift`, `AppStore.requestReview`), as
+  its rules want (5.6.1: no pop-ups of your own asking for reviews). `client/src/rating.ts` says when.
+  The app isn't told whether it came up, or what the player answered.
 - A Capacitor plugin answers to any method name, `then` too, so a promise must never resolve to one
   (it never settles): use `import('@capacitor/geolocation').then(({ Geolocation }) => …)`, not
   `.then((m) => m.Geolocation)`.

@@ -6,5 +6,6 @@ class PaperIRLViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(BackgroundTripPlugin())
         bridge?.registerPluginInstance(SignInPlugin())
+        bridge?.registerPluginInstance(RatingPlugin())
     }
 }

@@ -192,6 +192,8 @@ jobs:
             echo "::error::The page loaded, but the game never came up."; failed=1
           elif grep -q "Google and Apple sign-in: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find the app's Google and Apple sign-in (SignInPlugin.swift)."; failed=1
+          elif grep -q "rating pop-up: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find the app's rating pop-up (RatingPlugin.swift)."; failed=1
           elif [ -n "$metal" ]; then
             echo "::warning::The simulator's graphics gave out on GitHub's Mac (WebKit's GPU process, which draws the map and the page, crashed or stopped answering), so the screen stayed black or half drawn and the screenshots don't show the game. GitHub's Macs are virtual, with no real GPU: this isn't a fault in the app, whose page did start (see its [startup] lines)."
           elif [ -n "$logged" ] && [ "$(drawn)" != 1 ]; then

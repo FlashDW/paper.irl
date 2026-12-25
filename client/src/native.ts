@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { startupMark } from './startupLog';
 
 /**
@@ -79,4 +79,18 @@ export function keepScreenOn(): () => void {
 export function appReady() {
   startupMark('game on screen');
   if (isApp) import('@capacitor/splash-screen').then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
+}
+
+/** Apple's rating pop-up (ios/App/App/RatingPlugin.swift); see rating.ts for when. */
+const rating = isApp && Capacitor.isPluginAvailable('Rating') ? registerPlugin<{ ask(): Promise<void> }>('Rating') : null;
+export const canAskForRating = rating !== null;
+/** Asks for a rating. False if it couldn't (iOS doesn't say whether the pop-up really came up). */
+export async function askForRating(): Promise<boolean> {
+  if (!rating) return false;
+  try {
+    await rating.ask();
+    return true;
+  } catch {
+    return false;
+  }
 }

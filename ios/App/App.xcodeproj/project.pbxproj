@@ -20,6 +20,7 @@
 		C0102AD02F0000000000B003 /* PaperIRLViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B004 /* PaperIRLViewController.swift */; };
 		C0102AD02F0000000000B005 /* SignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B006 /* SignInPlugin.swift */; };
 		C0102AD02F0000000000B007 /* GoogleOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B008 /* GoogleOAuth.swift */; };
+		C0102AD02F0000000000B009 /* RatingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B00A /* RatingPlugin.swift */; };
 		C0102AD02F0000000000A001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -39,6 +40,7 @@
 		C0102AD02F0000000000B004 /* PaperIRLViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperIRLViewController.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B006 /* SignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B008 /* GoogleOAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleOAuth.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000B00A /* RatingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000A003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -82,6 +84,7 @@
 				C0102AD02F0000000000B002 /* BackgroundTripPlugin.swift */,
 				C0102AD02F0000000000B006 /* SignInPlugin.swift */,
 				C0102AD02F0000000000B008 /* GoogleOAuth.swift */,
+				C0102AD02F0000000000B00A /* RatingPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -182,6 +185,7 @@
 				C0102AD02F0000000000B001 /* BackgroundTripPlugin.swift in Sources */,
 				C0102AD02F0000000000B005 /* SignInPlugin.swift in Sources */,
 				C0102AD02F0000000000B007 /* GoogleOAuth.swift in Sources */,
+				C0102AD02F0000000000B009 /* RatingPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
