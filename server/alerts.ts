@@ -1,12 +1,15 @@
-import { takenText, type LandAlert } from '../shared/alerts.js';
+import { streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
 import type { Team } from '../shared/protocol.js';
 import type { Painted, Store } from './db.js';
 import type { Pusher } from './push.js';
+import { timeIn } from './zones.js';
 
 /**
- * Alerts on players' iPhones when another team takes their land. Losses are added up (kept in the
- * database, so a restart doesn't lose them) and told in one go: once the other team has been quiet
- * for a bit, not too often, and never at night where the player's phone is.
+ * Alerts on players' iPhones, each kind only for those who turned it on:
+ * - when another team takes their land (LandAlerts). Losses are added up (kept in the database, so a
+ *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
+ *   too often, and never at night where the player's phone is;
+ * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day.
  */
 export interface AlertTimings {
   /** Fewer pixels than this aren't worth an alert: they count toward the next one. */
@@ -23,6 +26,8 @@ export interface AlertTimings {
   retryMs: number;
   /** An alert to try them out comes after this long: time to lock the phone, to see it arrive. */
   testMs: number;
+  /** The hours of the day to say that a streak is about to end: from, and until before. */
+  evening: [from: number, until: number];
 }
 export const ALERT_TIMINGS: AlertTimings = {
   minPixels: 10,
@@ -32,20 +37,8 @@ export const ALERT_TIMINGS: AlertTimings = {
   day: [8, 22],
   retryMs: 10 * 60_000,
   testMs: 5000,
+  evening: [18, 21],
 };
-
-/** A time zone's name as phones give it (America/New_York), or UTC if this server doesn't know it. */
-export function knownZone(zone: unknown): string {
-  if (typeof zone !== 'string' || !zone || zone.length > 64) return 'UTC';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return zone;
-  } catch {
-    return 'UTC';
-  }
-}
-const hourIn = (zone: string, now: number) =>
-  Number(new Intl.DateTimeFormat('en-US', { timeZone: knownZone(zone), hour: 'numeric', hourCycle: 'h23' }).format(now));
 
 export class LandAlerts {
   private timings: AlertTimings;
@@ -97,7 +90,7 @@ export class LandAlerts {
       if (now - last < t.quietMs && now - since < t.longestMs) continue;
       const before = this.store.lastAlert(id);
       if (before && now - before.at < t.gapMs) continue;
-      const hour = hourIn(devices[0].zone, now);
+      const { hour } = timeIn(devices[0].zone, now);
       if (hour < t.day[0] || hour >= t.day[1]) continue;
       due.push(this.send(id, devices.map((d) => d.device), losses, before));
     }
@@ -137,5 +130,55 @@ export class LandAlerts {
   async test(device: string) {
     await new Promise((r) => setTimeout(r, this.timings.testMs));
     return this.deliver(device, { title: 'Alerts are working', body: 'You’ll get one like this when another team takes your land.', kind: 'test' });
+  }
+}
+
+export class StreakAlerts {
+  private timings: AlertTimings;
+  private sending = new Set<number>();
+  private retryAt = new Map<number, number>();
+
+  constructor(
+    private store: Store,
+    private push: Pusher,
+    timings: Partial<AlertTimings> = {},
+    private now: () => number = Date.now,
+  ) {
+    this.timings = { ...ALERT_TIMINGS, ...timings };
+  }
+
+  /** Sends the reminders that are due (called every little while). */
+  async tick(): Promise<void> {
+    const now = this.now();
+    const [from, until] = this.timings.evening;
+    const due: Promise<void>[] = [];
+    // (Somewhere it may still be the day before yesterday here.)
+    for (const s of this.store.streaksToRemind(Math.floor(now / 86_400_000) - 2)) {
+      if (this.sending.has(s.id) || (this.retryAt.get(s.id) ?? 0) > now) continue;
+      const devices = this.store.pushDevices(s.id, 'streak');
+      if (!devices.length) continue;
+      const { day, hour } = timeIn(devices[0].zone, now);
+      // Only if yesterday was the last: otherwise they drew today already, or it is over.
+      if (s.last !== day - 1 || s.reminded === day || hour < from || hour >= until) continue;
+      due.push(this.send(s.id, s.days, day, devices.map((d) => d.device)));
+    }
+    await Promise.all(due);
+  }
+
+  private async send(id: number, days: number, day: number, devices: string[]) {
+    this.sending.add(id);
+    try {
+      const note = { ...streakEndText(days), kind: 'streak' };
+      const results = await Promise.all(devices.map((d) => this.push.send(d, note)));
+      results.forEach((r, i) => r === 'gone' && this.store.dropPushDevice(devices[i]));
+      if (results.includes('later') && !results.includes('sent')) {
+        this.retryAt.set(id, this.now() + this.timings.retryMs);
+        return;
+      }
+      this.retryAt.delete(id);
+      this.store.streakReminded(id, day);
+    } finally {
+      this.sending.delete(id);
+    }
   }
 }

@@ -6,8 +6,8 @@
  */
 
 /** What a player has done, as counted by the server (see Store.recordProgress). */
-export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'captured' | 'owned';
-export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'captured', 'owned'];
+export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'streak' | 'captured' | 'owned';
+export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'streak', 'captured', 'owned'];
 export type Counts = Record<StatKey, number>;
 
 const plain = (n: number) => n.toLocaleString('en');
@@ -26,6 +26,7 @@ export const STATS: Record<StatKey, { title: string; goal: (n: string) => string
     hint: 'Close a ring of your team\'s color (your trail, an earlier one or a teammate\'s) and everything inside turns your color.',
   },
   days: { title: 'Days', goal: (n) => `Draw on ${n} different days`, show: plain },
+  streak: { title: 'Longest streak', goal: (n) => `Draw ${n} days in a row`, show: plain },
   captured: { title: 'Takeovers', goal: (n) => `Take ${n} pixels from other teams`, show: plain },
   owned: { title: 'Land', goal: (n) => `Hold ${n} pixels at once`, show: plain },
 };
@@ -47,6 +48,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   ...tiers('distance', [[1_000, 'Stroller', 25], [10_000, 'Rover', 100], [100_000, 'Voyager', 250], [1_000_000, 'Odyssey', 500]]),
   ...tiers('loops', [[1, 'Lasso', 25], [10, 'Fencer', 100], [50, 'Enclosure master', 250]]),
   ...tiers('days', [[2, 'Back again', 25], [7, 'Regular', 100], [30, 'Devoted', 250], [100, 'Fixture', 500]]),
+  ...tiers('streak', [[3, 'On a roll', 50], [7, 'Full week', 150], [30, 'Unstoppable', 400], [100, 'Eternal flame', 800]]),
   ...tiers('captured', [[25, 'Raider', 50], [250, 'Conqueror', 150], [2_500, 'Warlord', 300]]),
   ...tiers('owned', [[100, 'Landowner', 50], [1_000, 'Landlord', 150], [5_000, 'Tycoon', 300]]),
 ];

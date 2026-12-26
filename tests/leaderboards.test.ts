@@ -378,12 +378,12 @@ test('new players are on the world leaderboard at 0, as far as there is room', a
   const pushed = await listed;
   assert.deepEqual(ranking(pushed).at(-1), ['eve', 0], 'everyone sees them straight away');
   assert.equal(pushed.players, 5);
-  // Never more than 20 on it: whoever has pixels first.
-  for (let i = 0; i < 20; i++) app.store.createPlayer(`idle${i}`, null);
+  // Never more than 50 on it: whoever has pixels first.
+  for (let i = 0; i < 50; i++) app.store.createPlayer(`idle${i}`, null);
   for (const period of ['all', 'day'] as const) {
     const b = await board('world', period);
-    assert.equal(b.entries.length, 20);
-    assert.equal(new Set(b.entries.map((e) => e.username)).size, 20, 'nobody twice');
+    assert.equal(b.entries.length, 50);
+    assert.equal(new Set(b.entries.map((e) => e.username)).size, 50, 'nobody twice');
     const none = b.entries.findIndex((e) => e.value === 0);
     assert.ok(none >= 2 && b.entries.slice(none).every((e) => e.value === 0), 'after everyone with pixels');
   }

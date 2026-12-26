@@ -1,4 +1,5 @@
 import type { Counts } from './levels.js';
+import type { Streak } from './streak.js';
 
 /** The four teams. Every player is on one: the team with the fewest players when they make their account. */
 export type Team = 'red' | 'blue' | 'green' | 'yellow';
@@ -36,6 +37,8 @@ export interface PlayerStats {
    * shared/levels.ts). Only present for your own account.
    */
   progress?: Counts;
+  /** The days in a row you've drawn on (null: never yet). Only present for your own account. */
+  streak?: Streak | null;
   /** How you can sign in to your account: only present for your own. */
   account?: Account;
   /** Your account may set its location by hand (LOCATION_TESTERS): only present, and true, if so. */

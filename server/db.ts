@@ -40,7 +40,8 @@ import {
   type BlockPixels,
 } from './blocks.js';
 import { PLACE_TILE_LEVEL } from './places.js';
-import type { LandAlert } from '../shared/alerts.js';
+import type { AlertKind, LandAlert } from '../shared/alerts.js';
+import type { Streak } from '../shared/streak.js';
 
 export interface Player {
   id: number;
@@ -102,10 +103,10 @@ const SCHEMA_VERSION = 5;
  */
 export const MAP_RESET = 2;
 /** What a map reset erases. */
-const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'losses', 'alerts'];
+const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -205,14 +206,23 @@ const SCHEMA = `
     value     INTEGER NOT NULL,
     PRIMARY KEY (player_id, stat)
   ) WITHOUT ROWID;
-  -- The different days each player has drawn on (kind: the count they add to; a day is a UTC day
-  -- number). Rows of kind 'places' from an earlier version are no longer used.
+  -- The different days each player has drawn on (kind: the count they add to; a day is a day number,
+  -- by the calendar where they are: see shared/streak.ts. Up to December 2026, a UTC one). Rows of
+  -- kind 'places' from an earlier version are no longer used.
   CREATE TABLE IF NOT EXISTS progress_marks (
     player_id INTEGER NOT NULL REFERENCES players(id),
     kind      TEXT NOT NULL,
     mark      INTEGER NOT NULL,
     PRIMARY KEY (player_id, kind, mark)
   ) WITHOUT ROWID;
+  -- The days in a row each player last drew on: the first and the last of them (day numbers as
+  -- above). reminded: the day they were last told that their streak is about to end.
+  CREATE TABLE IF NOT EXISTS streaks (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id),
+    first_day INTEGER NOT NULL,
+    last_day  INTEGER NOT NULL,
+    reminded  INTEGER NOT NULL DEFAULT 0
+  );
   -- City borders (GeoJSON Polygon/MultiPolygon, from OpenStreetMap) for drawing on the map.
   -- geometry NULL: looked up, but OpenStreetMap has no outline for this city (e.g. a village point).
   CREATE TABLE IF NOT EXISTS area_shapes (
@@ -273,15 +283,16 @@ const SCHEMA = `
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   ) WITHOUT ROWID;
-  -- iPhones that get alerts when their player's land is taken: the address Apple gave the phone
-  -- ('device'), its time zone (for none at night), and the login on it (as in sessions), which it goes
-  -- with: once logged out, no more alerts.
+  -- iPhones that get alerts: the address Apple gave the phone ('device'), its time zone (for none at
+  -- night), what it wants them about ('kinds': see shared/alerts.ts, separated by spaces), and the
+  -- login on it (as in sessions), which it goes with: once logged out, no more alerts.
   CREATE TABLE IF NOT EXISTS push_devices (
     session    TEXT PRIMARY KEY,
     device     TEXT NOT NULL UNIQUE,
     player_id  INTEGER NOT NULL REFERENCES players(id),
     zone       TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    kinds      TEXT NOT NULL DEFAULT 'land'
   ) WITHOUT ROWID;
   CREATE TRIGGER IF NOT EXISTS push_devices_logout AFTER DELETE ON sessions
     BEGIN DELETE FROM push_devices WHERE session = OLD.token; END;
@@ -322,6 +333,29 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS place_tiles_city ON place_tiles (city);
   CREATE INDEX IF NOT EXISTS place_tiles_country ON place_tiles (country);
   CREATE INDEX IF NOT EXISTS area_shapes_bbox ON area_shapes (west, east, south, north);
+`;
+
+/**
+ * Streaks came later (December 2026): each player's starts from the days they had drawn on by then.
+ * (Days in a row all have the same day number less their place in the list.)
+ */
+const STREAKS_FROM_DAYS = `
+  WITH runs AS (
+    SELECT player_id, MIN(mark) AS first_day, MAX(mark) AS last_day FROM
+      (SELECT player_id, mark, mark - ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY mark) AS run
+       FROM progress_marks WHERE kind = 'days')
+    GROUP BY player_id, run
+  )
+  INSERT INTO streaks (player_id, first_day, last_day)
+    SELECT player_id, MAX(first_day), MAX(last_day) FROM runs GROUP BY player_id;
+  WITH runs AS (
+    SELECT player_id, COUNT(*) AS n FROM
+      (SELECT player_id, mark, mark - ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY mark) AS run
+       FROM progress_marks WHERE kind = 'days')
+    GROUP BY player_id, run
+  )
+  INSERT INTO progress (player_id, stat, value)
+    SELECT player_id, 'streak', MAX(n) FROM runs GROUP BY player_id;
 `;
 
 /** Tables of an older game, erased when upgrading to version 4 (the lookup caches are kept). */
@@ -466,12 +500,18 @@ export class Store {
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
-      addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at) VALUES (?, ?, ?, ?, ?)'),
-      devices: p('SELECT device, zone FROM push_devices WHERE player_id = ? ORDER BY created_at DESC'),
+      addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at, kinds) VALUES (?, ?, ?, ?, ?, ?)'),
+      devices: p("SELECT device, zone FROM push_devices WHERE player_id = ? AND ' ' || kinds || ' ' LIKE ? ORDER BY created_at DESC"),
       dropDevice: p('DELETE FROM push_devices WHERE device = ?'),
       dropSessionDevice: p('DELETE FROM push_devices WHERE session = ?'),
       sessionDevice: p('SELECT device FROM push_devices WHERE session = ?'),
-      hasDevice: p('SELECT 1 FROM push_devices WHERE player_id = ? LIMIT 1'),
+      hasDevice: p("SELECT 1 FROM push_devices WHERE player_id = ? AND ' ' || kinds || ' ' LIKE ? LIMIT 1"),
+      // Streaks of two days or more, still going on `last_day` or later, of players with a phone that
+      // wants to be reminded of them.
+      streaksToRemind: p(`SELECT player_id AS id, last_day - first_day + 1 AS days, last_day AS last, reminded FROM streaks s
+                          WHERE last_day > first_day AND last_day >= ? AND EXISTS
+                            (SELECT 1 FROM push_devices d WHERE d.player_id = s.player_id AND ' ' || d.kinds || ' ' LIKE '% streak %')`),
+      setReminded: p('UPDATE streaks SET reminded = ? WHERE player_id = ?'),
       addLoss: p(`INSERT INTO losses (player_id, team, n, since, last_at, x, y, piece) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                   ON CONFLICT (player_id, team) DO UPDATE SET n = n + excluded.n,
                     since = CASE WHEN excluded.last_at - last_at > ? THEN excluded.since ELSE min(since, excluded.since) END,
@@ -557,7 +597,12 @@ export class Store {
       bestOwned: p(`INSERT INTO progress (player_id, stat, value)
                       SELECT ?, 'owned', COALESCE(MAX(owned), 0) FROM ownership WHERE player_id = ?
                     ON CONFLICT (player_id, stat) DO UPDATE SET value = MAX(value, excluded.value)`),
-      addMark: p('INSERT OR IGNORE INTO progress_marks (player_id, kind, mark) VALUES (?, ?, ?)'),
+      addDay: p("INSERT OR IGNORE INTO progress_marks (player_id, kind, mark) VALUES (?, 'days', ?)"),
+      streak: p('SELECT first_day AS first, last_day AS last FROM streaks WHERE player_id = ?'),
+      setStreak: p(`INSERT INTO streaks (player_id, first_day, last_day) VALUES (?, ?, ?)
+                    ON CONFLICT (player_id) DO UPDATE SET first_day = excluded.first_day, last_day = excluded.last_day`),
+      bestStreak: p(`INSERT INTO progress (player_id, stat, value) VALUES (?, 'streak', ?)
+                     ON CONFLICT (player_id, stat) DO UPDATE SET value = MAX(value, excluded.value)`),
       teamOf: p('SELECT team FROM players WHERE id = ?'),
       // Pixels per team in every city / country (for coloring areas by the team that holds the most).
       cityTeams: p(`SELECT t.city AS id, pl.team, SUM(h.n) AS n
@@ -612,7 +657,11 @@ export class Store {
         throw new Error(`This database was made by a newer version of paper.irl (schema ${version}). Update the game.`);
       }
       if (version < 4 && hasTable('players')) this.resetGame(version);
+      const noStreaks = !hasTable('streaks');
       this.db.exec(SCHEMA + INDEXES);
+      if (noStreaks) this.db.exec(STREAKS_FROM_DAYS);
+      const kinds = (this.db.prepare('PRAGMA table_info(push_devices)').all() as { name: string }[]).some((c) => c.name === 'kinds');
+      if (!kinds) this.db.exec("ALTER TABLE push_devices ADD COLUMN kinds TEXT NOT NULL DEFAULT 'land'");
       if (version === 4 && hasTable('pixels')) {
         this.q = this.prepareQueries();
         this.convertPixels();
@@ -969,19 +1018,22 @@ export class Store {
     this.q.dropLinks.run(playerId, 'confirm');
   }
 
-  // ---------- alerts when land is taken (see server/alerts.ts) ----------
-  /** This login's phone gets alerts from now on, at this address from Apple (which one login has at a time). */
-  addPushDevice(token: string, device: string, playerId: number, zone: string) {
-    this.q.addDevice.run(hashToken(token), device, playerId, zone, Date.now());
+  // ---------- alerts (see server/alerts.ts) ----------
+  /**
+   * This login's phone gets alerts about `kinds` (and nothing else) from now on, at this address from
+   * Apple (which one login has at a time).
+   */
+  addPushDevice(token: string, device: string, playerId: number, zone: string, kinds: AlertKind[] = ['land']) {
+    this.q.addDevice.run(hashToken(token), device, playerId, zone, Date.now(), kinds.join(' '));
   }
 
-  /** The newest first. */
-  pushDevices(playerId: number) {
-    return this.q.devices.all(playerId) as { device: string; zone: string }[];
+  /** A player's phones that want alerts of a kind, the newest first. */
+  pushDevices(playerId: number, kind: AlertKind = 'land') {
+    return this.q.devices.all(playerId, `% ${kind} %`) as { device: string; zone: string }[];
   }
 
-  hasPushDevice(playerId: number): boolean {
-    return !!this.q.hasDevice.get(playerId);
+  hasPushDevice(playerId: number, kind: AlertKind = 'land'): boolean {
+    return !!this.q.hasDevice.get(playerId, `% ${kind} %`);
   }
 
   /** The address of the phone with this login, if it gets alerts. */
@@ -1046,7 +1098,7 @@ export class Store {
     return p ? this.statsById(p.id) : undefined;
   }
 
-  worldLeaderboard(limit = 20) {
+  worldLeaderboard(limit = 50) {
     const teams = noTeams();
     for (const row of this.q.teamTotals.all() as { team: Team; n: number }[]) teams[row.team] = row.n ?? 0;
     return {
@@ -1606,20 +1658,17 @@ export class Store {
   }
 
   /**
-   * Adds what a player just did to their counts: `add` to the plain counts, and the days in
-   * `marks` (each counted once, the first time). Their best "held at once" is updated from their
-   * ownership counter.
+   * Adds what a player just did to their counts: `add` to the plain counts, and `day` (a day number:
+   * see shared/streak.ts) to the days they have drawn on, once each, and to their streak. Their best
+   * "held at once" is updated from their ownership counter.
    */
-  recordProgress(
-    playerId: number,
-    add: Partial<Record<'painted' | 'distance' | 'captured' | 'loops', number>>,
-    marks: { kind: 'days'; mark: number }[],
-  ) {
+  recordProgress(playerId: number, add: Partial<Record<'painted' | 'distance' | 'captured' | 'loops', number>>, day?: number) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const [stat, n] of Object.entries(add)) if (n) this.q.addStat.run(playerId, stat, n);
-      for (const { kind, mark } of marks) {
-        if (this.q.addMark.run(playerId, kind, mark).changes) this.q.addStat.run(playerId, kind, 1);
+      if (day !== undefined && this.q.addDay.run(playerId, day).changes) {
+        this.q.addStat.run(playerId, 'days', 1);
+        this.extendStreak(playerId, day);
       }
       this.q.bestOwned.run(playerId, playerId);
       this.db.exec('COMMIT');
@@ -1627,6 +1676,34 @@ export class Store {
       this.db.exec('ROLLBACK');
       throw e;
     }
+  }
+
+  /** They drew on a day they hadn't yet: their streak goes on with it, or starts again. */
+  private extendStreak(playerId: number, day: number) {
+    const s = this.q.streak.get(playerId) as { first: number; last: number } | undefined;
+    let [first, last] = [day, day];
+    if (s && day === s.last + 1) first = s.first;
+    // (Drawn the day before it began, or long ago, but only sent now: the phone was offline.)
+    else if (s && day === s.first - 1) last = s.last;
+    else if (s && day <= s.last) return;
+    this.q.setStreak.run(playerId, first, last);
+    this.q.bestStreak.run(playerId, last - first + 1);
+  }
+
+  /** The days in a row a player last drew on, whether or not that's over by now (null: never drew). */
+  streak(playerId: number): Streak | null {
+    const s = this.q.streak.get(playerId) as { first: number; last: number } | undefined;
+    return s ? { days: s.last - s.first + 1, last: s.last } : null;
+  }
+
+  /** Streaks that may be about to end, of players who want to be reminded: with the last day on or after `since`. */
+  streaksToRemind(since: number) {
+    return this.q.streaksToRemind.all(since) as { id: number; days: number; last: number; reminded: number }[];
+  }
+
+  /** They have been told on `day` that their streak is about to end. */
+  streakReminded(playerId: number, day: number) {
+    this.q.setReminded.run(day, playerId);
   }
 
   // ---------- neighbourhood cache ----------

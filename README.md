@@ -88,7 +88,7 @@ usual flat map as you zoom in to a city, and a heat map shows where people have 
 Leaderboards rank the pixels each player holds right now, for your **neighbourhood**, **city**,
 **country** and the **world**, over the past **day**, **week**, **month** or **year** (pixels you
 still hold that you drew in that time) or **all time**, with each team's total above. The world's
-leaderboard also lists players with no pixels, at 0, while there is room in its 20 places (an area's
+leaderboard also lists players with no pixels, at 0, while there is room in its 50 places (an area's
 can't: without pixels, they aren't anywhere on the map). Neighbourhoods are real boundaries from
 OpenStreetMap; where a place has no neighbourhoods, its town, borough or township is used, and where
 OpenStreetMap has neither, the area within about 13 km. Cities come from OpenStreetMap too, and
@@ -238,7 +238,7 @@ least once a day: the terms promise that. These are the accounts in `ADMINS` (us
 comma-separated); if it is not set, only the owner's account `wbk2011` (the one made before
 16 December 2026). The tools don't work on those accounts themselves.
 
-**To see everyone who has an account**, even past the 20 the leaderboard lists, set
+**To see everyone who has an account**, even past the 50 the leaderboard lists, set
 `LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200 usernames to its log when
 it starts. Delete the variable afterwards.
 

@@ -13,7 +13,9 @@ import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
-import { knownZone, LandAlerts, type AlertTimings } from './alerts.js';
+import { LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
+import { ALERT_KINDS } from '../shared/alerts.js';
 import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
 import { readFileSync } from 'node:fs';
@@ -196,7 +198,9 @@ const MAX_REPLAY_CELLS = 4096;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
 /** Players listed on a leaderboard. */
-const BOARD_TOP = 20;
+const BOARD_TOP = 50;
+/** The world's board goes to every open app as it changes: at most this often (it's about 3 kB). */
+const BOARD_PUSH_MS = 2000;
 /** How often pixels drawn before their area was known get their city and country filled in. */
 const BACKFILL_EVERY_MS = 120_000;
 /** Largest map views (degrees across) that show neighbourhood or city borders. */
@@ -300,19 +304,31 @@ export function createApp(opts: AppOptions) {
    */
   const trips = new Map<number, KeptTrip>();
 
-  // ---- achievements and levels (see shared/levels.ts) ----
-  /** Counts a stretch of drawing toward the player's achievements. */
-  const recordDrawing = (playerId: number, team: Team, painted: Painted[], meters: number, loops: number) => {
-    // A day counts when something turned your color (not walks over your own team's).
-    const days = painted.length ? [{ kind: 'days' as const, mark: Math.floor(Date.now() / 86_400_000) }] : [];
+  // ---- achievements and levels (see shared/levels.ts), and streaks (shared/streak.ts) ----
+  /** Counts a stretch of drawing toward the player's achievements, and `day` toward their streak. */
+  const recordDrawing = (playerId: number, team: Team, painted: Painted[], meters: number, loops: number, day?: number) => {
     const captured = painted.filter((p) => p.prevTeam !== null && p.prevTeam !== team).length;
-    store.recordProgress(playerId, { painted: painted.length, distance: Math.round(meters), captured, loops }, days);
+    store.recordProgress(playerId, { painted: painted.length, distance: Math.round(meters), captured, loops }, day);
+  };
+  /**
+   * Each player's time zone, as their app says when it connects: their days are by the calendar there.
+   * (Not saved. Without one, from an older app or after a restart, the days go by the sun.)
+   */
+  const zones = new Map<number, string>();
+  /** The day it is for a player who drew at this place and time. */
+  const dayFor = (playerId: number, { lng, at }: PlayerLocation) => {
+    const zone = zones.get(playerId);
+    return zone ? timeIn(zone, at).day : dayBySun(lng, at);
   };
   const push = opts.push ?? null;
   const landAlerts = push && new LandAlerts(store, push, opts.alertTimings, clock);
-  const alertTimer =
-    landAlerts &&
-    setInterval(() => landAlerts.tick().catch((e) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`)), 30_000).unref();
+  const streakAlerts = push && new StreakAlerts(store, push, opts.alertTimings, clock);
+  /** Sends the alerts that are due. */
+  const sendAlerts = async () => {
+    const failed = (e: unknown) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`);
+    await Promise.all([landAlerts?.tick().catch(failed), streakAlerts?.tick().catch(failed)]);
+  };
+  const alertTimer = push && setInterval(() => void sendAlerts(), 30_000).unref();
 
   type Someone = { id: number; username: string } | null | undefined;
   const nameSet = (names?: string[]) => names && new Set(names.map((u) => u.trim().toLowerCase()).filter(Boolean));
@@ -330,6 +346,7 @@ export function createApp(opts: AppOptions) {
     return {
       ...stats,
       progress: store.progress(id),
+      streak: store.streak(id),
       ...(isTester(who) && { canSetLocation: true as const }),
       ...(isAdmin(who) && { isAdmin: true as const }),
     };
@@ -654,15 +671,21 @@ export function createApp(opts: AppOptions) {
     res.json({ ok: true });
   });
 
-  // ---------- alerts on the iPhone when another team takes your land (see alerts.ts) ----------
-  /** This phone gets them from now on: `device` is the address Apple gave it, `zone` its time zone. */
+  // ---------- alerts on the iPhone (see alerts.ts) ----------
+  /**
+   * This phone gets them from now on: `device` is the address Apple gave it, `zone` its time zone, and
+   * `kinds` what about (not given, by the app's version 1.1: only land that was taken).
+   */
   app.post('/api/alerts', (req, res) => {
     const player = playerOf(req);
     if (!player) return res.status(401).json({ error: 'Unknown player' });
     if (!push?.ready) return res.status(503).json({ error: "Alerts aren't available right now." });
     const device = String(req.body?.device ?? '').toLowerCase();
     if (!/^[0-9a-f]{32,200}$/.test(device)) return res.status(400).json({ error: "Your iPhone's address for alerts isn't right." });
-    store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone));
+    const asked: unknown = req.body?.kinds;
+    const kinds = Array.isArray(asked) ? ALERT_KINDS.filter((k) => asked.includes(k)) : undefined;
+    if (kinds && !kinds.length) return res.status(400).json({ error: 'Alerts about what?' });
+    store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone), kinds);
     res.json({ ok: true });
   });
   /** This phone gets no more. */
@@ -1426,11 +1449,16 @@ export function createApp(opts: AppOptions) {
   // ---------- Real-time ----------
   // Pushes are coalesced (a network optimisation, not a gameplay limit: drawing applies immediately).
   let lbTimer: NodeJS.Timeout | null = null;
+  let lbSent = 0;
   const scheduleLeaderboard = () => {
-    lbTimer ??= setTimeout(() => {
-      lbTimer = null;
-      io.emit('leaderboard', worldBoard());
-    }, 500);
+    lbTimer ??= setTimeout(
+      () => {
+        lbTimer = null;
+        lbSent = Date.now();
+        io.emit('leaderboard', worldBoard());
+      },
+      Math.min(BOARD_PUSH_MS, Math.max(500, lbSent + BOARD_PUSH_MS - Date.now())),
+    );
   };
   let overviewTimer: NodeJS.Timeout | null = null;
   const scheduleOverview = () => {
@@ -1588,7 +1616,7 @@ export function createApp(opts: AppOptions) {
     if (painted.length) announce(painted, job.playerId);
     const done = job.span >= job.spans.length;
     if (done && job.filled) {
-      store.recordProgress(job.playerId, { loops: 1 }, []);
+      store.recordProgress(job.playerId, { loops: 1 });
       store.recordFill(job.playerId, job.team, job.spans, job.closedAt);
     }
     if (done || Date.now() - job.lastUpdate > 2000) {
@@ -1627,6 +1655,8 @@ export function createApp(opts: AppOptions) {
     }
     const player = typeof token === 'string' ? store.playerByToken(token) : undefined;
     if (!player) return next(new Error('unauthorized'));
+    const zone = socket.handshake.auth?.zone;
+    if (isZone(zone)) zones.set(player.id, zone);
     socket.data.player = player;
     socket.data.tokenHash = hashToken(token);
     socket.data.perks = perksFor(socket.handshake.address, socket.handshake.headers, player);
@@ -1802,7 +1832,9 @@ export function createApp(opts: AppOptions) {
       // Loops count toward achievements when they took something (not walks round your own land);
       // big ones when they are done.
       const small = loops.count - loops.later.length;
-      recordDrawing(player.id, player.team, painted, meters, filled ? small : 0);
+      // A day counts once they drew something, or moved along drawing over their own team's land.
+      const day = painted.length || walked.length > 1 ? dayFor(player.id, here) : undefined;
+      recordDrawing(player.id, player.team, painted, meters, filled ? small : 0, day);
       // The map hears about each loop's fill first, so it can flood the new pixels in.
       for (const shape of loops.shapes) sendFill(player.id, player.team, shape);
       if (painted.length) announce(painted, player.id);
@@ -1971,8 +2003,8 @@ export function createApp(opts: AppOptions) {
     store,
     /** One round of looking up borders ahead of time (see prepareBorders): how many lookups it made. */
     prepareBorders,
-    /** Sends the land alerts that are due (done every 30 s anyway). */
-    sendAlerts: () => landAlerts?.tick() ?? Promise.resolve(),
+    /** Sends the alerts that are due (done every 30 s anyway). */
+    sendAlerts,
     listen: () =>
       new Promise<number>((res) => {
         http.listen(opts.port, () => {

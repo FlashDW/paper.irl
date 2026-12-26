@@ -403,7 +403,7 @@ test('teammates never take each other\'s pixels; other teams take them over', as
   assert.equal(bobWalk.painted, 0, 'Bob is on Alice\'s team');
   assert.ok(bobWalk.meters > 0, 'his walk still counts as distance');
   const bobs = await me(bob);
-  assert.deepEqual([bobs.owned, bobs.progress!.painted, bobs.progress!.days], [0, 0, 0]);
+  assert.deepEqual([bobs.owned, bobs.progress!.painted, bobs.progress!.days], [0, 0, 1], 'and as a day he drew on');
   assert.ok(bobs.progress!.distance > 0);
 
   assert.equal((await walk(c, line)).painted, 5, 'Carol (blue) takes all five');
@@ -546,7 +546,7 @@ test('the trail stays 1 pixel wide at every level', async () => {
   const c = at(100, 0);
   await startAt(s, c);
   assert.equal((await step(s, c)).painted, 1);
-  app.store.recordProgress(id, { painted: 50_000, distance: 1_000_000, captured: 2_500, loops: 50 }, []);
+  app.store.recordProgress(id, { painted: 50_000, distance: 1_000_000, captured: 2_500, loops: 50 });
   assert.equal((await me(body.token)).level, 6);
   assert.equal((await step(s, at(101, 0))).painted, 1);
   assert.equal(drawnIn(c.x - 3, c.y - 3, c.x + 4, c.y + 3).length, 2);
