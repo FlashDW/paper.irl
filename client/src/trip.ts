@@ -30,6 +30,8 @@ export interface Fix {
 /** What you have drawn since pressing Start drawing. */
 export type Walk = { painted: number; meters: number; loops: number };
 
+export const addWalks = (a: Walk, b: Walk): Walk => ({ painted: a.painted + b.painted, meters: a.meters + b.meters, loops: a.loops + b.loops });
+
 /**
  * A walk with what these steps drew added: pixels, metres, and loops that took something. (Big ones,
  * filled in the background, count once they are done: see 'loopFilled'.)

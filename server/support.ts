@@ -4,6 +4,8 @@
  * the server like the privacy policy (see privacy.ts).
  */
 
+import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function supportPage({ contact, email }: { contact?: string; email: boolean }): string {
@@ -55,6 +57,24 @@ seconds or so, and other players see it as it happens. Where you have no signal,
 do, or when you open paper.irl again; back in the app, the bar counts what you drew meanwhile. It
 stops by itself after an hour without moving or after 10 hours, and if you swipe paper.irl away in
 the app switcher. Location allowed <strong>While Using the App</strong> is all it needs.</p>
+
+<h2>Streaks</h2>
+<p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
+drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
+where you are. In your profile, under Alerts, you can turn on a reminder for the evening your streak is
+about to end.</p>
+
+<h2>Playing with friends</h2>
+<p>Tap <strong>Invite</strong> in your profile to send a friend the link to the app. When they sign up,
+they tap “Invited by a friend?” and enter your username: they join your team, and once they've drawn
+${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in their
+profile until they start drawing.</p>
+
+<h2>Sharing what you drew</h2>
+<p>After you tap <strong>Stop</strong>, a card shows what you drew. Tap <strong>Share</strong> to send a
+picture of it, or save it to your photos. It has the shape, your username and how much you drew, without a
+map or place names. Someone who knows the area well might still recognize the shape, so think twice before
+posting one that starts at your door.</p>
 
 <h2>My location isn't working</h2>
 <ul>

@@ -81,7 +81,7 @@ button:disabled { cursor: default; }
 .toast {
   position: absolute; left: 50%; bottom: calc(var(--bottom-h, 150px) + 8px); transform: translateX(-50%); z-index: 9; /* (over an open sheet too) */
   background: var(--surface); color: var(--ink); padding: 10px 16px; border-radius: 12px; box-shadow: var(--shadow);
-  font-size: 14px; max-width: min(440px, calc(100vw - 24px)); text-align: center;
+  font-size: 14px; width: max-content; max-width: min(440px, calc(100vw - 24px)); text-align: center;
   animation: toast-in 140ms ease-out; pointer-events: none; /* never swallow a tap meant for a pixel */
 }
 .toast.error { color: var(--danger); }
@@ -585,7 +585,7 @@ button:disabled { cursor: default; }
 .tour-cta:hover { transform: translateY(-1px); }
 .tour-cta:active { transform: scale(0.98); }
 .tour-skip-link { font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; padding: 6px; }
-.tour-fine { margin: 6px 0 0; font-size: 12.5px; opacity: 0.72; }
+.tour-fine { margin: 6px 0 0; font-size: 12.5px; opacity: 0.72; text-wrap: balance; }
 
 /* The card that walks you through it. */
 .tour-card {

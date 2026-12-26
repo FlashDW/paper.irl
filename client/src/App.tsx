@@ -45,6 +45,7 @@ import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
 import {
   addSteps,
+  addWalks,
   afterRecorded,
   clearTrip,
   extendTrail,
@@ -1059,7 +1060,7 @@ export function App() {
     setDrawing(true);
     live.current.drawing = true; // (for what runs before the next render)
     // (Carrying on, what was held back and drawn in on opening the page counts too.)
-    setWalk((w) => (resume ? { painted: resume.walk.painted + w.painted, meters: resume.walk.meters + w.meters, loops: resume.walk.loops + w.loops } : NO_WALK));
+    setWalk((w) => (resume ? addWalks(resume.walk, w) : NO_WALK));
     setPaused(null);
     setNote('');
     setFollow(true);
@@ -1086,6 +1087,14 @@ export function App() {
     });
   };
   /** Stops drawing (`message`: why, when it wasn't you). */
+  /** Not carrying on with a trip that was cut off: it is over, as after Stop. */
+  const leaveTrip = (cutOff: SavedTrip) => {
+    setResumable(null);
+    clearTrip();
+    stopRecording();
+    setWalk((w) => addWalks(cutOff.walk, w));
+    if (me) setDone({ trip: cutOff.trip, team: me.team, rows: null });
+  };
   const stopDrawing = (message?: string) => {
     setDrawing(false);
     live.current.drawing = false; // (what is held back is then sent with drawing on just for it)
@@ -1665,11 +1674,7 @@ export function App() {
                 </button>
                 <button
                   className="keep-open-close"
-                  onClick={() => {
-                    setResumable(null);
-                    clearTrip();
-                    stopRecording();
-                  }}
+                  onClick={() => leaveTrip(resumable)}
                   aria-label="Dismiss"
                 >
                   <IconClose />

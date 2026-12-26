@@ -4,13 +4,11 @@
  * contact address set in CONTACT_EMAIL. Keep it true to what the code does when that changes.
  */
 
-const UPDATED = 'December 23, 2026';
-/** With alerts (they came later). */
-const UPDATED_ALERTS = 'December 24, 2026';
+const UPDATED = 'December 26, 2026';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** `alerts`: this server can send alerts when a player's land is taken. */
+/** `alerts`: this server can send alerts (land taken, a streak about to end). */
 export function privacyPage({ contact, alerts = false }: { contact?: string; alerts?: boolean }): string {
   const reach = contact
     ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
@@ -37,7 +35,7 @@ export function privacyPage({ contact, alerts = false }: { contact?: string; ale
 <body>
 <main>
 <h1>Privacy policy</h1>
-<p class="updated">Last updated ${alerts ? UPDATED_ALERTS : UPDATED}</p>
+<p class="updated">Last updated ${UPDATED}</p>
 
 <p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
 your team's color. This page explains what the game keeps about you, why, and who else sees it.
@@ -51,6 +49,8 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
   <li>Other players never see your dot or your name on the map. While you draw, the pixels you pass
     turn your team's color on everyone's map as you go, so someone looking at that place sees them
     change, but not who changed them.</li>
+  <li>If you say that a friend invited you, that friend sees that you joined, and you both see when you
+    get the XP for it. Nobody else sees who invited whom.</li>
 </ul>
 
 <h2>Your location</h2>
@@ -60,6 +60,9 @@ pixels you pass. It is kept only in the server's memory, while the game is conne
 draw, the last place drawn for up to a day after, so the trip can carry on from there: it is never
 saved and never shown to anyone. If the connection drops while you draw, the places you pass are kept
 on your device until it's back (for up to a day), so they can still be drawn.</p>
+<p>The server also keeps the shape of what you're drawing in its memory, so that the app can show it to
+you afterwards: until an hour after you stop, or for up to a day if you lose the connection before that.
+Nobody else can see it.</p>
 <p>Drawing also carries on with the screen locked or while you use other apps.
 While drawing is on, the app keeps using your location in the background (your iPhone shows that it
 does) and sends the places you pass to the game's server as you go, about every 10 seconds, where
@@ -86,22 +89,31 @@ the app doesn't use your location in the background.</p>
     pixels are counted for the leaderboards and the time-lapse; it means the game's records include
     the trails you drew while drawing was on. They are never shown to anyone with your name.</li>
   <li><strong>Your progress:</strong> counts for levels and achievements, such as pixels colored,
-    distance, loops closed and the days you played.</li>
+    distance, loops closed and the days you played, and when your streak began and last went on. Your
+    days begin and end by your phone's time zone, which the server keeps only in memory${alerts ? ' (unless you turn on alerts)' : ''}.</li>
+  <li><strong>Who invited you, if you say so,</strong> when, and whether you've both had the XP for it.</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
     for whoever looks after the game to read. The player you report isn't told who sent it. Reports
     are deleted once they have been dealt with, or with either account.</li>${
     alerts
       ? `
   <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
-    notifications, and its time zone, so that none come at night. While they're on, also how many of
-    your pixels other teams took since your last alert, when, and the spot on the map where they took
-    the most, so the app can show it to you. Turning alerts off or logging out deletes your iPhone's
-    address and time zone.</li>`
+    notifications, which alerts you want, and your time zone, so that they come at the right time of day.
+    With the alert for your land on, also how many of your pixels other teams took since the last one,
+    when, and the spot on the map where they took the most, so the app can show it to you. Turning
+    alerts off or logging out deletes your iPhone's address and time zone.</li>`
       : ''
   }
 </ul>
 <p>Your IP address is used briefly, in memory, to limit repeated sign-up, log-in and email attempts.
 It isn't saved with your account.</p>
+
+<h2>What you share yourself</h2>
+<p>Nothing is shared unless you do it. After drawing, you can share a picture of what you drew: its
+shape, your username and team, how many pixels, how far and how many loops. It has no map and no place
+names, though someone who knows the area well might recognize the shape. An invitation is a message with
+your username and a link to the app. Both are made on your iPhone and go straight to the app or person
+you pick: the game isn't told who that was.</p>
 
 <h2>On your device</h2>
 <p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in
@@ -135,7 +147,7 @@ and disconnect Google or Apple at any time in your profile, under Logging in.</p
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
 it straight away: your username, password, email, Google and Apple sign-ins (if you signed in with
 Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
-achievements and counts are deleted, your pixels come off the map (pixels other players have drawn
+achievements, counts, streak and invitations are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data
 are replaced as they age: what was deleted is gone from them within 30 days. To ask about your data,
 ${reach}.</p>

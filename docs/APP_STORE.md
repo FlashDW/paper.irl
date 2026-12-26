@@ -9,7 +9,7 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **The app** (`ios/`): the game's own pages inside an iPhone app ([Capacitor](https://capacitorjs.com)),
   talking to the live server. iPhone only (iOS 16.4 or later), upright only. It uses the phone's location directly,
   buzzes when a loop closes, and goes on drawing with the screen locked (or in another app) until
-  you tap Stop, sending the walk to the server as it goes, so it's drawn live. Its icon and launch
+  you tap Stop, sending where you go to the server as you go, so it's drawn live. Its icon and launch
   screen are the paper.irl logo.
 - **What Apple asks of every app like this**, already in the game: deleting your account in the
   app; a filter for offensive usernames, reporting and blocking players, and tools for you to deal
@@ -21,10 +21,13 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
   Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
-- **Alerts** when another team takes a player's land (versions after 1.0), once you've set them up
-  (step 8c). Each player turns them on themselves.
+- **Alerts** when another team takes a player's land (versions after 1.0) and when their streak is
+  about to end (after 1.1), once you've set them up (step 8c). Each player turns them on themselves.
+- **Sharing** (versions after 1.1): a picture of what a player drew, and invitations to friends, go
+  through the iPhone's own share sheet. Neither the game nor you see who gets them.
 - **Apple's rating pop-up** ("Enjoying paper.irl?", versions after 1.1): a few seconds after a
-  walk that took land with a loop, from a player's second one on, and at most every four months. iOS
+  drawing that took land with a loop, from a player's second one on, and at most every four months (it
+  waits a little longer while the card to share the drawing is there). iOS
   decides whether it really shows (never more than 3 times a year), and never shows it in TestFlight.
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
@@ -148,7 +151,7 @@ App Store Connect → paper.irl → **TestFlight** → **Internal Testing** → 
 iPhone and open the invitation (by email, or it shows in TestFlight). Internal testing needs no
 review.
 
-Check: making an account, the location question, drawing on a walk, closing a loop (the phone
+Check: making an account, the location question, drawing outside, closing a loop (the phone
 buzzes), the leaderboard, Privacy policy / Terms / Help (they open in Safari), and deleting a test
 account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
@@ -415,7 +418,7 @@ version).
   permission), recording fixes to a file only while the app is in the background, since iOS pauses
   the web page then. It sends them to the server itself every 10 seconds or so (`POST /api/trip`,
   with the login the page gave it, kept in memory only; a `URLSession` request in a background
-  task, retried with backoff without signal), so the walk is drawn live, and keeps what each upload
+  task, retried with backoff without signal), so the trip is drawn live, and keeps what each upload
   drew. The page takes what's left when it is back (`client/src/backgroundTrip.ts`): what was drawn
   counts toward the trip, and the fixes it couldn't send go as late fixes; after the app was closed
   meanwhile, opening it draws them in and offers to carry on. It stops by itself after an hour
@@ -425,6 +428,10 @@ version).
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App
   Store; an app run from Xcode gets addresses for Apple's sandbox, which this server doesn't use.
+- **The share sheet** is Apple's too (`ios/App/App/ShareSheetPlugin.swift`; `share` in
+  `client/src/native.ts`), given one thing at a time: a picture alone (some apps don't take a picture
+  with a text), or a text with the link at its end. **Save Image** in it needs
+  `NSPhotoLibraryAddUsageDescription` in `Info.plist`: without it, tapping that closes the app.
 - **The rating pop-up** is Apple's (`ios/App/App/RatingPlugin.swift`, `AppStore.requestReview`), as
   its rules want (5.6.1: no pop-ups of your own asking for reviews). `client/src/rating.ts` says when.
   The app isn't told whether it came up, or what the player answered.

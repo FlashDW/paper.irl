@@ -22,7 +22,7 @@ in about 5 seconds and takes about 1 MB on disk, history included. When a loop c
 color floods out across the map from where you closed it, with a glowing edge and sparkles, then
 flashes once as it settles (and "+N pixels" rises for you); everyone watching that spot sees the flood.
 
-While you draw, a white line over your trail shows the part you've walked since your last loop
+While you draw, a white line over your trail shows the part you've drawn since your last loop
 closed, so you can see the ring you're making; it starts again from where you are each time a loop
 closes, and goes when you press Stop. The map follows you and a dark beam from your dot shows which way you're facing,
 from the phone's compass (there's no beam without one). The compass
@@ -33,13 +33,13 @@ use other apps, until you press Stop. The app keeps taking your location in the 
 (the iPhone shows that it does) and sends it to the server as you go, about every 10 seconds, so your
 trail is drawn live, loops included, and other players see it as it happens. Without signal it keeps
 the places you pass and sends them once it can, or when you open paper.irl again, joined up as you
-walked them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
+passed them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
 stops by itself after an hour without moving or 10 hours in the background, and says so when you're
 back. (If it can't draw in the background, it keeps
 the screen on and asks you to keep it open.)
 
-**No signal on the way?** Keep walking: the places you pass are kept on the phone and drawn in as
-soon as the connection is back (up to a day later), joined up as you walked them, loops
+**No signal on the way?** Keep going: the places you pass are kept on the phone and drawn in as
+soon as the connection is back (up to a day later), joined up as you passed them, loops
 included. **The page reloaded, or the app was closed?** Phones sometimes reload a page that was put
 away, and iOS can close an app in the background. Coming back within 30 minutes, a card offers to
 **Resume** the trip, with its count so far (in the app, after drawing in what it recorded until it
@@ -79,6 +79,21 @@ Achievements come in tiers for: pixels drawn (10 to 50,000), distance travelled 
 taken from other teams (25 to 2,500) and the most pixels held at once (100 to 5,000). Only pixels that actually change count. Your profile shows your level, the XP to the next one
 and every achievement with your progress; a message pops up when you earn one. Other players see
 your level on your profile. The list, XP and levels are in `shared/levels.ts`.
+
+**Streaks.** Draw on days in a row, and a flame next to your team counts them; your profile shows how
+to keep it going and the longest you've had, and there are achievements for 3, 7, 30 and 100 days. A day
+counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
+day on the calendar where your phone is, also for what is drawn in later because you had no signal.
+
+**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message: the App Store link
+and your username, which your friend enters when they sign up (**Invited by a friend?**), or in their
+profile as long as they haven't drawn. They join your team, whatever its size, and once they've drawn
+100 pixels you both get 100 XP. Your profile lists the friends who joined; nobody else sees that.
+
+**Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
+loops. **Share** makes a picture of it to send or save: the shape in your team's color on graph paper,
+your username and the numbers, with no map and no place names. It's made on the phone
+(`client/src/drawingPicture.tsx`) and goes nowhere but where you send it.
 
 The refresh button at the bottom right asks your device for a fresh location, and the target button
 takes the map back to you (and, while drawing, makes it follow you again after you've moved it).
@@ -274,10 +289,11 @@ address; for your emails to reach them, add your sending domain at Apple under *
 with Apple for Email Communication**. (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
-**Alerts** on players' iPhones when another team takes their land: `APNS_KEY_ID` and
-`APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of [docs/APP_STORE.md](docs/APP_STORE.md)
-says where to get them. Players turn them on in their profile, or on the card shown after a walk.
-The server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
+**Alerts** on players' iPhones, when another team takes their land and when their streak is about to
+end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
+[docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
+profile, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
+18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
@@ -348,21 +364,24 @@ or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.exa
   fixes worse than `DRAW_ACCURACY_M` (40 m), and starts a new stretch after a 2-minute or 1 km gap.
   A fix may say how long ago it was taken (`age`, up to a day): the client holds fixes taken
   while the connection is down (or whose answer timed out) and sends them once it is back, starting
-  with the last one the server had, so gaps are timed by when they were walked; a fix older than
+  with the last one the server had, so gaps are timed by when they were passed; a fix older than
   the last one the connection had draws nothing (`client/src/trip.ts`). The trip in progress is also
   saved on the device, so it can be resumed after a reload. In the iPhone app, a recorder
   (`ios/App/App/BackgroundTripPlugin.swift`, used from `client/src/backgroundTrip.ts`) takes the
   fixes while the app is in the background and drawing is on, and sends them itself as it goes
   (`POST /api/trip` with the player's login: `{ trip, fixes }`, each fix with its `age`, every 10
   seconds or so, 250 at a time, from the last one the server has, retrying with backoff), so the
-  walk is drawn live. The answer says what each fix drew, which the recorder keeps for the page to
+  trip is drawn live. The answer says what each fix drew, which the recorder keeps for the page to
   count when it is back, with the fixes it couldn't send, which the page sends the same way as
   held ones. Going into the background, the page hands the recorder what it hadn't sent. `draw`
   carries the trip's id (`trip`), so a trip turned on again on a later connection goes on with the
   same trail, and a loop closes across the gap. A trip's trail is shared by the page's connections
   and the recorder's uploads: the line goes on from its last point whichever sent it, and a fix
   taken before that point (sent twice, by both) draws nothing. Uploads for a trip the player has
-  moved on from since (another device started a new one) are refused (409). Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
+  moved on from since (another device started a new one) are refused (409). The shape a trip draws is
+  kept with it (`shared/drawing.ts`: at most 128 by 128 blocks, which double in width as it grows, so
+  16 KB whatever its size), in memory only, and for an hour after Stop: `GET /api/drawing?trip=…`
+  gives it to the player who drew it, for the picture they can share, without saying where it is. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
   development or, with `--local-tools`, for a browser on the host computer that is not coming through
   a tunnel or proxy; simulated locations also for the accounts in `LOCATION_TESTERS`. Locations are kept in memory per connection (and a trip's last point for up to a day, so it can carry on) and never sent to other players;
   changes go out per 256×256 chunk, only to chunks someone is looking at (`runs`: runs of cells of
@@ -386,7 +405,8 @@ or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.exa
   `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
   Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
-  achievements, and the different days and places behind two of them), the caches of neighbourhood,
+  achievements, and the different days and places behind two of them), `streaks` (the first and last of
+  each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), the caches of neighbourhood,
   city and country lookups, and the map itself in three compact tables, all updated in the same
   transaction as each change:
   - `blocks`: the map in blocks of 64×64 cells (`server/blocks.ts`). Each block is one row holding

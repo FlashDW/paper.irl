@@ -35,11 +35,18 @@ public class ShareSheetPlugin: CAPPlugin, CAPBridgedPlugin {
             let item = SharedItem(content, title: title, icon: picture ?? Self.appIcon)
             let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
             var answered = false
-            sheet.completionWithItemsHandler = { [weak sheet] activity, shared, _, _ in
-                // (Backing out of an app they picked, they are at the sheet again: not done yet.)
-                guard !answered, shared || activity == nil || sheet?.presentingViewController == nil else { return }
+            let answer = { (shared: Bool) in
+                guard !answered else { return }
                 answered = true
                 call.resolve(["shared": shared])
+            }
+            sheet.completionWithItemsHandler = { [weak sheet] activity, shared, _, _ in
+                if shared || activity == nil { return answer(shared) }
+                // Backing out of the app they picked, they are at the sheet again: not done, unless it is
+                // closing too.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if sheet?.presentingViewController == nil { answer(false) }
+                }
             }
             // (Where it comes up as a bubble, as on a Mac, that has to point at something.)
             sheet.popoverPresentationController?.sourceView = screen.view
