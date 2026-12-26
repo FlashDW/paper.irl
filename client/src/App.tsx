@@ -22,7 +22,7 @@ import {
   type Team,
   versionBefore,
 } from '../../shared/protocol';
-import { takenText } from '../../shared/alerts';
+import { takenText, type AlertKind } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote } from './alerts';
 import { api, clearToken, getToken, setToken } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
@@ -30,8 +30,9 @@ import countriesUrl from '../../shared/countries.json?url';
 import { DevPanel } from './DevPanel';
 import { ACHIEVEMENTS, earned, formatDistance } from '../../shared/levels';
 import { planReplay, type ReplayPlan } from '../../shared/replay';
+import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText } from './Levels';
-import { IconAlert, IconBell, IconBoard, IconClose, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconStop, IconWalk, Logo } from './icons';
+import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconStop, IconWalk, Logo } from './icons';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { Tutorial, type SavedView } from './Tutorial';
@@ -63,8 +64,8 @@ import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
-/** Achievements just earned, or a new level. */
-type Celebration = { id: number; title: string; text: string };
+/** Achievements just earned, a new level, or a streak that grew. */
+type Celebration = { id: number; title: string; text: string; flame?: boolean };
 /** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
 type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
@@ -166,6 +167,21 @@ function awayText(seconds: number) {
 function updateNeeded(c: ServerConfig): { storeUrl: string | null } | null {
   const min = c.app?.minVersion;
   return APP_VERSION && min && versionBefore(APP_VERSION, min) ? { storeUrl: c.app?.storeUrl ?? null } : null;
+}
+
+/** Today's day number (see shared/streak.ts), also once midnight has passed with the game open. */
+function useToday(): number {
+  const [today, setToday] = useState(() => localDay());
+  useEffect(() => {
+    const look = () => setToday(localDay());
+    const t = setInterval(look, 30_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  return today;
 }
 
 export function App() {
@@ -283,47 +299,54 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // ---- alerts when another team takes your land (see alerts.ts) ----
+  /** Your streak as it stands today. */
+  const today = useToday();
+  const streak = streakOn(me?.streak, today);
+
+  // ---- alerts (see alerts.ts): another team takes your land, or your streak is about to end ----
   const alerts = useAlerts(token, !!config?.app.alerts);
   const [landCard, setLandCard] = useState<LandCard | null>(null);
-  /** After a walk, the card that offers them. */
-  const [offerAlerts, setOfferAlerts] = useState(false);
+  /** After drawing, a card offers this kind. */
+  const [offer, setOffer] = useState<AlertKind | null>(null);
   const [alertsBusy, setAlertsBusy] = useState(false);
-  const turnOnAlerts = async () => {
+  const turnOnAlerts = async (kind: AlertKind) => {
     setAlertsBusy(true);
     try {
-      const now = await alerts.turnOn();
-      if (now === 'on') say('Alerts are on.', 'ok');
+      const now = await alerts.turnOn(kind);
+      if (now === 'on') say(kind === 'land' ? 'Alerts are on.' : 'The reminder is on.', 'ok');
       else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
-      setOfferAlerts(false);
+      setOffer(null);
     } catch (e) {
       say((e as Error).message, 'error');
     } finally {
       setAlertsBusy(false);
     }
   };
-  /** An alert was tapped: the map goes to where it happened, once the game is up. */
+  /** An alert about land was tapped: the map goes to where it happened, once the game is up. */
   const [alertTapped, setAlertTapped] = useState(0);
   useEffect(() => {
-    // (One to try them out has nothing to show.)
+    // (The others have nothing to show: a reminder's Start drawing is right there.)
     const tapped = (a: AlertNote) => a.kind === 'land' && setAlertTapped(Date.now());
     const received = (a: AlertNote) => (a.kind === 'land' ? setLandCard({ text: a.title, at: null }) : say(`${a.title}.`, 'ok'));
     return onAlerts({ tapped, received });
   }, [say]);
 
-  // ---- achievements and levels ----
+  // ---- achievements, levels and streaks ----
   // Whenever your counts come back from the server, anything newly earned is celebrated.
   const [celebration, setCelebration] = useState<Celebration | null>(null);
-  const seen = useRef<{ user: string; ids: Set<string>; level: number } | null>(null);
+  const seen = useRef<{ user: string; ids: Set<string>; level: number; last: number } | null>(null);
   useEffect(() => {
     if (!me?.progress) return;
     const ids = new Set(earned(me.progress).map((a) => a.id));
     const prev = seen.current;
-    seen.current = { user: me.username, ids, level: me.level };
+    /** The last day you drew on. */
+    const last = me.streak?.last ?? 0;
+    seen.current = { user: me.username, ids, level: me.level, last };
     if (!prev || prev.user !== me.username) return; // what you had when you arrived is not news
     const fresh = ACHIEVEMENTS.filter((a) => ids.has(a.id) && !prev.ids.has(a.id));
     const newLevel = me.level > prev.level ? me.level : null;
-    if (fresh.length || newLevel) setCelebration({ id: Date.now(), ...celebrationText(fresh, newLevel) });
+    const grown = me.streak && last > prev.last && me.streak.days > 1 ? me.streak.days : null;
+    if (fresh.length || newLevel || grown) setCelebration({ id: Date.now(), ...celebrationText(fresh, newLevel, grown), flame: !!grown });
   }, [me]);
   useEffect(() => {
     if (!celebration) return;
@@ -381,7 +404,7 @@ export function App() {
     if (token) api.logout(token);
     alerts.forget();
     setLandCard(null);
-    setOfferAlerts(false);
+    setOffer(null);
     setRateSoon(false);
     clearToken();
     setTok(null);
@@ -453,8 +476,10 @@ export function App() {
   // ---- realtime ----
   useEffect(() => {
     if (!config) return;
-    // Visitors connect without a token: they see live pixels and boards, but cannot draw.
-    const opts = { auth: token ? { token } : {}, transports: ['websocket', 'polling'] };
+    // Visitors connect without a token: they see live pixels and boards, but cannot draw. (Each time
+    // it connects, the server is told the time zone the phone is in by then: streaks go by its days.)
+    const auth = (tell: (data: object) => void) => tell(token ? { token, zone: localZone() } : {});
+    const opts = { auth, transports: ['websocket', 'polling'] };
     const s = SERVER ? io(SERVER, opts) : io(opts);
     socket.current = s;
     let connectedBefore = false;
@@ -996,10 +1021,10 @@ export function App() {
       message ? 'info' : 'ok',
     );
     if (message || !walk.painted) return;
-    // One question at a time: what they think of the game, or alerts.
+    // One question at a time: what they think of the game, or whether they want a kind of alert.
     const rate = canAskForRating && ratingDue(walk);
     setRateSoon(rate);
-    setOfferAlerts(!rate);
+    setOffer(rate ? null : alerts.canOffer('land') ? 'land' : streak.days > 1 && alerts.canOffer('streak') ? 'streak' : null);
   };
 
   // ---- how to play ----
@@ -1382,7 +1407,10 @@ export function App() {
             if (me) setPanel({ kind: 'profile', username: me.username });
           }}
         >
-          <b>{celebration.title}</b>
+          <b>
+            {celebration.flame && <Flame lit size={18} />}
+            {celebration.title}
+          </b>
           <span>{celebration.text}</span>
         </button>
       )}
@@ -1491,20 +1519,26 @@ export function App() {
                 </button>
               </div>
             )}
-            {!drawing && !landCard && !resumable && offerAlerts && alerts.canOffer && (
+            {!drawing && !landCard && !resumable && offer && alerts.canOffer(offer) && (
               <div className="keep-open resume" role="status">
-                <IconBell />
-                <span>
-                  <b>Get an alert</b> when another team takes your land?
-                </span>
-                <button className="resume-btn" disabled={alertsBusy} onClick={() => void turnOnAlerts()}>
+                {offer === 'land' ? <IconBell /> : <Flame lit size={22} />}
+                {offer === 'land' ? (
+                  <span>
+                    <b>Get an alert</b> when another team takes your land?
+                  </span>
+                ) : (
+                  <span>
+                    <b>{streak.days} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?
+                  </span>
+                )}
+                <button className="resume-btn" disabled={alertsBusy} onClick={() => void turnOnAlerts(offer)}>
                   Turn on
                 </button>
                 <button
                   className="keep-open-close"
                   onClick={() => {
-                    alerts.decline();
-                    setOfferAlerts(false);
+                    alerts.decline(offer);
+                    setOffer(null);
                   }}
                   aria-label="Not now"
                 >
@@ -1575,6 +1609,16 @@ export function App() {
                       </span>
                     ) : (
                       <b>Team {TEAM_NAMES[me.team]}</b>
+                    )}
+                    {streak.days > 0 && (
+                      <button
+                        className={`streak-chip${streak.done ? ' on' : ''}`}
+                        onClick={() => setPanel({ kind: 'profile', username: me.username })}
+                        aria-label={`${streak.days}-day streak${streak.done ? '' : '. Draw today to keep it going'}`}
+                      >
+                        <Flame lit={streak.done} />
+                        {streak.days}
+                      </button>
                     )}
                   </span>
                 ) : (
@@ -1668,6 +1712,7 @@ export function App() {
           }}
           signIn={config?.signIn ?? null}
           alerts={alerts}
+          today={today}
           onAccount={(account) => setMe((m) => m && { ...m, account })}
           onTutorial={() => me && startTour(me.team)}
           onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}

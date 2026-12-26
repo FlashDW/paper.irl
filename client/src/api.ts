@@ -16,7 +16,7 @@ import type {
   SignInReply,
 } from '../../shared/protocol';
 
-import type { LandAlert } from '../../shared/alerts';
+import type { AlertKind, LandAlert } from '../../shared/alerts';
 import { SERVER } from './native';
 
 const TOKEN_KEY = 'paperirl.token';
@@ -104,11 +104,13 @@ export const api = {
   unlinkLogin: (token: string, provider: LoginProvider) =>
     post(`/api/signin/${provider}/unlink`, {}, token).then((r) => json<{ ok: true; account: Account }>(r)),
   logout: (token: string) => post('/api/logout', {}, token).catch(() => undefined),
-  /** Alerts on this phone when another team takes your land (see alerts.ts). */
+  /** Alerts on this phone (see alerts.ts). */
   alerts: {
-    on: (token: string, device: string, zone: string) => post('/api/alerts', { device, zone }, token).then((r) => json<{ ok: true }>(r)),
+    /** About these, and nothing else. */
+    on: (token: string, device: string, zone: string, kinds: AlertKind[]) =>
+      post('/api/alerts', { device, zone, kinds }, token).then((r) => json<{ ok: true }>(r)),
     off: (token: string) => post('/api/alerts/off', {}, token).then((r) => json<{ ok: true }>(r)),
-    /** The last one you got: who took how much, and where. */
+    /** The last one about land you got: who took how much, and where. */
     last: (token: string) =>
       request('/api/alerts/last', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<{ alert: LandAlert | null }>(r)),
     /** For whoever looks after the game: one to this phone, a few seconds from now. */

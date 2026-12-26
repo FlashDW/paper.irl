@@ -13,10 +13,11 @@ import type {
 } from '../../shared/protocol';
 import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { formatDistance } from '../../shared/levels';
+import { ALERT_KINDS, type AlertKind } from '../../shared/alerts';
 import type { Alerts } from './alerts';
 import { api, type SignInProof } from './api';
 import { IconClose, IconHelp } from './icons';
-import { AchievementList, LevelCard, levelLine } from './Levels';
+import { AchievementList, LevelCard, levelLine, StreakCard } from './Levels';
 import { SignInButton } from './SignInButtons';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
 import { SERVER } from './native';
@@ -28,6 +29,7 @@ export function Sheet({
   subtitle,
   onClose,
   actions,
+  footer,
   children,
 }: {
   title: string;
@@ -35,6 +37,8 @@ export function Sheet({
   onClose: () => void;
   /** More buttons in the header, before Close. */
   actions?: React.ReactNode;
+  /** Stays in sight below what scrolls. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -57,6 +61,7 @@ export function Sheet({
         </div>
       </header>
       <div className="sheet-body">{children}</div>
+      {footer}
     </aside>
   );
 }
@@ -183,8 +188,16 @@ export function LeaderboardPanel({
       ? `${fmt(board.players)} ${board.players === 1 ? 'player' : 'players'} on paper.irl`
       : [fmt(board.players), board.players === 1 ? 'player' : 'players', 'drew', scope === 'world' ? '' : 'here', when].filter(Boolean).join(' ')
     : null;
+  // Your own place stays in sight, however far down the list you are.
+  const mine = me && you && (
+    <div className="board-me">
+      <span>You</span>
+      <span className="muted">{you.rank ? `#${fmt(you.rank)}` : '—'}</span>
+      <span className="value">{fmt(you.value)}</span>
+    </div>
+  );
   return (
-    <Sheet title="Leaderboard" subtitle="Who holds the most pixels" onClose={onClose}>
+    <Sheet title="Leaderboard" subtitle="Who holds the most pixels" onClose={onClose} footer={mine}>
       <div className="tabs scopes" role="tablist" aria-label="Area">
         {SCOPE_TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={scope === t.id} className={scope === t.id ? 'active' : ''} onClick={() => onScope(t.id)}>
@@ -242,13 +255,6 @@ export function LeaderboardPanel({
           </li>
         ))}
       </ol>
-      {me && you && (
-        <div className="board-me">
-          <span>You</span>
-          <span className="muted">{you.rank ? `#${fmt(you.rank)}` : '—'}</span>
-          <span className="value">{fmt(you.value)}</span>
-        </div>
-      )}
       {players && <p className="muted small center">{players}</p>}
       {scope !== 'world' && (
         <p className="muted small map-hint">
@@ -412,12 +418,24 @@ function PasswordForm({
   );
 }
 
-/** Alerts on this iPhone when another team takes your land: on or off. `canTest`: may send one to try them out. */
+const ALERT_TEXT: Record<AlertKind, { when: string; what: string; on: string }> = {
+  land: {
+    when: 'When your land is taken',
+    what: 'an alert when another team takes some of your pixels',
+    on: ': at most every few hours, and never at night',
+  },
+  streak: {
+    when: 'When your streak is about to end',
+    what: 'a reminder in the evening if you haven’t drawn that day',
+    on: '',
+  },
+};
+
+/** Alerts on this iPhone, each kind on or off. `canTest`: may send one to try them out. */
 function AlertSettings({ token, alerts, canTest }: { token: string; alerts: Alerts; canTest: boolean }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { state } = alerts;
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
@@ -437,39 +455,42 @@ function AlertSettings({ token, alerts, canTest }: { token: string; alerts: Aler
       await api.alerts.test(token);
       setNote('The test alert is sent.');
     });
+  const on = ALERT_KINDS.filter((k) => alerts.state(k) !== 'off');
   return (
     <div className="logins">
       <h4>Alerts</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
-      <div className="login-row">
-        <div className="login-head">
-          <span className="login-name">When your land is taken</span>
-          <span className="login-actions">
-            {state === 'on' && canTest && (
-              <button className="link small-link" disabled={busy} onClick={test}>
-                Test
-              </button>
+      {on.some((k) => alerts.state(k) === 'blocked') && (
+        <p className="small notice">
+          Your iPhone doesn’t let paper.irl send notifications.{' '}
+          <a className="link inline" href="app-settings:">Open its settings</a>, tap <b>Notifications</b> and allow them.
+        </p>
+      )}
+      {ALERT_KINDS.map((kind) => {
+        const { when, what, on: more } = ALERT_TEXT[kind];
+        const state = alerts.state(kind);
+        return (
+          <div key={kind} className="login-row">
+            <div className="login-head">
+              <span className="login-name">{when}</span>
+              <span className="login-actions">
+                {kind === on[0] && state === 'on' && canTest && (
+                  <button className="link small-link" disabled={busy} onClick={test}>
+                    Test
+                  </button>
+                )}
+                <button className="link small-link" disabled={busy} onClick={() => act(() => (state === 'off' ? alerts.turnOn(kind) : alerts.turnOff(kind)))}>
+                  {state === 'off' ? 'Turn on' : 'Turn off'}
+                </button>
+              </span>
+            </div>
+            {state !== 'blocked' && (
+              <span className="small muted login-what">{state === 'on' ? `On. You get ${what}${more}.` : `Off. Turn it on to get ${what}.`}</span>
             )}
-            <button className="link small-link" disabled={busy} onClick={() => act(state === 'off' ? alerts.turnOn : alerts.turnOff)}>
-              {state === 'off' ? 'Turn on' : 'Turn off'}
-            </button>
-          </span>
-        </div>
-        {state !== 'blocked' && (
-          <span className="small muted login-what">
-            {state === 'on'
-              ? 'On. You get an alert when another team takes some of your pixels: at most every few hours, and never at night.'
-              : 'Off. Turn it on to get an alert when another team takes your pixels.'}
-          </span>
-        )}
-        {state === 'blocked' && (
-          <p className="small notice login-pending">
-            Your iPhone doesn’t let paper.irl send notifications.{' '}
-            <a className="link inline" href="app-settings:">Open its settings</a>, tap <b>Notifications</b> and allow them.
-          </p>
-        )}
-      </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1020,6 +1041,7 @@ export function ProfilePanel({
   onDeleted,
   signIn,
   alerts,
+  today,
   onAccount,
   onTutorial,
   onOpenPlayer,
@@ -1035,8 +1057,10 @@ export function ProfilePanel({
   onDeleted: () => void;
   /** The ways to log in this server offers. */
   signIn: ServerConfig['signIn'] | null;
-  /** Alerts on this phone when your land is taken. */
+  /** Alerts on this phone. */
   alerts: Alerts;
+  /** Today's day number (see shared/streak.ts). */
+  today: number;
   /** Your ways to log in changed. */
   onAccount: (a: Account) => void;
   /** Shows how to play again. */
@@ -1093,6 +1117,7 @@ export function ProfilePanel({
           ) : (
             typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
           )}
+          {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{fmt(s.owned)}</span>
@@ -1141,7 +1166,7 @@ export function ProfilePanel({
           {isMe && token && me?.isAdmin && <OwnerReports token={token} onOpenPlayer={onOpenPlayer} />}
           {isMe && token && (
             <div className="account">
-              {alerts.state !== 'none' && <AlertSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
+              {alerts.available && <AlertSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
               {me?.account && <LoginMethods token={token} account={me.account} signIn={signIn} onAccount={onAccount} />}
               <button className="link danger" onClick={onSignOut}>Log out on this device</button>
               {me?.account && (

@@ -165,10 +165,8 @@ button:disabled { cursor: default; }
 .board .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .value { font-variant-numeric: tabular-nums; font-weight: 600; }
 .board .empty { padding: 20px 8px; font-size: 14px; }
-/* Your own place: in sight at the bottom however far down the list you are. */
 .board-me {
-  position: sticky; bottom: 0; background: var(--surface);
-  display: grid; grid-template-columns: 1fr auto auto; gap: 12px; margin-top: 10px; padding: 12px 8px;
+  flex: none; display: grid; grid-template-columns: 1fr auto auto; gap: 12px; margin: 0 18px; padding: 12px 8px;
   border-top: 1px solid var(--line); font-size: 14px; font-weight: 600;
 }
 
@@ -288,6 +286,19 @@ button:disabled { cursor: default; }
 .draw-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.35; }
 .draw-info .team-score { margin: 2px 0 0; }
 .draw-team { display: flex; align-items: center; gap: 8px; }
+/* Your streak: a flame, lit once you've drawn today. */
+.flame { flex: none; }
+.flame .out { fill: #bdbdbd; }
+.flame .in { fill: #e4e4e4; }
+.flame.lit .out { fill: #ff7a00; }
+.flame.lit .in { fill: #ffd23f; }
+.streak-chip {
+  position: relative; margin: -4px 0 -4px auto; height: 28px; padding: 0 9px 0 7px; border-radius: 9px; display: inline-flex;
+  align-items: center; gap: 5px; background: var(--surface-2); color: var(--ink-2);
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.streak-chip.on { background: #fff1e0; color: #a34700; }
+.streak-chip::before { content: ''; position: absolute; inset: -8px -6px; } /* easier to tap */
 .team-chip { width: 14px; height: 14px; border-radius: 4px; flex: none; }
 .draw-bar.on .team-chip { animation: drawing-pulse 1.4s ease-in-out infinite; }
 @keyframes drawing-pulse { 50% { transform: scale(0.7); opacity: 0.6; } }
@@ -443,6 +454,10 @@ button:disabled { cursor: default; }
 .level-title b { font-size: 16px; }
 .level-xp { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .level-next { margin: 8px 0 0; }
+.streak-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; }
+.streak-card.on { background: #fff1e0; }
+.streak-best { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.streak-best b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .bar { height: 8px; margin-top: 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .bar > span { display: block; height: 100%; border-radius: 4px; background: #ffb300; transition: width 300ms ease; }
 .level-card .bar { background: rgba(58, 38, 0, 0.12); }
@@ -469,7 +484,7 @@ button:disabled { cursor: default; }
   padding: 9px 18px; max-width: min(420px, calc(100vw - 24px)); width: max-content; font-size: 13px; line-height: 1.35;
   animation: celebrate-in 260ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
-.celebrate b { font-size: 15px; }
+.celebrate b { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
 .status ~ .celebrate { top: calc(108px + var(--safe-t)); }
 @keyframes celebrate-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.92); } }
 

@@ -17,6 +17,9 @@ export const dayNumber = (year: number, month: number, day: number) => Date.UTC(
 /** Today, by this device's calendar. */
 export const localDay = (now = new Date()) => dayNumber(now.getFullYear(), now.getMonth() + 1, now.getDate());
 
+/** This device's time zone (America/New_York), for the server to go by the same calendar. */
+export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /**
  * A streak as it stands on `day`: how many days, and whether that day counts already (`done`). It is
  * over once a whole day went by without drawing.

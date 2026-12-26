@@ -43,6 +43,13 @@ export const IconStop = () => (
 export const IconBell = () => (
   <svg {...base} aria-hidden><path d="M6 16v-5.5a6 6 0 0 1 12 0V16l1.8 2.2H4.2z" /><path d="M10 21h4" /></svg>
 );
+/** A streak's flame, drawn in pixels like the logo: lit once you've drawn that day. */
+export const Flame = ({ lit, size = 16 }: { lit: boolean; size?: number }) => (
+  <svg className={`flame${lit ? ' lit' : ''}`} width={size * 0.8} height={size} viewBox="0 0 8 10" shapeRendering="crispEdges" aria-hidden>
+    <path className="out" d="M4 0h1v1h1v2h1v2h1v3h-1v1h-1v1h-4v-1h-1v-1h-1v-2h1v-2h1v-2h1v1h1z" />
+    <path className="in" d="M4 5h1v2h1v2h-1v1h-2v-1h-1v-2h1v-1h1z" />
+  </svg>
+);
 export const IconAlert = () => (
   <svg {...base} aria-hidden><path d="M12 3l9.5 17h-19z" /><path d="M12 10v4" /><circle cx="12" cy="17.2" r="0.6" fill="currentColor" /></svg>
 );

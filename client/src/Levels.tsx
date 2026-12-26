@@ -1,4 +1,6 @@
 import { ACHIEVEMENTS, STATS, STAT_KEYS, hasEarned, levelInfo, type Achievement, type Counts } from '../../shared/levels';
+import { streakOn, type Streak } from '../../shared/streak';
+import { Flame } from './icons';
 
 const fmt = (n: number) => n.toLocaleString();
 
@@ -28,6 +30,32 @@ export function LevelCard({ counts }: { counts: Counts }) {
           ? `${fmt(info.next.xp - info.xp)} XP to level ${info.next.level}.`
           : 'Top level. Well done!'}
       </p>
+    </div>
+  );
+}
+
+/** Your streak as it stands today (a day number), what keeps it going, and the longest you've had. */
+export function StreakCard({ streak, best, today }: { streak: Streak | null; best: number; today: number }) {
+  const { days, done } = streakOn(streak, today);
+  return (
+    <div className={`streak-card${done ? ' on' : ''}`}>
+      <Flame lit={done} size={40} />
+      <span className="level-title">
+        <b>{days ? `${days}-day streak` : 'No streak right now'}</b>
+        <span className="small muted">
+          {done
+            ? `Done for today. Draw tomorrow to make it ${days + 1}.`
+            : days
+              ? `Draw today to make it ${days + 1}. It ends at midnight.`
+              : 'Draw something every day to build one.'}
+        </span>
+      </span>
+      {best > 1 && (
+        <span className="streak-best">
+          <b>{fmt(best)}</b>
+          <span className="small muted">longest</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -85,16 +113,22 @@ export function AchievementList({ counts }: { counts: Counts }) {
   );
 }
 
-/** What to say about achievements just earned (and a level just reached, if any). */
-export function celebrationText(fresh: Achievement[], newLevel: number | null): { title: string; text: string } {
+/**
+ * What to say about achievements just earned, a level just reached, and a streak that just grew to
+ * this many days (if any).
+ */
+export function celebrationText(fresh: Achievement[], newLevel: number | null, streak: number | null): { title: string; text: string } {
   const xp = fresh.reduce((n, a) => n + a.xp, 0);
   const names = fresh.map((a) => a.name).join(', ');
+  const earnedText = fresh.length ? `${names}: +${fmt(xp)} XP.` : '';
+  const inARow = streak ? `${streak} days in a row` : '';
   if (newLevel) {
     return {
       title: `Level ${newLevel}!`,
-      text: fresh.length ? `${names}: +${fmt(xp)} XP.` : 'Keep drawing to reach the next one.',
+      text: [inARow && `${inARow}!`, earnedText].filter(Boolean).join(' ') || 'Keep drawing to reach the next one.',
     };
   }
+  if (streak) return { title: `${inARow}!`, text: earnedText || `Draw tomorrow to make it ${streak + 1}.` };
   if (fresh.length === 1) {
     const a = fresh[0];
     return { title: `Achievement: ${a.name}`, text: `${STATS[a.stat].goal(STATS[a.stat].show(a.goal))}. +${fmt(a.xp)} XP` };
