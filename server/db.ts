@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { hashToken, newToken } from './auth.js';
-import { STAT_KEYS, levelOf, xpOf, type Counts, type StatKey } from '../shared/levels.js';
+import { INVITE_PIXELS, STAT_KEYS, levelOf, xpOf, type Counts, type StatKey } from '../shared/levels.js';
 import {
   TEAMS,
   TEAM_CODE,
@@ -14,6 +14,7 @@ import {
   noTeams,
   teamOfCode,
   type EditTuple,
+  type Invites,
   type LeaderboardEntry,
   type LoginProvider,
   type PixelDTO,
@@ -106,7 +107,7 @@ export const MAP_RESET = 2;
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -223,6 +224,14 @@ const SCHEMA = `
     last_day  INTEGER NOT NULL,
     reminded  INTEGER NOT NULL DEFAULT 0
   );
+  -- Players who joined by a friend's invitation, and whose (NULL: that friend has deleted their
+  -- account). counted: they have drawn enough since, so both have the XP for it (see countInvite).
+  CREATE TABLE IF NOT EXISTS invites (
+    player_id  INTEGER PRIMARY KEY REFERENCES players(id),
+    inviter_id INTEGER REFERENCES players(id),
+    created_at INTEGER NOT NULL,
+    counted    INTEGER NOT NULL DEFAULT 0
+  );
   -- City borders (GeoJSON Polygon/MultiPolygon, from OpenStreetMap) for drawing on the map.
   -- geometry NULL: looked up, but OpenStreetMap has no outline for this city (e.g. a village point).
   CREATE TABLE IF NOT EXISTS area_shapes (
@@ -326,6 +335,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id);
   CREATE INDEX IF NOT EXISTS email_links_player ON email_links (player_id, kind);
   CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
+  CREATE INDEX IF NOT EXISTS invites_inviter ON invites (inviter_id);
   CREATE INDEX IF NOT EXISTS ownership_rank ON ownership (owned DESC);
   CREATE INDEX IF NOT EXISTS hoods_bbox ON neighbourhoods (west, east, south, north);
   CREATE INDEX IF NOT EXISTS held_hour ON held (hour);
@@ -597,6 +607,13 @@ export class Store {
       bestOwned: p(`INSERT INTO progress (player_id, stat, value)
                       SELECT ?, 'owned', COALESCE(MAX(owned), 0) FROM ownership WHERE player_id = ?
                     ON CONFLICT (player_id, stat) DO UPDATE SET value = MAX(value, excluded.value)`),
+      addInvite: p('INSERT INTO invites (player_id, inviter_id, created_at) VALUES (?, ?, ?)'),
+      inviteOf: p('SELECT inviter_id AS inviter, counted FROM invites WHERE player_id = ?'),
+      invited: p(`SELECT pl.username, pl.team, i.counted FROM invites i JOIN players pl ON pl.id = i.player_id
+                  WHERE i.inviter_id = ? ORDER BY i.created_at DESC, i.player_id DESC LIMIT 100`),
+      countInvite: p(`UPDATE invites SET counted = 1 WHERE player_id = ? AND counted = 0 AND ? <=
+                        (SELECT value FROM progress WHERE player_id = invites.player_id AND stat = 'painted')
+                      RETURNING inviter_id AS inviter`),
       addDay: p("INSERT OR IGNORE INTO progress_marks (player_id, kind, mark) VALUES (?, 'days', ?)"),
       streak: p('SELECT first_day AS first, last_day AS last FROM streaks WHERE player_id = ?'),
       setStreak: p(`INSERT INTO streaks (player_id, first_day, last_day) VALUES (?, ?, ?)
@@ -826,14 +843,34 @@ export class Store {
   }
 
   /**
-   * Creates a player on the smallest team (with an already-hashed password, or none for one who
-   * signs in with Google or Apple), and a session for this device.
+   * Creates a player on the smallest team, or on the team of the friend who invited them (with an
+   * already-hashed password, or none for one who signs in with Google or Apple), and a session for
+   * this device.
    */
-  createPlayer(username: string, passwordHash: string | null): Player & { token: string } {
-    const team = this.smallestTeam();
+  createPlayer(username: string, passwordHash: string | null, inviter?: Player): Player & { token: string } {
+    const team = inviter?.team ?? this.smallestTeam();
     const res = this.q.insertPlayer.run(username, passwordHash, team, Date.now());
     const id = Number(res.lastInsertRowid);
+    if (inviter) this.q.addInvite.run(id, inviter.id, Date.now());
     return { id, username, team, token: this.createSession(id) };
+  }
+
+  // ---------- friends' invitations ----------
+  /** Someone who signed up without saying who invited them joins that friend's team after all. */
+  joinFriend(playerId: number, inviter: Player) {
+    this.q.addInvite.run(playerId, inviter.id, Date.now());
+    this.q.setTeam.run(inviter.team, playerId);
+  }
+
+  /** The invitation a player joined by, if any (inviter null: that friend's account is gone). */
+  inviteOf(playerId: number): { inviter: number | null; counted: boolean } | null {
+    const r = this.q.inviteOf.get(playerId) as { inviter: number | null; counted: number } | undefined;
+    return r ? { inviter: r.inviter, counted: !!r.counted } : null;
+  }
+
+  /** Who joined by a player's invitation, the newest first. */
+  invitedBy(playerId: number): Invites['friends'] {
+    return (this.q.invited.all(playerId) as { username: string; team: Team; counted: number }[]).map((r) => ({ ...r, counted: !!r.counted }));
   }
 
   /** Moves a player to another team (tests and maintenance; their pixels keep the color they have). */
@@ -1225,6 +1262,7 @@ export class Store {
       }
       for (const table of PLAYER_TABLES) this.db.prepare(`DELETE FROM ${table} WHERE player_id = ?`).run(playerId);
       this.db.prepare('DELETE FROM reports WHERE reporter_id = ?').run(playerId);
+      this.db.prepare('UPDATE invites SET inviter_id = NULL WHERE inviter_id = ?').run(playerId);
       this.db.prepare('DELETE FROM players WHERE id = ?').run(playerId);
       this.db.exec('COMMIT');
     } catch (e) {
@@ -1660,9 +1698,14 @@ export class Store {
   /**
    * Adds what a player just did to their counts: `add` to the plain counts, and `day` (a day number:
    * see shared/streak.ts) to the days they have drawn on, once each, and to their streak. Their best
-   * "held at once" is updated from their ownership counter.
+   * "held at once" is updated from their ownership counter. If that makes a friend's invitation
+   * count (see countInvite), says whose it was.
    */
-  recordProgress(playerId: number, add: Partial<Record<'painted' | 'distance' | 'captured' | 'loops', number>>, day?: number) {
+  recordProgress(
+    playerId: number,
+    add: Partial<Record<'painted' | 'distance' | 'captured' | 'loops', number>>,
+    day?: number,
+  ): { inviter: number | null } | undefined {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const [stat, n] of Object.entries(add)) if (n) this.q.addStat.run(playerId, stat, n);
@@ -1671,11 +1714,25 @@ export class Store {
         this.extendStreak(playerId, day);
       }
       this.q.bestOwned.run(playerId, playerId);
+      const invite = add.painted ? this.countInvite(playerId) : undefined;
       this.db.exec('COMMIT');
+      return invite;
     } catch (e) {
       this.db.exec('ROLLBACK');
       throw e;
     }
+  }
+
+  /**
+   * Once a player who was invited has drawn enough (INVITE_PIXELS), it counts for them and for the
+   * friend who invited them (null: whose account is gone), a single time.
+   */
+  private countInvite(playerId: number): { inviter: number | null } | undefined {
+    const invite = this.q.countInvite.get(playerId, INVITE_PIXELS) as { inviter: number | null } | undefined;
+    if (!invite) return undefined;
+    this.q.addStat.run(playerId, 'friends', 1);
+    if (invite.inviter !== null) this.q.addStat.run(invite.inviter, 'friends', 1);
+    return invite;
   }
 
   /** They drew on a day they hadn't yet: their streak goes on with it, or starts again. */

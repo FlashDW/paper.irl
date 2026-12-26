@@ -50,6 +50,8 @@ import {
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
+  type FriendNews,
+  type Invites,
   type Leaderboard,
   type LeaderboardEntry,
   type LocationPayload,
@@ -308,7 +310,8 @@ export function createApp(opts: AppOptions) {
   /** Counts a stretch of drawing toward the player's achievements, and `day` toward their streak. */
   const recordDrawing = (playerId: number, team: Team, painted: Painted[], meters: number, loops: number, day?: number) => {
     const captured = painted.filter((p) => p.prevTeam !== null && p.prevTeam !== team).length;
-    store.recordProgress(playerId, { painted: painted.length, distance: Math.round(meters), captured, loops }, day);
+    const invite = store.recordProgress(playerId, { painted: painted.length, distance: Math.round(meters), captured, loops }, day);
+    if (invite) inviteCounted(playerId, invite.inviter);
   };
   /**
    * Each player's time zone, as their app says when it connects: their days are by the calendar there.
@@ -329,6 +332,38 @@ export function createApp(opts: AppOptions) {
     await Promise.all([landAlerts?.tick().catch(failed), streakAlerts?.tick().catch(failed)]);
   };
   const alertTimer = push && setInterval(() => void sendAlerts(), 30_000).unref();
+
+  // ---------- friends' invitations ----------
+  /**
+   * The friend who invited a player, from the username they typed in (none is fine): `inviter`, or
+   * if there's nobody by that name, what to tell them.
+   */
+  const inviterNamed = (typed: unknown): { inviter?: Player; problem?: string } => {
+    const name = String(typed ?? '').trim().replace(/^@/, '');
+    if (!name) return {};
+    const inviter = USERNAME_RE.test(name) ? store.playerByName(name) : undefined;
+    return inviter ? { inviter } : { problem: `There’s no player called ${name.slice(0, 20)}. Check the spelling.` };
+  };
+  const tellFriend = (playerId: number, news: FriendNews) => io.to(`p:${playerId}`).emit('friend', news);
+  /** Someone who was invited has now drawn enough: they and their friend both have the XP for it. */
+  const inviteCounted = (playerId: number, inviterId: number | null) => {
+    const inviter = inviterId === null ? undefined : store.playerById(inviterId);
+    tellFriend(playerId, { username: inviter?.username ?? null, counted: true });
+    if (!inviter) return;
+    tellFriend(inviter.id, { username: store.playerById(playerId)!.username, counted: true });
+    io.to(`p:${inviter.id}`).emit('me', ownStats(inviter.id));
+  };
+  /** Before drawing anything, a player can still say who invited them, and join that friend's team. */
+  const canJoinFriend = (id: number) => !store.inviteOf(id) && !store.progress(id).painted;
+  const invitesOf = (id: number): Invites => {
+    const by = store.inviteOf(id);
+    const inviter = by && by.inviter !== null ? store.playerById(by.inviter) : undefined;
+    return {
+      by: by && { username: inviter?.username ?? null, counted: by.counted },
+      friends: store.invitedBy(id),
+      canJoin: canJoinFriend(id),
+    };
+  };
 
   type Someone = { id: number; username: string } | null | undefined;
   const nameSet = (names?: string[]) => names && new Set(names.map((u) => u.trim().toLowerCase()).filter(Boolean));
@@ -565,10 +600,16 @@ export function createApp(opts: AppOptions) {
     const wait = local ? 0 : signupByIp.retryAfter(ip, now);
     if (wait) return tooMany(res, wait);
     if (store.playerByName(username)) return res.status(409).json({ error: 'That name is taken.' });
+    const { problem } = inviterNamed(req.body?.friend);
+    if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     if (!local) signupByIp.record(ip, now);
     let p: ReturnType<Store['createPlayer']>;
+    let inviter: Player | undefined;
     try {
-      p = store.createPlayer(username, await hashPassword(password));
+      const hash = await hashPassword(password);
+      // (Looked up only now: the friend's account may have gone meanwhile.)
+      inviter = inviterNamed(req.body?.friend).inviter;
+      p = store.createPlayer(username, hash, inviter);
     } catch (e) {
       if (!local) signupByIp.forgive(ip, now);
       if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: 'That name is taken.' });
@@ -576,8 +617,9 @@ export function createApp(opts: AppOptions) {
       return res.status(500).json({ error: "Couldn't make the account just now. Try again." });
     }
     scheduleLeaderboard(); // (new players are on it, at 0)
+    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
     if (email) await askToConfirm(req, p, email).catch(() => {});
-    res.json(authResult(p, p.token));
+    res.json({ ...authResult(p, p.token), ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
 
   app.post('/api/login', async (req, res) => {
@@ -783,7 +825,7 @@ export function createApp(opts: AppOptions) {
     }
     if (!to || !store.rename(target.id, to)) return res.status(409).json({ error: 'That name is taken.' });
     store.dismissReports(target.id);
-    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === target.id) s.data.player = { ...s.data.player, username: to };
+    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === target.id) s.data.player.username = to;
     io.to(`p:${target.id}`).emit('me', { ...ownStats(target.id), account: accountOf(target.id) });
     boardCache.clear();
     teamCache.clear();
@@ -1021,6 +1063,8 @@ export function createApp(opts: AppOptions) {
     const unfit = nameProblem(username);
     if (unfit) return res.status(400).json({ error: unfit });
     if (store.playerByName(username)) return res.status(409).json({ error: 'That name is taken.' });
+    const { inviter, problem } = inviterNamed(req.body?.friend);
+    if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     const local = isDirectLocal(req.socket.remoteAddress, req.headers);
     const ip = visitor(req);
     const wait = local ? 0 : signupByIp.retryAfter(ip);
@@ -1034,7 +1078,7 @@ export function createApp(opts: AppOptions) {
     }
     let p: ReturnType<Store['createPlayer']>;
     try {
-      p = store.createPlayer(username, null);
+      p = store.createPlayer(username, null, inviter);
     } catch (e) {
       if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: 'That name is taken.' });
       console.error(`[signin] ${(e as Error).message}`);
@@ -1046,7 +1090,8 @@ export function createApp(opts: AppOptions) {
     keepAppleToken(p.id, pending.id, pending.apple);
     adoptEmail(p.id, pending.id.email);
     scheduleLeaderboard();
-    res.json({ ...authResult(p, p.token), created: true });
+    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
+    res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
 
   /** Sign in with Google or Apple: the account it opens, or (the first time) a username to pick. */
@@ -1109,6 +1154,37 @@ export function createApp(opts: AppOptions) {
     const player = playerOf(req);
     if (!player) return res.status(401).json({ error: 'Unknown player' });
     res.json({ ...ownStats(player.id), account: accountOf(player.id) });
+  });
+
+  /** Who invited you, and who you invited. (Nobody else can see either.) */
+  app.get('/api/invites', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    res.json(invitesOf(player.id));
+  });
+  /** You signed up without saying who invited you: join that friend's team after all. */
+  app.post('/api/invites', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    const { inviter, problem } = inviterNamed(req.body?.friend);
+    if (!inviter) return res.status(400).json({ error: problem ?? 'Enter your friend’s username.' });
+    if (inviter.id === player.id) return res.status(400).json({ error: 'That’s your own username.' });
+    if (!canJoinFriend(player.id)) {
+      return res.status(409).json({ error: 'You can only join a friend’s team before you’ve drawn anything.' });
+    }
+    if (store.inviteOf(inviter.id)?.inviter === player.id) {
+      return res.status(400).json({ error: `${inviter.username} joined by your invitation already.` });
+    }
+    store.joinFriend(player.id, inviter);
+    // (Their open connections go on with the new team.)
+    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === player.id) s.data.player.team = inviter.team;
+    phones.delete(player.id);
+    io.to(`p:${player.id}`).emit('me', ownStats(player.id));
+    tellFriend(inviter.id, { username: player.username, counted: false });
+    boardCache.clear();
+    teamCache.clear();
+    scheduleLeaderboard();
+    res.json(invitesOf(player.id));
   });
 
   app.get('/api/players/:username', (req, res) => {
@@ -1507,6 +1583,9 @@ export function createApp(opts: AppOptions) {
     }
     const connections = store.appleTokens(id);
     const erased = store.deletePlayer(id);
+    zones.delete(id);
+    trips.delete(id);
+    phones.delete(id);
     for (const c of connections) endAppleAccess(c.clientId, c.token);
     disconnectSessions(id);
     // Whoever watches those chunks sees them go.

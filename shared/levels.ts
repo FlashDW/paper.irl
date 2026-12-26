@@ -6,8 +6,8 @@
  */
 
 /** What a player has done, as counted by the server (see Store.recordProgress). */
-export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'streak' | 'captured' | 'owned';
-export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'streak', 'captured', 'owned'];
+export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'streak' | 'captured' | 'owned' | 'friends';
+export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'streak', 'captured', 'owned', 'friends'];
 export type Counts = Record<StatKey, number>;
 
 const plain = (n: number) => n.toLocaleString('en');
@@ -29,6 +29,7 @@ export const STATS: Record<StatKey, { title: string; goal: (n: string) => string
   streak: { title: 'Longest streak', goal: (n) => `Draw ${n} days in a row`, show: plain },
   captured: { title: 'Takeovers', goal: (n) => `Take ${n} pixels from other teams`, show: plain },
   owned: { title: 'Land', goal: (n) => `Hold ${n} pixels at once`, show: plain },
+  friends: { title: 'Friends', goal: (n) => `Play with ${n} friends`, show: plain },
 };
 
 export interface Achievement {
@@ -62,7 +63,14 @@ export const hasEarned = (a: Achievement, counts: Partial<Counts>) => (counts[a.
 /** The achievements these counts have reached. */
 export const earned = (counts: Partial<Counts>) => ACHIEVEMENTS.filter((a) => hasEarned(a, counts));
 
-export const xpOf = (counts: Partial<Counts>) => earned(counts).reduce((sum, a) => sum + a.xp, 0);
+/**
+ * A friend who joined by an invitation counts once they have drawn this many pixels (about a loop
+ * around a city block): then they and the friend who invited them both get FRIEND_XP.
+ */
+export const INVITE_PIXELS = 100;
+export const FRIEND_XP = 100;
+
+export const xpOf = (counts: Partial<Counts>) => earned(counts).reduce((sum, a) => sum + a.xp, 0) + FRIEND_XP * (counts.friends ?? 0);
 
 /** The level (1 to MAX_LEVEL) this much XP reaches. */
 export function levelOf(xp: number): number {
