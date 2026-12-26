@@ -78,7 +78,9 @@ type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
 type Replay = { plan: ReplayPlan; truncated: boolean; pos: number; playing: boolean };
 /** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it). */
-type Done = { trip: number; team: Team; rows: string[] | null };
+type Done = { trip: number; team: Team; at: number; rows: string[] | null };
+/** Coming back to the game this long after, that card is old news. */
+const DONE_FOR_MS = 30 * 60_000;
 /** Fewer pixels than this without closing a loop get a short message, not a card. */
 const worthCard = (w: Walk) => w.painted >= 10 || w.loops > 0;
 const NO_WALK: Walk = { painted: 0, meters: 0, loops: 0 };
@@ -416,6 +418,12 @@ export function App() {
       clearTimeout(t);
     };
   }, [done?.trip, token, connected, walk]);
+  useEffect(() => {
+    if (!last) return;
+    const back = () => document.visibilityState === 'visible' && Date.now() - last.at > DONE_FOR_MS && setDone(null);
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [last]);
   const shareDrawing = async () => {
     if (!done?.rows?.length || !me) return;
     setSharing(true);
@@ -1086,15 +1094,17 @@ export function App() {
       }
     });
   };
-  /** Stops drawing (`message`: why, when it wasn't you). */
+  /** The trip is over: what you drew stays in sight on a card, to share. */
+  const showDrawing = (id: number) => me && setDone({ trip: id, team: me.team, at: Date.now(), rows: null });
   /** Not carrying on with a trip that was cut off: it is over, as after Stop. */
   const leaveTrip = (cutOff: SavedTrip) => {
     setResumable(null);
     clearTrip();
     stopRecording();
     setWalk((w) => addWalks(cutOff.walk, w));
-    if (me) setDone({ trip: cutOff.trip, team: me.team, rows: null });
+    showDrawing(cutOff.trip);
   };
+  /** Stops drawing (`message`: why, when it wasn't you). */
   const stopDrawing = (message?: string) => {
     setDrawing(false);
     live.current.drawing = false; // (what is held back is then sent with drawing on just for it)
@@ -1105,8 +1115,7 @@ export function App() {
     clearTrip();
     setTrail([]);
     socket.current?.emit('draw', { on: false });
-    // What you drew stays in sight on a card, to share.
-    if (me) setDone({ trip: trip.current, team: me.team, rows: null });
+    showDrawing(trip.current);
     if (message) say(message);
     else if (!worthCard(walk)) say(walk.painted || walk.meters ? `Stopped drawing. You drew ${plural(walk.painted, 'pixel')} · ${howFar(walk)}.` : 'Stopped drawing.', 'ok');
     if (message || !walk.painted) return;
