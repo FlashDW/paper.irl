@@ -5,7 +5,9 @@ import type {
   AuthResult,
   BoardScope,
   ChunkRuns,
+  Drawing,
   EditTuple,
+  Invites,
   Leaderboard,
   LoginProvider,
   Period,
@@ -79,9 +81,9 @@ export interface SignInProof {
 
 export const api = {
   config: () => request(`/api/config`).then((r) => json<ServerConfig>(r)),
-  /** A new account; with an email, a link to confirm it is sent there. */
-  register: (username: string, password: string, email?: string) =>
-    post('/api/register', { username, password, ...(email ? { email } : {}) }).then((r) => json<AuthResult>(r)),
+  /** A new account; with an email, a link to confirm it is sent there. `friend`: who invited them. */
+  register: (username: string, password: string, more: { email?: string; friend?: string } = {}) =>
+    post('/api/register', { username, password, ...more }).then((r) => json<AuthResult>(r)),
   /** Log in with a username, or with an account's confirmed email. */
   login: (username: string, password: string) => post('/api/login', { username, password }).then((r) => json<AuthResult>(r)),
   /** Emails a link to set a new password, if the account has a confirmed email. Always answers ok. */
@@ -97,13 +99,20 @@ export const api = {
   /** Sign in with Google or Apple. A first sign-in asks for a username (`needsName`). */
   signIn: (provider: LoginProvider, proof: SignInProof) =>
     post(`/api/signin/${provider}`, proof).then((r) => json<SignInReply>(r)),
-  finishSignIn: (ticket: string, username: string) =>
-    post('/api/signin/finish', { ticket, username }).then((r) => json<AuthResult>(r)),
+  finishSignIn: (ticket: string, username: string, friend?: string) =>
+    post('/api/signin/finish', { ticket, username, friend }).then((r) => json<AuthResult>(r)),
   linkLogin: (token: string, provider: LoginProvider, proof: SignInProof) =>
     post(`/api/signin/${provider}/link`, proof, token).then((r) => json<{ ok: true; account: Account }>(r)),
   unlinkLogin: (token: string, provider: LoginProvider) =>
     post(`/api/signin/${provider}/unlink`, {}, token).then((r) => json<{ ok: true; account: Account }>(r)),
   logout: (token: string) => post('/api/logout', {}, token).catch(() => undefined),
+  /** The shape of what you drew on a trip (its id), while the server has it. */
+  drawing: (token: string, trip: number) =>
+    request(`/api/drawing?trip=${trip}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Drawing>(r)),
+  /** Who invited you, and who you invited. */
+  invites: (token: string) => request('/api/invites', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Invites>(r)),
+  /** Says who invited you after all, and joins their team (only before drawing anything). */
+  joinFriend: (token: string, friend: string) => post('/api/invites', { friend }, token).then((r) => json<Invites>(r)),
   /** Alerts on this phone (see alerts.ts). */
   alerts: {
     /** About these, and nothing else. */

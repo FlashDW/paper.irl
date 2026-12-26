@@ -33,6 +33,7 @@ import {
   type Cell,
   type Span,
 } from '../shared/grid.js';
+import { DrawingShape } from '../shared/drawing.js';
 import {
   BOARD_SCOPES,
   LATE_FIX_MAX_MS,
@@ -47,6 +48,7 @@ import {
   type AuthResult,
   type ChunkRuns,
   type BoardScope,
+  type Drawing,
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
@@ -220,13 +222,20 @@ const DRAW_GAP_MS = 120_000;
 const DRAW_GAP_M = 1_000;
 /**
  * A trip being drawn, kept across connections (see `trips`): its last point (whichever device sent it:
- * a page's connection, or the iPhone app while the phone is locked) and when it last drew.
+ * a page's connection, or the iPhone app while the phone is locked), when it last drew, and the shape
+ * of what it drew.
  */
 interface KeptTrip {
   trip: number;
   last: PlayerLocation | null;
   at: number;
+  shape: DrawingShape;
+  /** How far it went, in all the steps the shape has. */
+  meters: number;
 }
+/** The shape of a trip that is over is kept for this long, for its picture; at most this many of them. */
+const FINISHED_KEPT_MS = 60 * 60_000;
+const FINISHED_KEPT = 2000;
 /** Loops with up to this many pixels inside are filled in at once; bigger ones in the background. */
 const FILL_NOW = 20_000;
 /** Pixels filled per turn in the background (a few hundredths of a second, so the game stays quick). */
@@ -305,6 +314,23 @@ export function createApp(opts: AppOptions) {
    * meanwhile) or out of a dead zone reconnects, and its line goes on from the last point (see 'draw').
    */
   const trips = new Map<number, KeptTrip>();
+  /** Each player's last trip, once it is over (the latest last): see GET /api/drawing. */
+  const finished = new Map<number, KeptTrip>();
+  const finish = (playerId: number, trip: KeptTrip) => {
+    trips.delete(playerId);
+    trip.at = clock();
+    finished.delete(playerId);
+    finished.set(playerId, trip);
+    if (finished.size > FINISHED_KEPT) finished.delete(finished.keys().next().value!);
+  };
+  /** Forgets the trips that can't go on any more, and the drawings that were over a while ago. */
+  const forgetTrips = () => {
+    const now = clock();
+    for (const [id, t] of trips) if (now - t.at > LATE_FIX_MAX_MS) trips.delete(id);
+    for (const [id, ph] of phones) if (now - ph.at > LATE_FIX_MAX_MS) phones.delete(id);
+    for (const [id, t] of finished) if (now - t.at > FINISHED_KEPT_MS) finished.delete(id);
+  };
+  const forgetTimer = setInterval(forgetTrips, 60_000).unref();
 
   // ---- achievements and levels (see shared/levels.ts), and streaks (shared/streak.ts) ----
   /** Counts a stretch of drawing toward the player's achievements, and `day` toward their streak. */
@@ -1156,6 +1182,17 @@ export function createApp(opts: AppOptions) {
     res.json({ ...ownStats(player.id), account: accountOf(player.id) });
   });
 
+  /** The shape of what you drew on a trip (not where in the world it is), for a picture to share. */
+  app.get('/api/drawing', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    const trip = Number(req.query.trip);
+    const kept = [trips.get(player.id), finished.get(player.id)].find((t) => t?.trip === trip);
+    const rows = kept?.shape.rows() ?? [];
+    if (!kept || !rows.length) return res.status(404).json({ error: 'That drawing isn’t kept any more.' });
+    res.json({ rows, meters: kept.meters } satisfies Drawing);
+  });
+
   /** Who invited you, and who you invited. (Nobody else can see either.) */
   app.get('/api/invites', (req, res) => {
     const player = playerOf(req);
@@ -1585,6 +1622,7 @@ export function createApp(opts: AppOptions) {
     const erased = store.deletePlayer(id);
     zones.delete(id);
     trips.delete(id);
+    finished.delete(id);
     phones.delete(id);
     for (const c of connections) endAppleAccess(c.clientId, c.token);
     disconnectSessions(id);
@@ -1790,12 +1828,15 @@ export function createApp(opts: AppOptions) {
         mine = kept;
         kept.at = now;
       } else {
-        // (Off: the trip is over. On without a trip: drawing in fixes from one that is.)
-        if (kept && (kept === mine || (drawing && trip))) trips.delete(player.id);
+        // (Off: the trip is over. On without a trip: drawing in fixes from one that is, by an older
+        // version of the app.)
+        if (kept && (kept === mine || (drawing && trip))) finish(player.id, kept);
         mine = null;
         if (drawing && trip) {
-          for (const [id, t] of trips) if (now - t.at > LATE_FIX_MAX_MS) trips.delete(id);
-          trips.set(player.id, (mine = { trip, last: null, at: now }));
+          // (Back on for the trip that has just ended, with fixes from it that came late: the same drawing.)
+          const before = finished.get(player.id);
+          const { shape, meters } = before?.trip === trip ? before : { shape: new DrawingShape(), meters: 0 };
+          trips.set(player.id, (mine = { trip, last: null, at: now, shape, meters }));
         }
       }
       return { ok: true, drawing };
@@ -1899,6 +1940,11 @@ export function createApp(opts: AppOptions) {
       for (const c of walked) stepOnto(c, view, loops);
       const onGrid = (c: Cell) => isCellInt(c.x) && isCellInt(c.y);
       const painted = store.paintCells(walked.filter(onGrid), player.team, player.id);
+      if (kept) {
+        kept.shape.addTrail(walked.filter(onGrid));
+        for (const { spans } of loops.shapes) kept.shape.addInside(spans);
+        kept.meters += Math.round(meters);
+      }
       let filled = 0;
       if (loops.inside.length) {
         // The inside of each loop goes into the history whole, as a fill (the time-lapse floods it in).
@@ -2015,7 +2061,6 @@ export function createApp(opts: AppOptions) {
     tripUploads.record(key, now);
     const kept = trips.get(player.id);
     if (kept && kept.trip !== trip && now - kept.at <= LATE_FIX_MAX_MS) return reply(409, { ok: false, error: 'That trip is over.' });
-    for (const [id, ph] of phones) if (now - ph.at > LATE_FIX_MAX_MS) phones.delete(id);
     let phone = phones.get(player.id);
     if (!phone || phone.trip !== trip || phone.team !== player.team) {
       phone = { trip, team: player.team, drawer: drawerFor(player, perksFor(req.socket.remoteAddress, req.headers, player)), at: now };
@@ -2084,6 +2129,8 @@ export function createApp(opts: AppOptions) {
     prepareBorders,
     /** Sends the alerts that are due (done every 30 s anyway). */
     sendAlerts,
+    /** Forgets old trips (done every minute anyway). */
+    forgetTrips,
     listen: () =>
       new Promise<number>((res) => {
         http.listen(opts.port, () => {
@@ -2100,7 +2147,7 @@ export function createApp(opts: AppOptions) {
         while (fills.length && Date.now() < until) fillTurn();
         if (fills.length) console.warn(`[fill] ${fills.length} big loop(s) were not finished before stopping.`);
         fills.length = 0;
-        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer]) if (t) clearTimeout(t);
+        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, forgetTimer]) if (t) clearTimeout(t);
         io.close();
         http.close(() => {
           store.close();

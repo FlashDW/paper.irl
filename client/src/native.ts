@@ -81,6 +81,17 @@ export function appReady() {
   if (isApp) import('@capacitor/splash-screen').then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
 }
 
+/** What to share: a text, or a picture (a PNG, in base64). `title`: what Apple's sheet calls it. */
+export type Share = { title: string } & ({ text: string } | { image: string });
+/** Apple's share sheet (ios/App/App/ShareSheetPlugin.swift). */
+const shareSheet = isApp && Capacitor.isPluginAvailable('ShareSheet') ? registerPlugin<{ share(what: Share): Promise<{ shared: boolean }> }>('ShareSheet') : null;
+export const canShare = shareSheet !== null;
+/** Opens the share sheet. True once it was shared (or saved, or copied), false if they closed it without. */
+export async function share(what: Share): Promise<boolean> {
+  if (!shareSheet) return false;
+  return (await shareSheet.share(what)).shared === true;
+}
+
 /** Apple's rating pop-up (ios/App/App/RatingPlugin.swift); see rating.ts for when. */
 const rating = isApp && Capacitor.isPluginAvailable('Rating') ? registerPlugin<{ ask(): Promise<void> }>('Rating') : null;
 export const canAskForRating = rating !== null;

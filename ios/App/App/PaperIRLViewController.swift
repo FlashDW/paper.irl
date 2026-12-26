@@ -7,5 +7,6 @@ class PaperIRLViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BackgroundTripPlugin())
         bridge?.registerPluginInstance(SignInPlugin())
         bridge?.registerPluginInstance(RatingPlugin())
+        bridge?.registerPluginInstance(ShareSheetPlugin())
     }
 }

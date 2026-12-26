@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, STATS, STAT_KEYS, hasEarned, levelInfo, type Achievement, type Counts } from '../../shared/levels';
+import { ACHIEVEMENTS, FRIEND_XP, GOAL_KEYS, STATS, hasEarned, levelInfo, type Achievement, type Counts } from '../../shared/levels';
 import { streakOn, type Streak } from '../../shared/streak';
 import { Flame } from './icons';
 
@@ -18,7 +18,7 @@ export function LevelCard({ counts }: { counts: Counts }) {
         <span className="level-badge" aria-hidden>{info.level}</span>
         <span className="level-title">
           <b>Level {info.level}</b>
-          <span className="small muted">Earn XP with achievements to level up</span>
+          <span className="small muted">Earn XP with achievements, and by inviting friends</span>
         </span>
         <span className="level-xp">{fmt(info.xp)} XP</span>
       </div>
@@ -70,7 +70,7 @@ export function AchievementList({ counts }: { counts: Counts }) {
         Achievements <span className="muted">{got} of {total}</span>
       </h4>
       <ul>
-        {STAT_KEYS.map((stat) => {
+        {GOAL_KEYS.map((stat) => {
           const tiers = ACHIEVEMENTS.filter((a) => a.stat === stat);
           const won = tiers.filter((a) => hasEarned(a, counts));
           const next = tiers.find((a) => !hasEarned(a, counts));
@@ -114,19 +114,29 @@ export function AchievementList({ counts }: { counts: Counts }) {
 }
 
 /**
- * What to say about achievements just earned, a level just reached, and a streak that just grew to
- * this many days (if any).
+ * What to say about achievements just earned, a level just reached, a streak that just grew to this
+ * many days, and the XP for playing with a friend (their name, '' if it isn't known), if any.
  */
-export function celebrationText(fresh: Achievement[], newLevel: number | null, streak: number | null): { title: string; text: string } {
+export function celebrationText(
+  fresh: Achievement[],
+  newLevel: number | null,
+  streak: number | null,
+  friend: string | null,
+): { title: string; text: string } {
   const xp = fresh.reduce((n, a) => n + a.xp, 0);
   const names = fresh.map((a) => a.name).join(', ');
   const earnedText = fresh.length ? `${names}: +${fmt(xp)} XP.` : '';
   const inARow = streak ? `${streak} days in a row` : '';
+  const both = friend ? `You and ${friend} each get ${FRIEND_XP} XP` : `You get ${FRIEND_XP} XP`;
+  const friendText = friend !== null ? `${both} for playing together.` : '';
   if (newLevel) {
     return {
       title: `Level ${newLevel}!`,
-      text: [inARow && `${inARow}!`, earnedText].filter(Boolean).join(' ') || 'Keep drawing to reach the next one.',
+      text: [inARow && `${inARow}!`, earnedText, friendText].filter(Boolean).join(' ') || 'Keep drawing to reach the next one.',
     };
+  }
+  if (friend !== null) {
+    return { title: `${both}!`, text: [inARow && `${inARow}!`, earnedText].filter(Boolean).join(' ') || 'For playing together.' };
   }
   if (streak) return { title: `${inARow}!`, text: earnedText || `Draw tomorrow to make it ${streak + 1}.` };
   if (fresh.length === 1) {

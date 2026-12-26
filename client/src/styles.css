@@ -79,7 +79,7 @@ button:disabled { cursor: default; }
 }
 .status.actionable { cursor: pointer; }
 .toast {
-  position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); z-index: 6;
+  position: absolute; left: 50%; bottom: calc(var(--bottom-h, 150px) + 8px); transform: translateX(-50%); z-index: 9; /* (over an open sheet too) */
   background: var(--surface); color: var(--ink); padding: 10px 16px; border-radius: 12px; box-shadow: var(--shadow);
   font-size: 14px; max-width: min(440px, calc(100vw - 24px)); text-align: center;
   animation: toast-in 140ms ease-out; pointer-events: none; /* never swallow a tap meant for a pixel */
@@ -197,6 +197,7 @@ button:disabled { cursor: default; }
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .field-head .link { font-weight: 500; }
 .optional { font-weight: 500; color: var(--ink-3); }
+.field-note { font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--ink-2); }
 .modal-privacy { align-self: center; margin: -6px 0 0; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
 
 /* Google and Apple */
@@ -342,6 +343,14 @@ button:disabled { cursor: default; }
   font-size: 13px; font-weight: 650; white-space: nowrap;
 }
 .resume-btn:hover { background: #333; }
+.resume-btn:disabled { opacity: 0.45; }
+.resume-btn > svg { width: 16px; height: 16px; margin: -3px 5px -3px -3px; vertical-align: middle; }
+/* What you just drew. */
+.drawing-thumb {
+  flex: none; width: 52px; height: 52px; padding: 5px; margin: -1px 0; border-radius: 9px; background: #fdfcf8;
+  object-fit: contain; image-rendering: pixelated;
+}
+.keep-open.resume > span { flex: 1; }
 .keep-open.resume .keep-open-close { margin: -5px -6px -5px 0; }
 
 .sheet-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
@@ -431,7 +440,6 @@ button:disabled { cursor: default; }
     border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b);
   }
   .dev { padding: 8px; font-size: 12px; }
-  .toast { bottom: calc(170px + var(--safe-b)); }
   .draw-bar { padding-left: 14px; gap: 10px; }
   .draw-btn { padding: 0 14px; }
 }
@@ -456,6 +464,21 @@ button:disabled { cursor: default; }
 .level-next { margin: 8px 0 0; }
 .streak-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; }
 .streak-card.on { background: #fff1e0; }
+/* Playing with friends, in your profile. */
+.friends-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #eaf2fd; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.friends-head { display: flex; align-items: center; gap: 12px; }
+.friends-head > svg { flex: none; width: 26px; height: 26px; color: #1e6fe5; }
+.friend-list { list-style: none; margin: 0; padding: 0; border-radius: 10px; background: var(--surface); overflow: hidden; }
+.friend-list li + li { border-top: 1px solid var(--line); }
+.friend-list button { width: 100%; min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; text-align: left; font-size: 14px; }
+.friend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.friend-by, .friend-form p { margin: 0; }
+.friend-link { align-self: flex-start; }
+.friend-form { display: flex; flex-direction: column; gap: 8px; }
+.friend-row { display: flex; gap: 8px; }
+.friend-row input { flex: 1; min-width: 0; height: 40px; border: 1px solid rgba(0,0,0,0.14); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 16px; background: var(--surface); outline: none; }
+.friend-row input:focus { border-color: var(--ink); }
+.friend-row .resume-btn { height: 40px; }
 .streak-best { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .streak-best b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .bar { height: 8px; margin-top: 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }

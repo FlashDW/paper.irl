@@ -353,7 +353,7 @@ test('a map reset clears the map once, keeping accounts, teams and the place loo
   const stats = cleared.statsById(ann.id);
   assert.equal(stats.owned, 0);
   assert.equal(stats.level, 1);
-  assert.deepEqual(cleared.progress(ann.id), { painted: 0, distance: 0, loops: 0, days: 0, streak: 0, captured: 0, owned: 0 });
+  assert.deepEqual(cleared.progress(ann.id), { painted: 0, distance: 0, loops: 0, days: 0, streak: 0, captured: 0, owned: 0, friends: 0 });
   // Accounts, teams, sign-ins and lookups are kept.
   assert.equal(cleared.playerByName('ann')?.team, ann.team);
   assert.equal(cleared.playerByName('ben')?.team, ben.team);

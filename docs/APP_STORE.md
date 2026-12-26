@@ -152,7 +152,7 @@ Check: making an account, the location question, drawing on a walk, closing a lo
 buzzes), the leaderboard, Privacy policy / Terms / Help (they open in Safari), and deleting a test
 account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
-bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you walk, every 10
+bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you go, every 10
 seconds or so. Then unlock the phone: the bar counts
 what was drawn meanwhile, and a message sums it up. Tap Stop: the blue bubble goes. Do this once
 before submitting, and record it (see the review notes in step 9).

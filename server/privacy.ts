@@ -63,7 +63,7 @@ on your device until it's back (for up to a day), so they can still be drawn.</p
 <p>Drawing also carries on with the screen locked or while you use other apps.
 While drawing is on, the app keeps using your location in the background (your iPhone shows that it
 does) and sends the places you pass to the game's server as you go, about every 10 seconds, where
-they are used the same way: the pixels you pass are colored as you walk. Without a connection, it
+they are used the same way: the pixels you pass are colored as you go. Without a connection, it
 keeps them on your phone and sends them once it can, or when you open paper.irl again. It stops when
 you tap Stop, after an hour without moving, or after 10 hours in the background. With drawing off,
 the app doesn't use your location in the background.</p>

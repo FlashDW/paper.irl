@@ -44,7 +44,7 @@ export const homePage = ({ appStoreUrl }: { appStoreUrl?: string }): string =>
   page(
     'paper.irl',
     `<h1>paper.irl is an iPhone app</h1>
-<p>The whole world is the map: walk to color it for your team, and close loops to fill them in.</p>
+<p>The whole world is the map: move around to color it for your team, and close loops to fill them in.</p>
 ${appStoreUrl ? `<a class="button" href="${esc(appStoreUrl)}">Get it on the App Store</a>` : '<p>It’s coming to the App Store.</p>'}
 <p>Already have an account? Log in to the app with it: everything is still there.</p>`,
   );

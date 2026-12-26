@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import type { AuthResult, LoginProvider, ServerConfig } from '../../shared/protocol';
 import { api, type SignInProof } from './api';
 import { IconClose, Logo } from './icons';
@@ -29,6 +30,8 @@ export function Onboarding({
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [login, setLogin] = useState('');
+  /** Who invited them (null until they say someone did). */
+  const [friend, setFriend] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [taken, setTaken] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,7 +67,7 @@ export function Onboarding({
     e.preventDefault();
     if (view === 'create') {
       run(
-        async () => onDone(await api.register(name.trim(), password, email.trim() || undefined), true),
+        async () => onDone(await api.register(name.trim(), password, { email: email.trim() || undefined, friend: friend?.trim() || undefined }), true),
         (err) => setTaken(err.status === 409 && err.field !== 'email'),
       );
     } else if (view === 'login') {
@@ -76,10 +79,10 @@ export function Onboarding({
       });
     } else if (view === 'pick' && newcomer) {
       run(
-        async () => onDone(await api.finishSignIn(newcomer.ticket, name.trim()), true),
+        async () => onDone(await api.finishSignIn(newcomer.ticket, name.trim(), friend?.trim() || undefined), true),
         (err) => {
           // The ticket lasts 15 minutes: after that, start again from the provider's button.
-          if (err.status === 400 && /too long/.test(err.message)) {
+          if (err.status === 400 && !err.field && /too long/.test(err.message)) {
             setNewcomer(null);
             setView('create');
           }
@@ -256,6 +259,33 @@ export function Onboarding({
             </label>
           </>
         )}
+
+        {(view === 'create' || view === 'pick') &&
+          (friend === null ? (
+            <button type="button" className="link small-link friend-link" onClick={() => setFriend('')}>
+              Invited by a friend?
+            </button>
+          ) : (
+            <label className="field">
+              <span>
+                Friend’s username <span className="optional">(optional)</span>
+              </span>
+              <input
+                autoFocus
+                value={friend}
+                onChange={(e) => setFriend(e.target.value)}
+                placeholder="Who invited you?"
+                maxLength={24}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <span className="field-note">
+                You’ll join their team. Once you’ve drawn {INVITE_PIXELS} pixels, you both get {FRIEND_XP} XP.
+              </span>
+            </label>
+          ))}
 
         {error && (
           <p className="error">

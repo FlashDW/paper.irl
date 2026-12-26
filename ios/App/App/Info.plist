@@ -61,10 +61,12 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>paper.irl adds the picture of what you drew to your photos, only when you choose Save Image.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>paper.irl colors the map for your team where you walk. It uses your location while the app is open, and while you are drawing it carries on with the screen locked, until you stop drawing. Other players see your team's color on the pixels you pass, never your name.</string>
+	<string>paper.irl colors the map for your team where you go. It uses your location while the app is open, and while you are drawing it carries on with the screen locked, until you stop drawing. Other players see your team's color on the pixels you pass, never your name.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>paper.irl colors the map for your team where you walk. It uses your location while the app is open, and while you are drawing it carries on with the screen locked, until you stop drawing. Other players see your team's color on the pixels you pass, never your name.</string>
+	<string>paper.irl colors the map for your team where you go. It uses your location while the app is open, and while you are drawing it carries on with the screen locked, until you stop drawing. Other players see your team's color on the pixels you pass, never your name.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

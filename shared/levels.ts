@@ -1,7 +1,8 @@
 /**
  * Levels and achievements. Each achievement is a goal for one of a player's counts (pixels drawn,
- * distance travelled while drawing, loops closed, …). Reaching it gives XP, and XP sets the
- * player's level, a badge that shows how much they have done. Everyone draws the same 1-pixel trail.
+ * distance travelled while drawing, loops closed, …). Reaching it gives XP, and so does each friend
+ * who joins by the player's invitation. XP sets the player's level, a badge that shows how much they
+ * have done. Everyone draws the same 1-pixel trail.
  * Shared by the server (which counts) and the game (which shows the progress).
  */
 
@@ -9,6 +10,8 @@
 export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'streak' | 'captured' | 'owned' | 'friends';
 export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'streak', 'captured', 'owned', 'friends'];
 export type Counts = Record<StatKey, number>;
+/** The counts with achievements to reach. (Friends give XP themselves, each of them: FRIEND_XP.) */
+export type GoalKey = Exclude<StatKey, 'friends'>;
 
 const plain = (n: number) => n.toLocaleString('en');
 /** Metres as the game shows them: "800 m", "1 km", "12.5 km". */
@@ -16,7 +19,7 @@ export const formatDistance = (m: number) =>
   m < 1000 ? `${Math.floor(m)} m` : `${(Math.floor(m / 100) / 10).toLocaleString('en')} km`;
 
 /** Each count, as the achievement list describes it. `show` writes a value of it. */
-export const STATS: Record<StatKey, { title: string; goal: (n: string) => string; show: (n: number) => string; hint?: string }> = {
+export const STATS: Record<GoalKey, { title: string; goal: (n: string) => string; show: (n: number) => string; hint?: string }> = {
   painted: { title: 'Drawing', goal: (n) => `Draw ${n} pixels`, show: plain },
   distance: { title: 'Distance', goal: (n) => `Travel ${n} while drawing`, show: formatDistance },
   loops: {
@@ -29,18 +32,18 @@ export const STATS: Record<StatKey, { title: string; goal: (n: string) => string
   streak: { title: 'Longest streak', goal: (n) => `Draw ${n} days in a row`, show: plain },
   captured: { title: 'Takeovers', goal: (n) => `Take ${n} pixels from other teams`, show: plain },
   owned: { title: 'Land', goal: (n) => `Hold ${n} pixels at once`, show: plain },
-  friends: { title: 'Friends', goal: (n) => `Play with ${n} friends`, show: plain },
 };
+export const GOAL_KEYS = Object.keys(STATS) as GoalKey[];
 
 export interface Achievement {
   id: string;
-  stat: StatKey;
+  stat: GoalKey;
   goal: number;
   xp: number;
   name: string;
 }
 
-const tiers = (stat: StatKey, list: [goal: number, name: string, xp: number][]): Achievement[] =>
+const tiers = (stat: GoalKey, list: [goal: number, name: string, xp: number][]): Achievement[] =>
   list.map(([goal, name, xp]) => ({ id: `${stat}-${goal}`, stat, goal, xp, name }));
 
 /** Every achievement, each count's goals from easiest to hardest. */

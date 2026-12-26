@@ -16,7 +16,8 @@ import { formatDistance } from '../../shared/levels';
 import { ALERT_KINDS, type AlertKind } from '../../shared/alerts';
 import type { Alerts } from './alerts';
 import { api, type SignInProof } from './api';
-import { IconClose, IconHelp } from './icons';
+import { FriendsCard } from './Friends';
+import { IconClose, IconHelp, TeamDot } from './icons';
 import { AchievementList, LevelCard, levelLine, StreakCard } from './Levels';
 import { SignInButton } from './SignInButtons';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
@@ -65,8 +66,6 @@ export function Sheet({
     </aside>
   );
 }
-
-export const TeamDot = ({ team }: { team: Team }) => <span className={`team-dot ${team}`} aria-label={`Team ${TEAM_NAMES[team]}`} />;
 
 /** The four teams' pixels: a bar split between them, and each team's count (leader first). */
 export function TeamScore({ teams }: { teams: Record<Team, number> }) {
@@ -1040,6 +1039,8 @@ export function ProfilePanel({
   onSignOut,
   onDeleted,
   signIn,
+  storeUrl,
+  friendNews,
   alerts,
   today,
   onAccount,
@@ -1057,6 +1058,10 @@ export function ProfilePanel({
   onDeleted: () => void;
   /** The ways to log in this server offers. */
   signIn: ServerConfig['signIn'] | null;
+  /** The app's page on the App Store, for inviting friends. */
+  storeUrl: string | null;
+  /** Goes up when there is news about friends you invited. */
+  friendNews: number;
   /** Alerts on this phone. */
   alerts: Alerts;
   /** Today's day number (see shared/streak.ts). */
@@ -1065,7 +1070,7 @@ export function ProfilePanel({
   onAccount: (a: Account) => void;
   /** Shows how to play again. */
   onTutorial: () => void;
-  /** Opens another player's profile (from the owner's list of reports, or after renaming one). */
+  /** Opens another player's profile (a friend's, or from the owner's list of reports, or after renaming one). */
   onOpenPlayer: (u: string) => void;
   /** Shows a short message. */
   say: Say;
@@ -1118,6 +1123,7 @@ export function ProfilePanel({
             typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
           )}
           {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
+          {isMe && me && token && <FriendsCard me={me} token={token} storeUrl={storeUrl} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{fmt(s.owned)}</span>

@@ -14,6 +14,7 @@ import {
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
+  type FriendNews,
   type Leaderboard,
   type LocationStatus,
   type Period,
@@ -28,11 +29,13 @@ import { api, clearToken, getToken, setToken } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import countriesUrl from '../../shared/countries.json?url';
 import { DevPanel } from './DevPanel';
-import { ACHIEVEMENTS, earned, formatDistance } from '../../shared/levels';
+import { drawingPicture, DrawingThumb } from './drawingPicture';
+import { ACHIEVEMENTS, earned, formatDistance, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText } from './Levels';
-import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconStop, IconWalk, Logo } from './icons';
+import { invite, inviteOffer } from './Friends';
+import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo } from './icons';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { Tutorial, type SavedView } from './Tutorial';
@@ -57,23 +60,30 @@ import {
   type Walk,
 } from './trip';
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
-import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, isApp, keepScreenOn, SERVER } from './native';
+import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, isApp, keepScreenOn, SERVER, share } from './native';
 import { ratingAsked, ratingDue } from './rating';
 import { startupMark } from './startupLog';
+import { howFar, plural } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 /** Achievements just earned, a new level, or a streak that grew. */
 type Celebration = { id: number; title: string; text: string; flame?: boolean };
+/** What a card offers after drawing, one thing at a time: a kind of alert, or inviting a friend. */
+type Offer = AlertKind | 'friend';
 /** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
 type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
 type Replay = { plan: ReplayPlan; truncated: boolean; pos: number; playing: boolean };
+/** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it). */
+type Done = { trip: number; team: Team; rows: string[] | null };
+/** Fewer pixels than this without closing a loop get a short message, not a card. */
+const worthCard = (w: Walk) => w.painted >= 10 || w.loops > 0;
 const NO_WALK: Walk = { painted: 0, meters: 0, loops: 0 };
 /** Held-back fixes are sent this many at a time, each lot drawn before the next goes. */
 const HELD_BATCH = 200;
-const BACKGROUND_WALK = 'Drawing in where you walked while paper.irl was in the background.';
+const BACKGROUND_WALK = 'Drawing in where you went while paper.irl was in the background.';
 /** A link from one of the game's emails that opened this page (taken out of the address). */
 const EMAIL_LINK = takeEmailLink();
 
@@ -150,11 +160,9 @@ function leaderFill(scores: Record<Team, number> | undefined): string {
   const leaders = TEAMS.filter((t) => scores[t] === top);
   return top > 0 && leaders.length === 1 ? TEAM_FILL[leaders[0]] : '';
 }
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
-/** What the app drew while it was in the background (`more`: and the rest of the walk is being drawn in now). */
+/** What the app drew while it was in the background (`more`: and the rest is being drawn in now). */
 const lockedWalkText = (w: Walk, more: boolean) =>
-  `While paper.irl was in the background: ${plural(w.painted, 'pixel')} · ${formatDistance(w.meters)}${w.loops ? ` · ${plural(w.loops, 'loop')}` : ''}.` +
-  (more ? ' Drawing in the rest of your walk.' : '');
+  `While paper.irl was in the background: ${plural(w.painted, 'pixel')} · ${howFar(w)}.${more ? ' Drawing in the rest.' : ''}`;
 /** "40 seconds", "3 minutes", "1 hour 5 minutes" */
 function awayText(seconds: number) {
   if (seconds < 60) return plural(seconds, 'second');
@@ -261,8 +269,8 @@ export function App() {
   /** While drawing, the map keeps you in the middle (until you move the map yourself). */
   const [follow, setFollow] = useState(true);
   const [replay, setReplay] = useState<Replay | null>(null);
-  /** How to play, running (for this team): right after making an account, or from your profile. */
-  const [tour, setTour] = useState<Team | null>(null);
+  /** How to play, running (for this team, `friend`'s if they invited you): right after making an account, or from your profile. */
+  const [tour, setTour] = useState<{ team: Team; friend?: string } | null>(null);
   /** Whether the game's buttons show while it runs (they make way for its demo). */
   const [tourChrome, setTourChrome] = useState(true);
   const [sim, setSim] = useState<{ lat: number; lng: number } | null>(() => {
@@ -306,8 +314,13 @@ export function App() {
   // ---- alerts (see alerts.ts): another team takes your land, or your streak is about to end ----
   const alerts = useAlerts(token, !!config?.app.alerts);
   const [landCard, setLandCard] = useState<LandCard | null>(null);
-  /** After drawing, a card offers this kind. */
-  const [offer, setOffer] = useState<AlertKind | null>(null);
+  /** After drawing, a card offers this. */
+  const [offer, setOffer] = useState<Offer | null>(null);
+  /** (Someone who plays with a friend already knows how, and nobody is asked before they know the game.) */
+  const canOffer = (o: Offer) =>
+    o !== 'friend' ? alerts.canOffer(o) : canShare && inviteOffer.open() && !me?.progress?.friends && (me?.progress?.painted ?? 0) >= INVITE_PIXELS;
+  const nextOffer = (): Offer | null =>
+    canOffer('land') ? 'land' : streak.days > 1 && canOffer('streak') ? 'streak' : canOffer('friend') ? 'friend' : null;
   const [alertsBusy, setAlertsBusy] = useState(false);
   const turnOnAlerts = async (kind: AlertKind) => {
     setAlertsBusy(true);
@@ -322,6 +335,17 @@ export function App() {
       setAlertsBusy(false);
     }
   };
+  /** The card's Invite. (Once they have sent one, it isn't offered again: the profile has the button.) */
+  const inviteFriend = async () => {
+    if (!me) return;
+    try {
+      if (!(await invite(me.username, config?.app.storeUrl ?? null))) return;
+      inviteOffer.close();
+      setOffer(null);
+    } catch {
+      say('Couldn’t open the share sheet. Try again.', 'error');
+    }
+  };
   /** An alert about land was tapped: the map goes to where it happened, once the game is up. */
   const [alertTapped, setAlertTapped] = useState(0);
   useEffect(() => {
@@ -331,22 +355,36 @@ export function App() {
     return onAlerts({ tapped, received });
   }, [say]);
 
+  /** Short messages come up above whatever is at the bottom of the screen (.toast in styles.css). */
+  const bottom = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const watch = new ResizeObserver(() => document.documentElement.style.setProperty('--bottom-h', `${el.offsetHeight}px`));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   // ---- achievements, levels and streaks ----
   // Whenever your counts come back from the server, anything newly earned is celebrated.
   const [celebration, setCelebration] = useState<Celebration | null>(null);
-  const seen = useRef<{ user: string; ids: Set<string>; level: number; last: number } | null>(null);
+  const seen = useRef<{ user: string; ids: Set<string>; level: number; last: number; friends: number } | null>(null);
+  /** News about friends you invited, counted; and the last one you got XP for playing with. */
+  const [friendNews, setFriendNews] = useState(0);
+  const lastFriend = useRef<string | null>(null);
   useEffect(() => {
     if (!me?.progress) return;
     const ids = new Set(earned(me.progress).map((a) => a.id));
     const prev = seen.current;
     /** The last day you drew on. */
     const last = me.streak?.last ?? 0;
-    seen.current = { user: me.username, ids, level: me.level, last };
+    const friends = me.progress.friends ?? 0; // (not told by a server from before there were any)
+    seen.current = { user: me.username, ids, level: me.level, last, friends };
     if (!prev || prev.user !== me.username) return; // what you had when you arrived is not news
     const fresh = ACHIEVEMENTS.filter((a) => ids.has(a.id) && !prev.ids.has(a.id));
     const newLevel = me.level > prev.level ? me.level : null;
     const grown = me.streak && last > prev.last && me.streak.days > 1 ? me.streak.days : null;
-    if (fresh.length || newLevel || grown) setCelebration({ id: Date.now(), ...celebrationText(fresh, newLevel, grown), flame: !!grown });
+    const friend = friends > prev.friends ? (lastFriend.current ?? '') : null;
+    if (!fresh.length && !newLevel && !grown && friend === null) return;
+    setCelebration({ id: Date.now(), ...celebrationText(fresh, newLevel, grown, friend), flame: !!grown });
   }, [me]);
   useEffect(() => {
     if (!celebration) return;
@@ -354,19 +392,56 @@ export function App() {
     return () => clearTimeout(t);
   }, [celebration]);
 
-  // ---- Apple's rating pop-up, after a good walk (see rating.ts) ----
+  // ---- what you just drew, and sharing a picture of it ----
+  const [last, setDone] = useState<Done | null>(null);
+  const done = worthCard(walk) ? last : null;
+  /** The share sheet is open. */
+  const [sharing, setSharing] = useState(false);
+  // Its shape comes from the server, and again whenever more was drawn in after Stop (a big loop is
+  // filled in, or what was held back while offline is sent).
+  useEffect(() => {
+    if (!done || !token || !connected) return;
+    let current = true;
+    const show = (rows: (before: string[] | null) => string[] | null) => current && setDone((d) => d && { ...d, rows: rows(d.rows) });
+    const t = setTimeout(() => {
+      api.drawing(token, done.trip).then(
+        // (Never a picture with a piece missing. The card says how much it was anyway.)
+        ({ rows, meters }) => show(() => (meters < walk.meters ? [] : rows)),
+        (e: { status?: number }) => e.status === 404 && show((before) => before ?? []),
+      );
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
+  }, [done?.trip, token, connected, walk]);
+  const shareDrawing = async () => {
+    if (!done?.rows?.length || !me) return;
+    setSharing(true);
+    try {
+      const picture = drawingPicture({ rows: done.rows, team: done.team, username: me.username, walk });
+      if (await share({ title: 'My drawing on paper.irl', image: picture.toDataURL('image/png').split(',')[1] })) setDone(null);
+    } catch {
+      say('Couldn’t open the share sheet. Try again.', 'error');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  // ---- Apple's rating pop-up, after a good drawing (see rating.ts) ----
   const [rateSoon, setRateSoon] = useState(false);
-  // Once nothing else is going on: what the walk brought has been read, and only the map is open.
-  const calm = !drawing && !panel && !replay && !tour && !celebration && !landCard;
+  // Once nothing else is going on: what it brought has been read, and only the map is open.
+  const calm = !drawing && !panel && !replay && !tour && !celebration && !landCard && !sharing;
+  const showsDone = !!done;
   useEffect(() => {
     if (!rateSoon || !calm) return;
     const t = setTimeout(() => {
       setRateSoon(false);
-      if (document.visibilityState !== 'visible') return; // (the next good walk, then)
+      if (document.visibilityState !== 'visible') return; // (the next good one, then)
       void askForRating().then((ok) => ok && ratingAsked());
-    }, 4000);
+    }, showsDone ? 12_000 : 4000); // (time to share it first)
     return () => clearTimeout(t);
-  }, [rateSoon, calm]);
+  }, [rateSoon, calm, showsDone]);
 
   // ---- bootstrap ----
   useEffect(() => {
@@ -380,6 +455,7 @@ export function App() {
           startupMark('server answered');
           startupMark(`the app's Google and Apple sign-in: ${canSignInInApp ? 'there' : 'missing'}`);
           startupMark(`the app's rating pop-up: ${canAskForRating ? 'there' : 'missing'}`);
+          startupMark(`the app's share sheet: ${canShare ? 'there' : 'missing'}`);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
           const old = updateNeeded(c);
@@ -406,6 +482,7 @@ export function App() {
     setLandCard(null);
     setOffer(null);
     setRateSoon(false);
+    setDone(null);
     clearToken();
     setTok(null);
     setMe(null);
@@ -534,6 +611,11 @@ export function App() {
         setPanel((p) => (p?.kind === 'profile' && p.username === before ? { ...p, username: m.username } : p));
       }
       setMe((prev) => ({ ...m, account: m.account ?? prev?.account }));
+    });
+    s.on('friend', ({ username, counted }: FriendNews) => {
+      setFriendNews((n) => n + 1);
+      if (counted) lastFriend.current = username; // (your new count comes next, and is celebrated)
+      else if (username) say(`${username} joined your team!`, 'ok');
     });
     s.on('leaderboard', (l: Leaderboard) => setWorld(l));
     s.on('overview', () => cm.current?.refreshOverview());
@@ -667,7 +749,7 @@ export function App() {
         const upTo = lot[lot.length - 1].t;
         held.current = held.current.filter((h) => h.t > upTo);
         persistSoon();
-        if (!drawingNow) s.emit('draw', { on: true });
+        if (!drawingNow) s.emit('draw', { on: true, trip: trip.current });
         const answers = await Promise.all(lot.map((f) => sendFix(f, true)));
         if (!drawingNow && !live.current.drawing) s.emit('draw', { on: false });
         countDrawn(answers.flatMap((r) => (r?.ok && r.drawn ? [r.drawn] : [])), false);
@@ -861,7 +943,7 @@ export function App() {
     }
     catchUp();
   };
-  /** Says what the app drew in the background, and whether the rest of the walk is being drawn in now. */
+  /** Says what the app drew in the background, and whether the rest is being drawn in now. */
   const sayRecorded = (r: Recorded) => {
     const more = r.fixes.length > 2;
     if (more || r.drawn.length) drainedAt.current = Date.now();
@@ -972,6 +1054,7 @@ export function App() {
     }
     setTrail(resume?.trail ?? []);
     setRateSoon(false);
+    setDone(null);
     setResumable(null);
     setDrawing(true);
     live.current.drawing = true; // (for what runs before the next render)
@@ -1013,26 +1096,23 @@ export function App() {
     clearTrip();
     setTrail([]);
     socket.current?.emit('draw', { on: false });
-    say(
-      message ??
-        (walk.painted || walk.meters
-          ? `Stopped drawing. This trip: ${plural(walk.painted, 'pixel')} · ${formatDistance(walk.meters)}${walk.loops ? ` · ${plural(walk.loops, 'loop')}` : ''}.`
-          : 'Stopped drawing.'),
-      message ? 'info' : 'ok',
-    );
+    // What you drew stays in sight on a card, to share.
+    if (me) setDone({ trip: trip.current, team: me.team, rows: null });
+    if (message) say(message);
+    else if (!worthCard(walk)) say(walk.painted || walk.meters ? `Stopped drawing. You drew ${plural(walk.painted, 'pixel')} · ${howFar(walk)}.` : 'Stopped drawing.', 'ok');
     if (message || !walk.painted) return;
-    // One question at a time: what they think of the game, or whether they want a kind of alert.
+    // One question at a time: what they think of the game, or whether they want an alert or a friend.
     const rate = canAskForRating && ratingDue(walk);
     setRateSoon(rate);
-    setOffer(rate ? null : alerts.canOffer('land') ? 'land' : streak.days > 1 && alerts.canOffer('streak') ? 'streak' : null);
+    setOffer(rate ? null : nextOffer());
   };
 
   // ---- how to play ----
-  const startTour = (team: Team) => {
+  const startTour = (team: Team, friend?: string) => {
     setPanel(null);
     if (replay) stopReplay();
     setTourChrome(false);
-    setTour(team);
+    setTour({ team, friend });
   };
   const finishTour = (start: boolean, back: SavedView | null) => {
     setTour(null);
@@ -1421,7 +1501,7 @@ export function App() {
         </div>
       )}
 
-      <div className="bottom">
+      <div className="bottom" ref={bottom}>
         <div className="bottom-row">
           <div ref={creditEl} className="credit" />
           {!replay && (
@@ -1519,25 +1599,49 @@ export function App() {
                 </button>
               </div>
             )}
-            {!drawing && !landCard && !resumable && offer && alerts.canOffer(offer) && (
+            {!drawing && done && (
               <div className="keep-open resume" role="status">
-                {offer === 'land' ? <IconBell /> : <Flame lit size={22} />}
+                {done.rows?.length !== 0 && <DrawingThumb rows={done.rows} team={done.team} />}
+                <span>
+                  <b>You drew {plural(walk.painted, 'pixel')}</b>
+                  <br />
+                  {howFar(walk)}
+                </span>
+                {canShare && done.rows?.length !== 0 && (
+                  <button className="resume-btn" disabled={!done.rows} onClick={() => void shareDrawing()}>
+                    <IconShare />
+                    Share
+                  </button>
+                )}
+                <button className="keep-open-close" onClick={() => setDone(null)} aria-label="Dismiss">
+                  <IconClose />
+                </button>
+              </div>
+            )}
+            {!drawing && !done && !landCard && !resumable && offer && canOffer(offer) && (
+              <div className="keep-open resume" role="status">
+                {offer === 'land' ? <IconBell /> : offer === 'streak' ? <Flame lit size={22} /> : <IconFriends />}
                 {offer === 'land' ? (
                   <span>
                     <b>Get an alert</b> when another team takes your land?
                   </span>
-                ) : (
+                ) : offer === 'streak' ? (
                   <span>
                     <b>{streak.days} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?
                   </span>
+                ) : (
+                  <span>
+                    <b>Play with a friend?</b> They join your team, and you both get {FRIEND_XP} XP.
+                  </span>
                 )}
-                <button className="resume-btn" disabled={alertsBusy} onClick={() => void turnOnAlerts(offer)}>
-                  Turn on
+                <button className="resume-btn" disabled={alertsBusy} onClick={() => void (offer === 'friend' ? inviteFriend() : turnOnAlerts(offer))}>
+                  {offer === 'friend' ? 'Invite' : 'Turn on'}
                 </button>
                 <button
                   className="keep-open-close"
                   onClick={() => {
-                    alerts.decline(offer);
+                    if (offer === 'friend') inviteOffer.close();
+                    else alerts.decline(offer);
                     setOffer(null);
                   }}
                   aria-label="Not now"
@@ -1711,6 +1815,8 @@ export function App() {
             say('Your account was deleted.', 'ok');
           }}
           signIn={config?.signIn ?? null}
+          storeUrl={config?.app.storeUrl ?? null}
+          friendNews={friendNews}
           alerts={alerts}
           today={today}
           onAccount={(account) => setMe((m) => m && { ...m, account })}
@@ -1722,7 +1828,8 @@ export function App() {
 
       {tour && config && (
         <Tutorial
-          team={tour}
+          team={tour.team}
+          friend={tour.friend}
           map={cm.current}
           level={config.gridLevel}
           where={() => {
@@ -1759,7 +1866,7 @@ export function App() {
             setToken(r.token);
             setTok(r.token);
             setJoin(null);
-            if (created) startTour(r.team);
+            if (created) startTour(r.team, r.friend);
           }}
         />
       )}

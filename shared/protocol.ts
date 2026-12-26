@@ -183,6 +183,16 @@ export interface AuthResult {
   friend?: string;
 }
 
+/**
+ * The shape of what you drew on a trip (GET /api/drawing), row by row from the top: a character for
+ * each block of it (see shared/drawing.ts).
+ */
+export interface Drawing {
+  rows: string[];
+  /** How far they went in it (m). Less than their device counted: a piece is missing (the server restarted on the way). */
+  meters: number;
+}
+
 /** A friend you invited has joined, or (`counted`) you and a friend both have the XP for playing together. */
 export interface FriendNews {
   /** The friend (null: the one who invited you has deleted their account since). */

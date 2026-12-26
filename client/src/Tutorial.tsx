@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { lngLatToCell, type Cell } from '../../shared/grid';
+import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { TEAMS, TEAM_NAMES, type Team } from '../../shared/protocol';
 import type { CanvasMap, Pad } from './canvasMap';
 import { IconAlert, IconReplay, IconWalk } from './icons';
@@ -34,6 +35,7 @@ export type SavedView = { center: [number, number]; zoom: number };
 
 export function Tutorial({
   team,
+  friend,
   map,
   level,
   where,
@@ -41,6 +43,8 @@ export function Tutorial({
   onFinish,
 }: {
   team: Team;
+  /** Who invited you (then it's their team), right after making an account. */
+  friend?: string;
   map: CanvasMap | null;
   level: number;
   /** Where you are, if known. */
@@ -235,7 +239,8 @@ export function Tutorial({
           <p className="tour-kicker">Welcome to paper.irl</p>
           <h1 id="tour-title">You're on Team {T}</h1>
           <p className="tour-lead">
-            {T} is racing {others.slice(0, -1).join(', ')} and {others[others.length - 1]} to color the real world, one step at a time.
+            {friend && <b>{friend} invited you, so you’re on the same team. </b>}
+            {T} is racing {others.slice(0, -1).join(', ')} and {others[others.length - 1]} to color the real world, one pixel at a time.
             Here's how to play: it takes about 30 seconds.
           </p>
           <button ref={primary} className="tour-cta" onClick={next}>
@@ -244,7 +249,11 @@ export function Tutorial({
           <button className="tour-skip-link" onClick={() => finish(false)}>
             Skip, I'll figure it out
           </button>
-          <p className="tour-fine">New players join the team with the fewest players, to keep things even.</p>
+          <p className="tour-fine">
+            {friend
+              ? `Once you’ve drawn ${INVITE_PIXELS} pixels, you and ${friend} both get ${FRIEND_XP} XP.`
+              : 'New players join the team with the fewest players, to keep things even.'}
+          </p>
         </div>
       </div>
     );
@@ -412,7 +421,7 @@ function StepContent({
               </span>
               {canDrawInBackground ? (
                 <span>
-                  <b>Put your phone away</b> while you walk: paper.irl keeps drawing with the screen locked, until you tap Stop.
+                  <b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.
                 </span>
               ) : (
                 <span>
