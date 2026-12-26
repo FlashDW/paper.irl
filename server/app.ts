@@ -558,6 +558,7 @@ export function createApp(opts: AppOptions) {
       console.error(`[register] ${(e as Error).message}`);
       return res.status(500).json({ error: "Couldn't make the account just now. Try again." });
     }
+    scheduleLeaderboard(); // (new players are on it, at 0)
     if (email) await askToConfirm(req, p, email).catch(() => {});
     res.json(authResult(p, p.token));
   });
@@ -1021,6 +1022,7 @@ export function createApp(opts: AppOptions) {
     store.addLogin(pending.id.provider, pending.id.subject, p.id);
     keepAppleToken(p.id, pending.id, pending.apple);
     adoptEmail(p.id, pending.id.email);
+    scheduleLeaderboard();
     res.json({ ...authResult(p, p.token), created: true });
   });
 
@@ -1132,7 +1134,8 @@ export function createApp(opts: AppOptions) {
       return { ...board, you };
     }
     const rows = cachedRows(`world|${period}`, () => store.boardRows(sinceOf(period)));
-    return { scope: 'world', period, ...finishBoard(rows, me) };
+    const board = finishBoard(rows, me);
+    return { scope: 'world', period, ...board, entries: store.withIdle(board.entries, BOARD_TOP) };
   }
 
   const countryCode = (key: string) => key.slice('country:'.length);

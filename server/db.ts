@@ -462,6 +462,7 @@ export class Store {
       top: p(`SELECT pl.username, pl.team, o.owned AS value FROM ownership o JOIN players pl ON pl.id = o.player_id
               WHERE o.owned > 0 ORDER BY o.owned DESC, pl.id ASC LIMIT ?`),
       teamTotals: p(`SELECT pl.team, SUM(o.owned) AS n FROM ownership o JOIN players pl ON pl.id = o.player_id GROUP BY pl.team`),
+      firstPlayers: p('SELECT username, team, 0 AS value FROM players ORDER BY id LIMIT ?'),
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
@@ -1049,10 +1050,19 @@ export class Store {
     const teams = noTeams();
     for (const row of this.q.teamTotals.all() as { team: Team; n: number }[]) teams[row.team] = row.n ?? 0;
     return {
-      entries: this.q.top.all(limit) as unknown as LeaderboardEntry[],
+      entries: this.withIdle(this.q.top.all(limit) as unknown as LeaderboardEntry[], limit),
       teams,
       players: (this.q.playerCount.get() as { n: number }).n,
     };
+  }
+
+  /** The top of a world board (`entries`), with room left filled by players who have nothing on it, at 0. */
+  withIdle(entries: LeaderboardEntry[], limit: number): LeaderboardEntry[] {
+    if (entries.length >= limit) return entries;
+    const there = new Set(entries.map((e) => e.username));
+    // (At most entries.length of these are there already, so the first `limit` accounts are enough.)
+    const others = (this.q.firstPlayers.all(limit) as unknown as LeaderboardEntry[]).filter((e) => !there.has(e.username));
+    return [...entries, ...others].slice(0, limit);
   }
 
   /** Every account, with or without pixels: the newest first. */

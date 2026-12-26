@@ -87,19 +87,21 @@ usual flat map as you zoom in to a city, and a heat map shows where people have 
 
 Leaderboards rank the pixels each player holds right now, for your **neighbourhood**, **city**,
 **country** and the **world**, over the past **day**, **week**, **month** or **year** (pixels you
-still hold that you drew in that time) or **all time**, with each team's total above. Neighbourhoods
-are real boundaries from OpenStreetMap; where a place has no neighbourhoods, its town, borough or
-township is used, and where OpenStreetMap has neither, the area within about 13 km. Cities come from
-OpenStreetMap too, and country borders from [Natural Earth](https://www.naturalearthdata.com/)
-(public domain). While the leaderboard is open, the map shows the borders of every neighbourhood,
-city or country (whichever tab is open), each filled with the color of the team holding the most
-pixels there: tap one to see its leaderboard. The **World** tab zooms out to the globe, turned
-toward where you are and tinted the color of the team holding the most pixels; leaving it flies
-back to where you were. Neighbourhood borders come from a free, shared map
-server, so the first look at a brand-new place can take a minute or two (the panel says when it is
-still loading); the server looks them up ahead of time wherever players have been or drawn, and
-after that they are kept and appear at once. The **time-lapse** button replays how the area on
-screen was colored: trails pixel by pixel, and each filled-in loop as one flood from where it closed.
+still hold that you drew in that time) or **all time**, with each team's total above. The world's
+leaderboard also lists players with no pixels, at 0, while there is room in its 20 places (an area's
+can't: without pixels, they aren't anywhere on the map). Neighbourhoods are real boundaries from
+OpenStreetMap; where a place has no neighbourhoods, its town, borough or township is used, and where
+OpenStreetMap has neither, the area within about 13 km. Cities come from OpenStreetMap too, and
+country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain). While the
+leaderboard is open, the map shows the borders of every neighbourhood, city or country (whichever
+tab is open), each filled with the color of the team holding the most pixels there: tap one to see
+its leaderboard. The **World** tab zooms out to the globe, turned toward where you are and tinted
+the color of the team holding the most pixels; leaving it flies back to where you were.
+Neighbourhood borders come from a free, shared map server, so the first look at a brand-new place
+can take a minute or two (the panel says when it is still loading); the server looks them up ahead
+of time wherever players have been or drawn, and after that they are kept and appear at once. The
+**time-lapse** button replays how the area on screen was colored: trails pixel by pixel, and each
+filled-in loop as one flood from where it closed.
 
 **Accounts.** Make one with a username and password, or with **Continue with Google** or **Continue
 with Apple** (the first time, you pick the username other players see). Adding an email (when making
@@ -236,9 +238,9 @@ least once a day: the terms promise that. These are the accounts in `ADMINS` (us
 comma-separated); if it is not set, only the owner's account `wbk2011` (the one made before
 16 December 2026). The tools don't work on those accounts themselves.
 
-**To see everyone who has an account**, including players with no pixels (the leaderboard leaves them
-out, but counts them), set `LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200
-usernames to its log when it starts. Delete the variable afterwards.
+**To see everyone who has an account**, even past the 20 the leaderboard lists, set
+`LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200 usernames to its log when
+it starts. Delete the variable afterwards.
 
 **A player who forgot their password** and has no confirmed email (or when email isn't set up)
 can't get back in by themselves, so the help page tells them to get in touch. Once you're sure the

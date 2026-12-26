@@ -77,7 +77,10 @@ export const PERIOD_MS: Record<Period, number> = {
 export interface Leaderboard {
   scope: BoardScope;
   period: Period;
-  /** The top players: pixels they hold right now (drawn within the period). */
+  /**
+   * The top players: pixels they hold right now (drawn within the period). The world's boards go on
+   * with players who have none, at 0, as far as there is room.
+   */
   entries: LeaderboardEntry[];
   teams: Record<Team, number>;
   /** World, all time: registered players. Otherwise: players with pixels on this board. */

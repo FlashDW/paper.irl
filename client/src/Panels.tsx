@@ -232,7 +232,7 @@ export function LeaderboardPanel({
         {rows.map((r, i) => (
           <li key={r.username} className={r.username === me?.username ? 'me' : ''}>
             <button onClick={() => onOpenPlayer(r.username)}>
-              <span className="rank">{ranks[i]}</span>
+              <span className="rank">{r.value ? ranks[i] : '—'}</span>
               <span className="name">
                 <TeamDot team={r.team} />
                 {r.username !== me?.username && isBlocked(blocked, r.username) ? <span className="blocked-name">Blocked player</span> : r.username}

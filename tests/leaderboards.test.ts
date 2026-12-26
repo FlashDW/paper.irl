@@ -161,7 +161,7 @@ test('city, country and world leaderboards, over every time frame', async () => 
   assert.deepEqual(france.teams, { red: 3, blue: 2, green: 0, yellow: 0 });
   assert.deepEqual(france.entries.map((e) => e.team), ['red', 'blue']);
   assert.deepEqual(ranking(await board('country', 'all', BERLIN)), [['cat', 4]]);
-  assert.deepEqual(ranking(await board('world')), [['cat', 4], ['ann', 3], ['ben', 2]]);
+  assert.deepEqual(ranking(await board('world')), [['cat', 4], ['ann', 3], ['ben', 2], ['dan', 0]], 'the world lists players with no pixels too');
 
   // Age the pixels: ann drew two of hers 2 days ago, ben one of his 400 days ago, cat all 40 days ago.
   const age = (x: number, y: number, ms: number) => assert.ok(app.store.backdate(x, y, Date.now() - ms));
@@ -170,11 +170,11 @@ test('city, country and world leaderboards, over every time frame', async () => 
   age(lyon.x + 1, lyon.y, 400 * DAY);
   for (let i = 0; i < 4; i++) age(berlin.x + i - 1, berlin.y, 40 * DAY);
 
-  assert.deepEqual(ranking(await board('world', 'day')), [['ann', 1], ['ben', 1]]);
-  assert.deepEqual(ranking(await board('world', 'week')), [['ann', 3], ['ben', 1]]);
-  assert.deepEqual(ranking(await board('world', 'month')), [['ann', 3], ['ben', 1]]);
-  assert.deepEqual(ranking(await board('world', 'year')), [['cat', 4], ['ann', 3], ['ben', 1]]);
-  assert.deepEqual(ranking(await board('world', 'all')), [['cat', 4], ['ann', 3], ['ben', 2]], 'all time ignores age');
+  assert.deepEqual(ranking(await board('world', 'day')), [['ann', 1], ['ben', 1], ['cat', 0], ['dan', 0]]);
+  assert.deepEqual(ranking(await board('world', 'week')), [['ann', 3], ['ben', 1], ['cat', 0], ['dan', 0]]);
+  assert.deepEqual(ranking(await board('world', 'month')), [['ann', 3], ['ben', 1], ['cat', 0], ['dan', 0]]);
+  assert.deepEqual(ranking(await board('world', 'year')), [['cat', 4], ['ann', 3], ['ben', 1], ['dan', 0]]);
+  assert.deepEqual(ranking(await board('world', 'all')), [['cat', 4], ['ann', 3], ['ben', 2], ['dan', 0]], 'all time ignores age');
   assert.deepEqual(ranking(await board('country', 'day', PARIS)), [['ann', 1], ['ben', 1]]);
   assert.deepEqual(ranking(await board('city', 'day', PARIS)), [['ann', 1]]);
   assert.deepEqual(ranking(await board('country', 'month', BERLIN)), [], 'nothing recent in Germany');
@@ -366,4 +366,28 @@ test('OpenStreetMap (Nominatim) replies are read into a city and a country', () 
   assert.deepEqual(parseNominatim({ error: 'Unable to geocode' }), { city: null, country: null });
   const countryOnly = parseNominatim({ address: { country: 'Antarctica', country_code: 'aq' } });
   assert.deepEqual(countryOnly, { city: null, country: { key: 'country:aq', name: 'Antarctica' } });
+});
+
+test('new players are on the world leaderboard at 0, as far as there is room', async () => {
+  const ann = await enter('ann', PARIS);
+  const listed = new Promise<Leaderboard>((resolve) => {
+    ann.on('leaderboard', (b: Leaderboard) => b.entries.some((e) => e.username === 'eve') && resolve(b));
+  });
+  const signUp = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'eve', password: 'secret123' }) };
+  assert.equal((await fetch(`${url}/api/register`, signUp)).status, 200);
+  const pushed = await listed;
+  assert.deepEqual(ranking(pushed).at(-1), ['eve', 0], 'everyone sees them straight away');
+  assert.equal(pushed.players, 5);
+  // Never more than 20 on it: whoever has pixels first.
+  for (let i = 0; i < 20; i++) app.store.createPlayer(`idle${i}`, null);
+  for (const period of ['all', 'day'] as const) {
+    const b = await board('world', period);
+    assert.equal(b.entries.length, 20);
+    assert.equal(new Set(b.entries.map((e) => e.username)).size, 20, 'nobody twice');
+    const none = b.entries.findIndex((e) => e.value === 0);
+    assert.ok(none >= 2 && b.entries.slice(none).every((e) => e.value === 0), 'after everyone with pixels');
+  }
+  const today = await board('world', 'day');
+  assert.equal(today.players, today.entries.filter((e) => e.value > 0).length, 'how many drew today leaves them out');
+  assert.deepEqual(ranking(await board('city', 'all', PARIS)).filter(([, n]) => n === 0), [], 'an area lists only who holds pixels there');
 });
