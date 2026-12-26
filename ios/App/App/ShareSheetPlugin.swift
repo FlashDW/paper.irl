@@ -51,8 +51,50 @@ public class ShareSheetPlugin: CAPPlugin, CAPBridgedPlugin {
             // (Where it comes up as a bubble, as on a Mac, that has to point at something.)
             sheet.popoverPresentationController?.sourceView = screen.view
             sheet.popoverPresentationController?.sourceRect = CGRect(x: screen.view.bounds.midX, y: screen.view.bounds.maxY - 120, width: 0, height: 0)
-            screen.present(sheet, animated: true)
+            if title == "save", let picture {
+                UIImageWriteToSavedPhotosAlbum(picture, nil, nil, nil)
+                print("[share] save: asked to add it to the photos")
+                return
+            }
+            screen.present(sheet, animated: true) {
+                print("[share] \(title): open")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                    sheet.dismiss(animated: true) { answer(false) }
+                }
+            }
         }
+    }
+
+    // (Only on this throwaway branch: opens the sheet by itself, whatever the page does, to look at it.)
+    override public func load() {
+        let size = CGSize(width: 1080, height: 1350)
+        let picture = UIGraphicsImageRenderer(size: size).pngData { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            UIColor.systemBlue.setFill()
+            c.fill(CGRect(x: 240, y: 300, width: 600, height: 500))
+        }
+        let invitation = "Join my team on paper.irl, the game where you color in the real world by moving around it! When you sign up, enter my username (wren) and we both get 100 XP.\nhttps://apps.apple.com/app/paper-irl/id6850892519"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+            self.ask("Nothing", [:]) {
+                self.ask("Join my team on paper.irl", ["text": invitation]) {
+                    self.ask("save", ["image": picture.base64EncodedString()]) {}
+                }
+            }
+        }
+    }
+
+    private func ask(_ title: String, _ what: [String: Any], then: @escaping () -> Void) {
+        var options = what
+        options["title"] = title
+        let call = CAPPluginCall(callbackId: "test", methodName: "share", options: JSTypes.coerceDictionaryToJSObject(options) ?? [:], success: { (result: CAPPluginCallResult?, _: CAPPluginCall?) in
+            print("[share] \(title): answered \(String(describing: result?.data))")
+            then()
+        }, error: { (error: CAPPluginCallError?) in
+            print("[share] \(title): refused, \(error?.message ?? "")")
+            then()
+        })
+        if let call { share(call) }
     }
 
     private static var appIcon: UIImage? {

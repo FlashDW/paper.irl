@@ -121,114 +121,27 @@ jobs:
             [ "$(shown)" -ge 1 ] && break
             sleep 1
           done
-          # Then the page says when the map has drawn (client/src/startupLog.ts); if iOS restarts the
-          # page meanwhile, that starts again. GitHub's Macs are virtual, with no real GPU, and the
-          # simulator's graphics (its Metal service, SimMetalHost) sometimes give out: WebKit's GPU
-          # process, which draws the map and the page, then crashes or hangs, and the screen stays
-          # black or half drawn. That's GitHub's Mac, not the app: an iPhone has a real GPU.
-          drawn() {
-            awk '/WebView process terminated|\[startup\] [0-9]+ ms: page script running/ { d = 0 }
-                 /\[startup\] [0-9]+ ms: map drawn/ { d = 1 } END { print d + 0 }' "$out/console.txt"
-          }
-          gpu_crashes() {
-            find ~/Library/Logs/DiagnosticReports -maxdepth 1 -name 'com.apple.WebKit.GPU*.ips' -newer "$RUNNER_TEMP/launched" 2> /dev/null
-          }
-          # Lost for good: a crash report names SimMetalHost, or that process has crashed three times
-          # (the reports don't always say why; one crash alone it can get over).
-          metal_lost() {
-            gpu_crashes | awk 'END { exit (NR < 3) }' && { echo crashing; return; }
-            gpu_crashes | while IFS= read -r report; do grep -l SimMetalHost "$report"; done | head -1
-          }
-          logged=""
-          for _ in $(seq 1 30); do
-            grep -q "\[startup\]" "$out/console.txt" && { logged=1; break; }
+          last=0
+          for _ in $(seq 1 240); do
+            n=$(grep -cE "\[share\] .*(open|asked)" "$out/console.txt" || true)
+            if [ "$n" != "$last" ]; then
+              last=$n; sleep 6
+              xcrun simctl io "$udid" screenshot "$out/share-$n.png" > /dev/null
+            fi
+            [ "$n" -ge 2 ] && break
             sleep 1
           done
-          if [ -n "$logged" ]; then
-            for _ in $(seq 1 300); do
-              [ "$(drawn)" = 1 ] && break
-              [ -n "$(metal_lost)" ] && break
-              sleep 1
-            done
-          else
-            echo "::warning::The page's startup log is missing from the app's output; waiting 20 seconds instead."
-            sleep 20
-          fi
-          sleep 5 # time to paint what was drawn
-          xcrun simctl io "$udid" screenshot "$out/first-launch.png" > /dev/null
-          sleep 25
-          xcrun simctl io "$udid" screenshot "$out/half-a-minute-later.png" > /dev/null
-          running=$(xcrun simctl spawn "$udid" launchctl list | grep -c "UIKitApplication:$bundle" || true)
+          sleep 3
+          grep -E "\[share\]|share sheet|error" "$out/console.txt" | cut -c1-300 | head -40 || true
+          xcrun simctl spawn "$udid" launchctl list | grep "UIKitApplication:$bundle" || echo "::error::The app closed by itself."
           kill "$launcher" 2> /dev/null || true
-
-          # If anything went wrong: WebKit's crash reports and log, and whether the simulator's
-          # graphics gave out (WebKit's GPU process crashed or stopped answering).
-          metal=""
-          if grep -q "WebView process terminated" "$out/console.txt" || [ "$(drawn)" != 1 ] \
-              || ! node scripts/check-screenshot.mjs "$out/first-launch.png" > /dev/null; then
-            for report in $(find ~/Library/Logs/DiagnosticReports -maxdepth 1 -name 'com.apple.WebKit.*.ips' -newer "$RUNNER_TEMP/launched" 2> /dev/null | head -4); do
-              { echo "== $report"; head -c 4000 "$report"; echo; } >> "$out/crash-reports.txt"
-            done
-            xcrun simctl spawn "$udid" log show --last 20m --style compact \
-              --predicate 'process BEGINSWITH "com.apple.WebKit" OR subsystem BEGINSWITH "com.apple.WebKit"' > "$out/webkit-log.txt" 2>&1 &
-            reader=$!
-            for _ in $(seq 1 120); do kill -0 "$reader" 2> /dev/null || break; sleep 1; done
-            kill "$reader" 2> /dev/null || true
-            [ -n "$(gpu_crashes | head -1)" ] && metal=1
-            grep -qE "SimMetalHost|GPUProcessCrashedTooManyTimes|GPUProcess with PID [0-9]+ became unresponsive" "$out/webkit-log.txt" && metal=1
-          fi
-
-          { grep -E "\[error\]|JS ERROR" "$out/console.txt" || true; } | sort -u | head -20 | while IFS= read -r line; do echo "::warning::$line"; done
-          if grep -q "WebView process terminated" "$out/console.txt"; then
-            echo "::warning::iOS restarted the app's page while it ran (\"WebView process terminated\")."
-          fi
-          if [ -n "$logged" ] && ! grep -q "ms: server answered" "$out/console.txt"; then
-            echo "::warning::The page never got an answer from the game server."
-          fi
-          failed=""
-          if ! grep -q "WebView loaded" "$out/console.txt"; then
-            echo "::error::The app's page never loaded."; failed=1
-          elif ! grep -qE "To Native -> +SplashScreen hide" "$out/console.txt"; then
-            echo "::error::The page loaded, but the game never came up."; failed=1
-          elif grep -q "Google and Apple sign-in: missing" "$out/console.txt"; then
-            echo "::error::The page doesn't find the app's Google and Apple sign-in (SignInPlugin.swift)."; failed=1
-          elif grep -q "rating pop-up: missing" "$out/console.txt"; then
-            echo "::error::The page doesn't find the app's rating pop-up (RatingPlugin.swift)."; failed=1
-          elif grep -q "share sheet: missing" "$out/console.txt"; then
-            echo "::error::The page doesn't find the app's share sheet (ShareSheetPlugin.swift)."; failed=1
-          elif [ -n "$metal" ]; then
-            echo "::warning::The simulator's graphics gave out on GitHub's Mac (WebKit's GPU process, which draws the map and the page, crashed or stopped answering), so the screen stayed black or half drawn and the screenshots don't show the game. GitHub's Macs are virtual, with no real GPU: this isn't a fault in the app, whose page did start (see its [startup] lines)."
-          elif [ -n "$logged" ] && [ "$(drawn)" != 1 ]; then
-            echo "::error::The game came up, but its map never finished drawing (see the page's [startup] lines below)."; failed=1
-          elif ! node scripts/check-screenshot.mjs "$out/first-launch.png"; then
-            echo "::error::The game came up, but its first screen isn't there (see the screenshot)."; failed=1
-          fi
-          [ "${running:-0}" -gt 0 ] || { echo "::error::The app closed by itself."; failed=1; }
-
-          echo "::group::What the app printed (with the page's console)"
-          cat "$out/console.txt"
-          echo "::endgroup::"
-          if [ -s "$out/crash-reports.txt" ] || [ -s "$out/webkit-log.txt" ]; then
-            echo "::group::What WebKit said (its crash reports, and its log about its processes)"
-            cat "$out/crash-reports.txt" 2> /dev/null || true
-            { grep -iE "terminat|crash|SimMetalHost|unresponsive|memory|limit|exceed|watchdog" "$out/webkit-log.txt" || true; } | tail -60
+          for shot in "$out"/share-*.png; do
+            sips -Z 1100 "$shot" --out "$RUNNER_TEMP/small.png" > /dev/null
+            echo "::group::Screenshot $(basename "$shot" .png), small (PNG as base64)"
+            base64 -i "$RUNNER_TEMP/small.png"
+            echo
             echo "::endgroup::"
-          fi
-          # Small copies of the screenshots right in the log, for anyone who can't download artifacts.
-          for shot in first-launch half-a-minute-later; do
-            if sips -Z 720 "$out/$shot.png" --out "$RUNNER_TEMP/small.png" > /dev/null; then
-              echo "::group::Screenshot $shot, small (PNG as base64)"
-              base64 -i "$RUNNER_TEMP/small.png"
-              echo
-              echo "::endgroup::"
-            fi
           done
-          [ -z "$failed" ] || exit 1
-          if [ -n "$metal" ]; then
-            echo "::notice::paper.irl opened on $name and started, but the simulator's graphics failed, so there's no picture of it this time."
-          else
-            echo "::notice::paper.irl opened on $name and is running. The screenshots are under this run's Artifacts (simulator)."
-          fi
 
       - name: Keep the screenshot and the app's output
         if: ${{ !cancelled() && !inputs.upload }}
