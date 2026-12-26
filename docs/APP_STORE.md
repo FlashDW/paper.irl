@@ -257,32 +257,46 @@ levels and achievements. Leave out any that show where you live, someone else's 
 **Simulate location** box (your own account has it; to take one without it, set `LOCATION_TESTERS`
 to `AppReview` only, see below, and reopen the app).
 
-**Text** (change anything you like):
+**Text.** Apple's search looks at the name, the subtitle, the keywords and the category
+([Apple](https://developer.apple.com/app-store/search/)), not at the description or the promotional
+text. A new game shows up for the words in its own name, and only where the big ones aren't: for
+*claim territory* or *territory run*, not for *walk* or *map game* (looked up in December 2026). All of
+these but the promotional text can only be changed together with a new version.
 
-- Subtitle: `Walk to paint the world`
-- Promotional text: `Every walk paints the map. Join a team, close loops around your neighborhood, and keep the most land.`
-- Description:
+- Name (**App Information**): `paper.irl: Claim Territory` (under the icon it stays *paper.irl*)
+- Subtitle (**App Information**): `Walk, run & capture real land`
+- Keywords: `conquer,gps,map,walking,running,draw,world,city,location,based,explore,outdoor,irl,color,art,pixel`
+  (at most 100 characters, commas without spaces. Don't repeat words of the name, the subtitle or the
+  category. Except *irl*: Apple's search doesn't seem to see it in *paper.irl*, since the game was missing
+  from the list for *irl game*. Never the names of other games.)
+- Promotional text: `The map is still wide open. Be the first to claim your neighborhood: walk, run, or ride to color it in, and close loops to take all the land inside.`
+- Description. Copy it as it is: every paragraph is one line, because the App Store shows a line break
+  wherever there is one.
 
   ```
-  The whole world is the map. Join one of four teams, tap Start drawing, and get moving: wherever
-  you walk, run or ride, your trail is drawn in your team's color.
+  Take over your neighborhood by moving through it. Walk, run, or ride, and your trail colors a live map of the real world for your team.
 
-  Come back to your own trail to close a loop, and everything inside fills in for your team. The
-  bigger the loop, the more land you take. Other teams can take it back by drawing over it, so keep
-  moving.
+  Come back to your own trail to close a loop, and everything inside fills in. The bigger the loop, the more land you take. But hold on to it: other teams can take it back by drawing over it.
 
-  • A live map shared by everyone, all over the world
-  • Close loops of any size to fill them in
-  • Leaderboards for your neighborhood, city, country and the world, by day, week, month or year
-  • Levels and achievements as you go
-  • Watch the map's history as a time-lapse
+  HOW TO PLAY
+  1. You're put on one of four teams: red, blue, green, or yellow.
+  2. Tap Start drawing and get moving. It keeps drawing with your phone in your pocket.
+  3. Close loops of any size to claim the land inside.
+
+  WHAT'S IN THE GAME
+  • One live map, shared by everyone in the world
+  • Leaderboards for your neighborhood, city, country, and the world
+  • Streaks for drawing day after day
+  • Friends you invite join your team, and you both earn XP
+  • Pictures of your drawings to share
+  • Alerts when another team takes your land
+  • Levels, achievements, and a time-lapse of how the map has changed
 
   Nobody sees your name on the map: it only shows which team colored each pixel.
 
   Play safely: watch where you're going, keep to public places, and never play while driving.
   ```
 
-- Keywords: `walk,map,territory,paint,team,steps,outdoor,running,gps,location,pixel,explore`
 - Support URL: `https://paper-irl.up.railway.app/support`
 - Marketing URL: leave it empty (paper.irl has no website)
 - Copyright: `2026 ` and your name
@@ -364,6 +378,16 @@ for tracking**:
   Players can report or block another player from their profile (tap a name on the leaderboard).
   The account owner reviews reports daily and can rename or remove players. Account deletion is at
   the bottom of the player's own profile.
+  ```
+
+  For an update, put what is new on top (Apple's rule 2.3.1). For 1.2:
+
+  ```
+  New in 1.2:
+  - Share: after the player taps Stop, a card shows what they drew. Its Share button opens the iOS share sheet with a picture of the drawing (no map or place names). "Save Image" asks for permission to add to Photos and only adds that picture.
+  - Streaks: a flame next to the team name, and a card in the profile, count the days in a row with a drawing. A reminder notification is off until the player turns it on in their profile.
+  - Invite friends: Profile > Invite opens the share sheet with a message and our App Store link. A new player can enter a friend's username when signing up, or in their profile. Both get 100 XP, which only raises their level in the game.
+  - After a good drawing, the app may ask iOS to show Apple's own rating prompt.
   ```
 
 Then choose the build (**Build → +**, the one from step 7), pick under **App Store Version Release**
