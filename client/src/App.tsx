@@ -425,7 +425,7 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', back);
   }, [last]);
   const shareDrawing = async () => {
-    if (!done?.rows?.length || !me) return;
+    if (!done?.rows?.length || !me || sharing) return;
     setSharing(true);
     try {
       const picture = drawingPicture({ rows: done.rows, team: done.team, username: me.username, walk });
