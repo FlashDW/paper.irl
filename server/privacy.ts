@@ -69,7 +69,7 @@ the app doesn't use your location in the background.</p>
 <ul>
   <li><strong>Your account:</strong> username, team, when you joined, and your password, stored only
     as a scrambled hash (scrypt), never the password itself.</li>
-  <li><strong>Your earlier usernames, if you change it:</strong> so that nobody else can take them, and
+  <li><strong>The usernames you had before, if you change yours:</strong> so that nobody else can take them, and
     they keep working for logging in and for invitations you've sent. Other players don't see them
     (except on an invitation you sent with one); whoever looks after the game does.</li>
   <li><strong>Your email, if you add one:</strong> once you confirm it, so you can log in with it and
