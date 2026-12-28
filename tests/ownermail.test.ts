@@ -126,7 +126,7 @@ You get this on Mondays because your account looks after paper.irl.
 — paper.irl`,
   );
   const html = seen(mail);
-  for (const said of ['New players 3 4 in all', 'Drew 3 of 4 players', 'Pixels drawn 4,700', '1 Ann (Green) 3,400', 'Red 1 Blue 0 Green 2 Yellow 0']) assert.ok(html.includes(said), `${said}: ${html}`);
+  for (const said of ['Joined 3 4 in all', 'Drew 3 of 4 players', 'Pixels drawn 4,700', '1 Ann (Green) 3,400', 'Red 1 Blue 0 Green 2 Yellow 0']) assert.ok(html.includes(said), `${said}: ${html}`);
   assert.doesNotMatch(mail.html, /week before|undefined|NaN/);
 
   // The next one is about the week after, and compares the two.

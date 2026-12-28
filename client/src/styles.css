@@ -18,6 +18,8 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #eceae6; overscroll-behavior: none; }
+/* (Without JavaScript it stays empty: what the page says then comes after it.) */
+#root:empty { height: 0; }
 /* The page never scrolls or zooms (the map pans and zooms itself): pinned in place, so phones
    can't leave it shifted, with taps landing beside the buttons (see pageFix.ts). */
 body { position: fixed; inset: 0; width: 100%; touch-action: pan-x pan-y; }
@@ -544,6 +546,18 @@ button:disabled { cursor: default; }
 @media (max-width: 720px) {
   .guest-bar { flex-direction: column; align-items: stretch; gap: 10px; }
   .guest-actions > * { flex: 1; }
+}
+/* On a small phone, and on one held sideways, the website says less and leaves more of the map. */
+@media (max-height: 600px) {
+  .guest-bar.view-only .guest-text > .muted { display: none; }
+}
+@media (max-height: 420px) {
+  .guest-bar.view-only { flex-direction: row; align-items: center; gap: 20px; width: min(760px, 100%); padding: 10px 12px 10px 16px; }
+  .guest-bar.view-only .guest-actions { flex-direction: row-reverse; }
+  .guest-bar.view-only .guest-actions > * { flex: none; }
+}
+@media (max-height: 420px) and (max-width: 720px) {
+  .guest-bar.view-only .team-score-labels { display: none; }
 }
 
 /* ---------- the website: where to get the app (GetApp.tsx) ---------- */

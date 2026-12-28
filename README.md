@@ -85,10 +85,12 @@ to keep it going and the longest you've had, and there are achievements for 3, 7
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
 
-**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message: the App Store link
-and your username, which your friend enters when they sign up (**Invited by a friend?**), or in their
-profile as long as they haven't drawn. They join your team, whatever its size, and once they've drawn
-100 pixels you both get 100 XP. Your profile lists the friends who joined; nobody else sees that.
+**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message: your username and a
+link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
+says who wants them on which team, and leads to the App Store. Your friend enters your username when
+they sign up (**Invited by a friend?**), or in their profile as long as they haven't drawn. They join
+your team, whatever its size, and once they've drawn 100 pixels you both get 100 XP. Your profile lists
+the friends who joined; nobody else sees that.
 
 **Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
 loops. **Share** makes a picture of it to send or save: the shape in your team's color on graph paper,
@@ -212,10 +214,21 @@ hosts will not work. Railway's Hobby plan is $5 a month, which covers a game thi
 4. **Settings → Networking → Generate Domain** gives the server an address such as
    `https://paper-irl.up.railway.app`. The app is built to use it (`client/.env.app`).
 
-**There is no website to play on.** At that address people only see that paper.irl is an iPhone app
-(with a button to the App Store once `APP_STORE_URL` is set), plus the pages the app and the App Store
-link to: `/privacy`, `/terms`, `/support`, and the page behind password reset and email links
-(`server/pages.ts`). `WEBSITE=on` in Railway's Variables lets people play in a web browser again.
+**The website** shows the live map, to look at: anyone can zoom in on what's been drawn, play the
+time-lapse, and see the leaderboards of countries and the world. To play, they need the app: there is no
+way to sign up, log in or draw there. It doesn't ask for their location and keeps nothing in their
+browser. (It's the app's own code, which sees that it's the website: `viewOnly` in
+`client/src/native.ts`.) The same address has:
+
+- `/join/` and a username: that player's invitation (`server/invite.ts`).
+- `/privacy`, `/terms` and `/support`, and the pages behind password reset and email links
+  (`server/pages.ts`).
+
+Links to it show a picture, a title and what it is in messages and on social media
+(`server/site.ts`). The pictures are in `site/`, made by `scripts/link-pictures.mjs`. Set
+`APP_STORE_URL` for the buttons to the App Store, and `PUBLIC_URL` for the links and pictures. `WEBSITE`
+in Railway's Variables changes what people get: `off` is only a page that says paper.irl is an iPhone app,
+and `on` lets them play in a web browser.
 
 From then on every push to `main` redeploys the server, and nothing needs to be running at home.
 The Play launchers still work for trying changes locally; they use their own separate database.
@@ -254,6 +267,12 @@ player…** (their account is deleted, as if they had deleted it themselves). Lo
 least once a day: the terms promise that. These are the accounts in `ADMINS` (usernames,
 comma-separated); if it is not set, only the owner's account `wbk2011` (the one made before
 16 December 2026). The tools don't work on those accounts themselves.
+
+**Emails about the game** go to the same accounts, once email is set up (below): one when a player is
+reported, and on Monday mornings a summary of the week, with who joined, how much was drawn and by
+whom, and what each team holds (`server/ownerMail.ts`). They go to the confirmed email of the
+account, or without one to `CONTACT_EMAIL`. If many reports come in, they share an email.
+`OWNER_EMAILS=off` stops both.
 
 **To see everyone who has an account**, even past the 50 the leaderboard lists, set
 `LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200 usernames to its log when
@@ -333,9 +352,10 @@ npm test           # server tests: drawing rules, teams, levels, accounts, upgra
 npm run typecheck
 ```
 
-In development everyone gets the testing tools. Production: `npm run build`, then `npm start`
-(the server on :3001, testing tools off; with `WEBSITE=on` it serves the built game too). Geolocation only works on `localhost`
-or over HTTPS, so deploy behind TLS for phones. Settings are listed in `.env.example`.
+In development everyone gets the testing tools. Production: `npm run build`, then `npm start` (the
+server on :3001, testing tools off, with the built game to look at; to play it there, `WEBSITE=on`).
+Geolocation only works on `localhost` or over HTTPS, so deploy behind TLS for phones. Settings are
+listed in `.env.example`.
 
 ## How it works
 

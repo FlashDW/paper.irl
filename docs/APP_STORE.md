@@ -298,7 +298,7 @@ these but the promotional text can only be changed together with a new version.
   ```
 
 - Support URL: `https://paperirl.com/support`
-- Marketing URL: leave it empty (paper.irl has no website)
+- Marketing URL: `https://paperirl.com`
 - Copyright: `2026 ` and your name
 - **App Information**: Category **Games**, subcategories **Adventure** and **Casual** (or Strategy).
   Privacy Policy URL: `https://paperirl.com/privacy`.
@@ -399,9 +399,9 @@ version).
 ## After it's out
 
 - **The server must stay up:** the app plays on it, and Apple needs its `/privacy` and `/support`
-  pages. (Its address has no game to play: it only says that paper.irl is an iPhone app.)
+  pages. (Its address shows the live map to look at, and sends people to the app to play.)
 - **Reports:** look at the reports in your profile at least once a day (the terms promise that,
-  and Apple expects it).
+  and Apple expects it). You also get an email when a player is reported (see the README).
 - **Forgotten passwords:** with no email set up, a player who forgets their password writes to
   you (the help page says to). Once you're sure the account is theirs, type their username into
   the box under Reports in your profile, open them and tap **Password reset link**, then send them

@@ -109,7 +109,7 @@ test('links to it show what it is', async () => {
   assert.equal(meta('og:url'), canonical);
   assert.equal(meta('og:site_name'), 'paper.irl');
   assert.equal(meta('twitter:card'), 'summary_large_image');
-  assert.equal(meta('apple-itunes-app'), 'app-id=6850892519');
+  assert.equal(meta('apple-itunes-app'), undefined, 'the map keeps the whole screen');
   assert.equal(meta('robots'), undefined);
   assert.match(meta('og:image')!, /^https:\/\/paperirl\.test\/preview\.jpg\?v=\d+$/);
   // The other pages have their own, and the same picture.
@@ -119,6 +119,7 @@ test('links to it show what it is', async () => {
     assert.equal(p.canonical, `https://paperirl.test${path}`);
     assert.equal(p.meta('og:image'), meta('og:image'));
     assert.notEqual(p.meta('description'), meta('description'));
+    assert.equal(p.meta('apple-itunes-app'), 'app-id=6850892519');
   }
 });
 
@@ -163,7 +164,7 @@ test('a player has a page of their own to invite friends with', async () => {
     assert.equal(meta('apple-itunes-app'), 'app-id=6850892519');
     // How to end up on their team, and where to get the app.
     assert.match(text, /<b>Invited by a friend\?<\/b>[^]*<span id="name">Wren_7<\/span>/);
-    assert.ok(text.includes(`once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP`));
+    assert.ok(text.includes(`once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP`));
     assert.match(text, /<a class="get" href="https:\/\/apps\.apple\.com\/app\/paper-irl\/id6850892519">/);
     assert.ok(text.includes(qrSvg('https://paperirl.test/join/Wren_7')), 'a code for the same page, on a computer');
     assert.doesNotMatch(text, /holds 0|class="stats"|right now/, 'nothing to say about pixels yet');

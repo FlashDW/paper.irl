@@ -135,7 +135,7 @@ ${store ? `<a class="get" href="${store}">Get it on the App Store</a>\n<p class=
 <li data-n="1"><b>Get the app</b> and make an account.</li>
 <li data-n="2">While signing up, tap <b>Invited by a friend?</b> and enter this username:
 <div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>Copy</button></div></li>
-<li data-n="3"><b>Start drawing.</b> You’re on ${team} together, and once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP.</li>
+<li data-n="3"><b>Start drawing.</b> You’re on ${team} together, and once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP.</li>
 </ol>
 </div>
 <a class="map" href="/">See the live map</a>

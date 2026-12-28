@@ -32,8 +32,10 @@ export interface PageInfo {
   pictureAlt?: string;
   /** Not for search engines, such as an invitation. */
   unlisted?: boolean;
-  /** The app's App Store page: Safari on an iPhone offers the app at the top of the page. */
+  /** The app's App Store page: Safari on an iPhone offers the app at the top of the page… */
   appStoreUrl?: string;
+  /** …unless this is false. */
+  banner?: boolean;
 }
 
 /** What goes into a page's <head> for all that. */
@@ -62,7 +64,7 @@ export function pageHead(p: PageInfo): string {
           meta('name', 'twitter:card', 'summary_large_image'),
         ]
       : []),
-    appId ? meta('name', 'apple-itunes-app', `app-id=${appId}`) : '',
+    appId && p.banner !== false ? meta('name', 'apple-itunes-app', `app-id=${appId}`) : '',
     `<link rel="icon" href="/favicon.ico" sizes="48x48">`,
     `<link rel="icon" href="/icon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
@@ -74,17 +76,21 @@ export function pageHead(p: PageInfo): string {
 /** Tells the built game that it is the website: the map to look at (viewOnly in client/src/native.ts). */
 const VIEW_ONLY = '<meta name="paperirl-view-only" content="yes">';
 
-/** The website's own page: the built game's (`html`), which then only shows the live map. */
+/**
+ * The website's own page: the built game's (`html`), which then only shows the live map. (Without
+ * Safari's banner: this page doesn't scroll, so it would take that much of the map for good. It has a
+ * button of its own.)
+ */
 export function viewPage(html: string, info: PageInfo): string {
   const store = info.appStoreUrl ? `<p><a href="${esc(everyStore(info.appStoreUrl))}">Get it on the App Store</a></p>` : '';
-  const words = `<noscript>
+  const words = `<noscript><div style="max-width:28em;margin:12vh auto;padding:0 24px;line-height:1.5">
 <h1>paper.irl</h1>
 <p>${esc(info.about)}</p>
 ${store}
 <p>The map needs JavaScript. <a href="/support">Help</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></p>
-</noscript>`;
+</div></noscript>`;
   return html
     .replace(/<head>/, (head) => `${head}\n${VIEW_ONLY}`)
-    .replace(/<!--site-->[\s\S]*?<!--\/site-->/, () => pageHead(info))
+    .replace(/<!--site-->[\s\S]*?<!--\/site-->/, () => pageHead({ banner: false, ...info }))
     .replace(/<noscript>[\s\S]*?<\/noscript>/, () => words);
 }

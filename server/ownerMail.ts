@@ -251,7 +251,7 @@ export function weekMail(w: Week): Written {
     : '';
   const why = 'You get this on Mondays because your account looks after paper.irl.';
   const tile = (n: number, what: string, note: string) => `<td width="33%" style="padding:0 12px 0 0;vertical-align:top">
-<div style="font-size:13px;color:#666">${what}</div>
+<div style="font-size:13px;color:#666;white-space:nowrap">${what}</div>
 <div style="font-size:26px;font-weight:700;line-height:1.3">${n.toLocaleString('en-US')}</div>
 <div style="font-size:12px;color:#666">${note}</div></td>`;
   const before = w.before === null ? '' : `${w.before.toLocaleString('en-US')} the week before`;
@@ -273,7 +273,7 @@ export function weekMail(w: Week): Written {
       .join('\n\n'),
     html: mailCard(`<p style="margin:0 0 16px;font-size:20px;font-weight:700">${from} to ${date(w.to, w.zone)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-${tile(w.joined.length, 'New players', `${w.players.toLocaleString('en-US')} in all`)}
+${tile(w.joined.length, 'Joined', `${w.players.toLocaleString('en-US')} in all`)}
 ${tile(w.drew.length, 'Drew', `of ${count(w.players, 'player')}`)}
 ${tile(w.drawn, 'Pixels drawn', before)}
 </tr></table>
