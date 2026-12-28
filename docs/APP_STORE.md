@@ -394,7 +394,7 @@ for tracking**:
 
   ```
   New in 1.3:
-  - Players can change their username: tap your name at the top, then "Change username" under it. Names another player has or had are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
+  - Players can change their username, up to twice a day: tap your name at the top, then "Change username" under it. Names another player has are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
   - If drawing stops by itself while the app is in the background (an hour without moving, 10 hours, location access turned off, or the app was closed), the app shows a local notification. It only comes with notifications allowed, and has a switch in the profile.
   - Notifications in the profile are now on/off switches.
   - The leaderboard shows each player's level.
@@ -404,7 +404,7 @@ for tracking**:
 - **What's New in This Version** (players see it; for 1.3):
 
   ```
-  • Change your username in your profile. Your old one stays reserved for you.
+  • Change your username in your profile, up to twice a day.
   • Get a notification if drawing stops by itself, for example when the app gets closed.
   • See everyone's level on the leaderboard.
   • Turn each notification on or off with a switch.

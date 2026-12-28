@@ -80,9 +80,10 @@ posting one that starts at your door.</p>
 <ul>
   <li><strong>Forgot your password?</strong> ${forgot}</li>
   <li><strong>Change your username:</strong> from version 1.3 of the app, open your profile and tap
-    “Change username” under your name. A name that another player has, or had, is taken. Nobody else
-    can take your old one: you can go back to it, still log in with it, and invitations you sent with it
-    still work. If the game's owner gave you a plain name because yours broke the
+    “Change username” under your name. You can do that twice a day, and pick any name that no other
+    player has. Your old one isn't kept for you: someone else can take it. Until they do, you can still
+    log in with it, and invitations you sent with it still work. If the game's owner gave you a plain
+    name because yours broke the
     <a href="/terms">rules</a>, you can't change it yourself; get in touch (below).</li>
   <li><strong>Delete your account:</strong> open your profile and tap “Delete account…” at the bottom.
     Your account and everything it drew are removed right away.</li>

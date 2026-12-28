@@ -215,9 +215,9 @@ const EDIT_REPLAY_LIMIT = 50_000;
 const MAX_REPLAY_CELLS = 4096;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
-/** A player can change their username this many times a day. */
-const NAME_CHANGES = 5;
-/** The names a player had before stay theirs: this many of them, the latest. */
+/** A player can change their username this many times a day (in any 24 hours). */
+const NAME_CHANGES = 2;
+/** The names a player had before are remembered: this many of them, the latest. */
 const FORMER_NAMES_KEPT = 10;
 /** Players listed on a leaderboard. */
 const BOARD_TOP = 50;
@@ -385,7 +385,7 @@ export function createApp(opts: AppOptions) {
   const inviterNamed = (typed: unknown): { inviter?: Player; problem?: string } => {
     const name = String(typed ?? '').trim().replace(/^@/, '');
     if (!name) return {};
-    // (Also by a name they had before: the invitation may be from then.)
+    // (Also by a name they had before, if nobody else has it: the invitation may be from then.)
     const inviter = USERNAME_RE.test(name) ? store.playerByAnyName(name)?.player : undefined;
     return inviter ? { inviter } : { problem: `There’s no player called ${name.slice(0, 20)}. Check the spelling.` };
   };
@@ -416,12 +416,12 @@ export function createApp(opts: AppOptions) {
   const admins = nameSet(opts.admins);
   /**
    * These names give their players rights, which stay with the account when its username is changed:
-   * so nobody else can change theirs to one (see nameRefused).
+   * so these are the ones nobody else can have then (see nameRefused).
    */
   const namesWithRights = new Set([OWNER.username, ...(testers ?? []), ...(admins ?? [])]);
-  /** Whether a player's username, now or before they changed it, is one of these. */
-  const goesBy = (p: { id: number; username: string }, names: Set<string>) =>
-    names.has(p.username.toLowerCase()) || store.formerNames(p.id).some((name) => names.has(name.toLowerCase()));
+  /** Whether a player is who goes by one of these names: has it now, or had it last if nobody does. */
+  const goesBy = (p: { id: number }, names: Set<string>) =>
+    [...names].some((name) => store.playerByAnyName(name)?.player.id === p.id);
   const isOwner = (p: Someone) => !!p && goesBy(p, new Set([OWNER.username])) && store.createdAt(p.id) < OWNER.madeBefore;
   /** May set their location by hand: a named tester, or with no list, the owner. */
   const isTester = (p: Someone) => !!p && (testers ? goesBy(p, testers) : isOwner(p));
@@ -620,11 +620,10 @@ export function createApp(opts: AppOptions) {
     if (!USERNAME_RE.test(username)) return { status: 400, error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' };
     const unfit = nameProblem(username);
     if (unfit) return { status: 400, error: unfit };
+    // One with rights is only for the account that had it, or if there's none, for one signing up with it.
     const name = username.toLowerCase();
-    if (store.nameTaken(username, by?.id) || (by && namesWithRights.has(name) && !goesBy(by, new Set([name])))) {
-      return { status: 409, error: 'That name is taken.' };
-    }
-    return null;
+    const kept = namesWithRights.has(name) && (by ? !goesBy(by, new Set([name])) : !!store.playerByAnyName(name));
+    return kept || store.nameTaken(username, by?.id) ? { status: 409, error: 'That name is taken.' } : null;
   };
   /** A player has another username now: their screens and the leaderboards show it. */
   const renamed = (id: number) => {
@@ -712,7 +711,7 @@ export function createApp(opts: AppOptions) {
   });
 
   app.post('/api/login', async (req, res) => {
-    // A username (also one they had before they changed it), or the account's confirmed email.
+    // A username (also one they had before, while nobody else has it), or the account's confirmed email.
     const username = String(req.body?.username ?? '').trim();
     const password = String(req.body?.password ?? '');
     const byEmail = username.includes('@');
@@ -775,10 +774,9 @@ export function createApp(opts: AppOptions) {
     res.json({ ok: true, signedOutOthers: !!existing });
   });
 
-  const namesByPlayer = new Throttle(NAME_CHANGES, 24 * 3600_000);
   /**
-   * Change your username, to one nobody has (or had: those stay their players', and yours stays
-   * yours). Not if whoever looks after the game gave you the one you have.
+   * Change your username, to one nobody has; anyone can have your old one then. Not if whoever looks
+   * after the game gave you the one you have.
    */
   app.post('/api/account/username', (req, res) => {
     const player = playerOf(req);
@@ -790,13 +788,15 @@ export function createApp(opts: AppOptions) {
     const refused = nameRefused(username, player);
     if (refused) return res.status(refused.status).json({ error: refused.error });
     if (username !== player.username) {
-      const key = String(player.id);
-      if (namesByPlayer.retryAfter(key)) {
-        return res.status(429).json({ error: `You've changed it ${NAME_CHANGES} times in a day. Try again tomorrow.` });
+      // (Until a day after the change before the last.)
+      const wait = (store.nameChangedAt(player.id, NAME_CHANGES - 1) ?? 0) + 24 * 3600_000 - Date.now();
+      if (wait > 0) {
+        const hours = Math.ceil(wait / 3600_000);
+        const again = hours === 1 ? 'an hour' : `${hours} hours`;
+        return res.status(429).json({ error: `You can change your username ${NAME_CHANGES} times a day. Try again in ${again}.` });
       }
       if (!store.rename(player.id, username)) return res.status(409).json({ error: 'That name is taken.' });
-      namesByPlayer.record(key);
-      store.freeOldNames(player.id, FORMER_NAMES_KEPT, namesWithRights);
+      store.forgetOldNames(player.id, FORMER_NAMES_KEPT, namesWithRights);
       renamed(player.id);
       console.log('[account] a player changed their username');
     }
@@ -874,11 +874,17 @@ export function createApp(opts: AppOptions) {
   // ---------- keeping the game friendly: reports, and the owner's tools ----------
   const reportsByPlayer = new Throttle(20, 24 * 3600_000);
   const REASONS: ReportReason[] = ['name', 'cheating', 'other'];
+  /**
+   * The player a request is about: by username, and by their key too, which the app sends since
+   * version 1.3. They may have changed their username since, and somebody else may have it now.
+   */
+  const playerMeant = ({ username, key }: { username?: unknown; key?: unknown } = {}) =>
+    store.playerByAnyName(String(username ?? '').trim(), typeof key === 'string' ? key : undefined)?.player;
   /** Report a player: an offensive username, cheating (a faked location), or something else. */
   app.post('/api/report', (req, res) => {
     const me = playerOf(req);
     if (!me) return res.status(401).json({ error: 'Log in to report a player.' });
-    const target = store.playerByAnyName(String(req.body?.username ?? '').trim())?.player;
+    const target = playerMeant(req.body);
     if (!target) return res.status(404).json({ error: 'No such player.' });
     if (target.id === me.id) return res.status(400).json({ error: "You can't report yourself." });
     const reason = REASONS.find((r) => r === req.body?.reason);
@@ -898,9 +904,9 @@ export function createApp(opts: AppOptions) {
     if (!isAdmin(p)) res.status(403).json({ error: "Only the game's owner can do that." });
     return isAdmin(p) ? p! : null;
   };
-  /** The player named in the request (they may have changed their username since). */
+  /** The player a tool is used on. */
   const namedPlayer = (req: Request, res: Response) => {
-    const p = store.playerByAnyName(String(req.body?.username ?? '').trim())?.player;
+    const p = playerMeant(req.body);
     if (!p) res.status(404).json({ error: 'No such player.' });
     return p ?? null;
   };
@@ -921,7 +927,7 @@ export function createApp(opts: AppOptions) {
   const caseOf = (p: Player): ReportedPlayer => {
     const formerly = store.formerNames(p.id);
     return {
-      username: p.username, team: p.team, reports: [],
+      username: p.username, key: store.playerKey(p.id), team: p.team, reports: [],
       ...(formerly.length && { formerly }),
       ...(store.nameLocked(p.id) && { nameLocked: true as const }),
     };
@@ -938,17 +944,17 @@ export function createApp(opts: AppOptions) {
     }
     res.json({ players: [...players.values()] });
   });
-  /** One player, by a username they have or had before: the reports about them, if any, and their names. */
+  /** One player, by a username they have (or had, if nobody else does): the reports about them, if any, and their names. */
   app.get('/api/admin/players/:username', (req, res) => {
     if (!adminOf(req, res)) return;
-    const p = store.playerByAnyName(req.params.username.trim())?.player;
+    const p = playerMeant({ username: req.params.username, key: req.query.key });
     if (!p) return res.status(404).json({ error: 'No such player.' });
     const reports = store.reports().filter((r) => r.id === p.id).map(reportOf);
     res.json({ player: { ...caseOf(p), reports } });
   });
   /**
    * Gives a player a plain new name (for an offensive one): `to`, or "player" and 4 digits. They can't
-   * change it themselves then (see unlock-name), nor can anyone have the old one.
+   * change it themselves then (see unlock-name), and nobody can have the old one.
    */
   app.post('/api/admin/rename', (req, res) => {
     const admin = adminOf(req, res);
@@ -1142,10 +1148,10 @@ export function createApp(opts: AppOptions) {
     let base = from.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '').slice(0, 15);
     if (base.length < 3) base = `player${base}`.slice(0, 15);
     if (nameProblem(base)) base = 'player';
-    if (!store.nameTaken(base)) return base;
+    if (!nameRefused(base)) return base;
     for (let i = 0; i < 50; i++) {
       const name = `${base}${1000 + Math.floor(Math.random() * 9000)}`;
-      if (!store.nameTaken(name)) return name;
+      if (!nameRefused(name)) return name;
     }
     return '';
   };
@@ -1658,7 +1664,7 @@ export function createApp(opts: AppOptions) {
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.
   app.get('/support', (req, res) => sendPage(res, supportPage({ ...siteOf(req), contact: opts.contactEmail, email: emailOn })));
   // A player's own page to invite friends with. (With the name in the link, if they have changed theirs
-  // since: it's who their friend knows, and it works when signing up.)
+  // since and nobody else has it: it's who their friend knows, and it works when signing up.)
   app.get('/join/:username', (req, res) => {
     const by = store.playerByAnyName(String(req.params.username));
     if (!by) return sendPage(res.status(404), noInvitePage(siteOf(req)));

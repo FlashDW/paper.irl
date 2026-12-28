@@ -290,13 +290,14 @@ const SCHEMA = `
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (player_id, reporter_id)
   ) WITHOUT ROWID;
-  -- Usernames players had before. Each stays its player's: nobody else can take it and pass for them,
-  -- and invitations they sent with it still work. barred: the game's owner took it away (an offensive
-  -- one, say), so they can't have it back either. (In the order they were changed, by rowid. These two
-  -- tables go with the player by themselves, so that an earlier version of the server can delete one.)
+  -- Usernames players had before: one row for each change, in order (by rowid). They aren't kept for
+  -- anyone, but until somebody else has one, it still leads to the player who had it last (to log in,
+  -- say, or an invitation they sent). barred: the game's owner took it away (an offensive one, say), so
+  -- nobody can have it. (These two tables go with the player by themselves, so that an earlier version
+  -- of the server can delete one.)
   CREATE TABLE IF NOT EXISTS former_names (
-    name       TEXT PRIMARY KEY COLLATE NOCASE,
     player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL COLLATE NOCASE,
     changed_at INTEGER NOT NULL,
     barred     INTEGER NOT NULL DEFAULT 0
   );
@@ -363,6 +364,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS logins_player ON logins (player_id);
   CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id);
   CREATE INDEX IF NOT EXISTS former_names_player ON former_names (player_id);
+  CREATE INDEX IF NOT EXISTS former_names_name ON former_names (name);
   CREATE INDEX IF NOT EXISTS email_links_player ON email_links (player_id, kind);
   CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
   CREATE INDEX IF NOT EXISTS invites_inviter ON invites (inviter_id);
@@ -503,12 +505,17 @@ export class Store {
       playerById: p('SELECT id, username, team FROM players WHERE id = ?'),
       createdAt: p('SELECT created_at FROM players WHERE id = ?'),
       rename: p('UPDATE players SET username = ? WHERE id = ?'),
-      formerName: p('SELECT name, player_id AS id, barred FROM former_names WHERE name = ?'),
-      formerNames: p('SELECT name FROM former_names WHERE player_id = ? ORDER BY rowid DESC'),
-      oldNames: p(`SELECT name FROM former_names WHERE player_id = ? AND barred = 0
+      formerHolders: p('SELECT player_id AS id, name, barred FROM former_names WHERE name = ? ORDER BY rowid DESC'),
+      nameBarred: p('SELECT 1 FROM former_names WHERE name = ? AND barred = 1 LIMIT 1'),
+      formerNames: p(`SELECT name, MAX(rowid) FROM former_names
+                      WHERE player_id = ? AND name <> (SELECT username FROM players WHERE id = player_id)
+                      GROUP BY name ORDER BY 2 DESC`),
+      nameChange: p(`SELECT changed_at AS at FROM former_names WHERE player_id = ? AND barred = 0
+                     ORDER BY rowid DESC LIMIT 1 OFFSET ?`),
+      oldNames: p(`SELECT rowid AS change, name FROM former_names WHERE player_id = ? AND barred = 0
                    ORDER BY rowid DESC LIMIT -1 OFFSET ?`),
-      addFormerName: p('INSERT OR REPLACE INTO former_names (name, player_id, changed_at, barred) VALUES (?, ?, ?, ?)'),
-      dropFormerName: p('DELETE FROM former_names WHERE name = ?'),
+      addFormerName: p('INSERT INTO former_names (player_id, name, changed_at, barred) VALUES (?, ?, ?, ?)'),
+      dropFormerName: p('DELETE FROM former_names WHERE rowid = ?'),
       lockName: p('INSERT OR REPLACE INTO name_locks (player_id, at) VALUES (?, ?)'),
       unlockName: p('DELETE FROM name_locks WHERE player_id = ?'),
       nameLocked: p('SELECT 1 FROM name_locks WHERE player_id = ?'),
@@ -900,8 +907,7 @@ export class Store {
    * this device.
    */
   createPlayer(username: string, passwordHash: string | null, inviter?: Player): Player & { token: string } {
-    // (As taken as a name somebody has now: see former_names.)
-    if (this.q.formerName.get(username)) throw new Error('UNIQUE: this username was someone else\'s');
+    if (this.nameTaken(username)) throw new Error('UNIQUE: this username is taken');
     const team = inviter?.team ?? this.smallestTeam();
     const res = this.q.insertPlayer.run(username, passwordHash, team, Date.now());
     const id = Number(res.lastInsertRowid);
@@ -986,51 +992,43 @@ export class Store {
   }
 
   /**
-   * The player who has a username, or had it before they changed it, with the name to call them by:
-   * the one asked for, as they wrote it (or their new one, if the owner took that away).
+   * The player who has a username, or if nobody does, the one who had it last, with the name to call
+   * them by: the one asked for, as they wrote it (or their new one, if the owner took that away).
+   * With a `key` (see PlayerStats.key), only the player it belongs to, whoever has the name by now.
    */
-  playerByAnyName(username: string): { player: Player; name: string } | undefined {
+  playerByAnyName(username: string, key?: string): { player: Player; name: string } | undefined {
+    const meant = (id: number) => key === undefined || key === this.playerKey(id);
     const now = this.playerByName(username);
-    if (now) return { player: now, name: now.username };
-    const before = this.formerName(username);
+    if (now && meant(now.id)) return { player: now, name: now.username };
+    const holders = this.q.formerHolders.all(username) as { id: number; name: string; barred: number }[];
+    const before = holders.find((h) => meant(h.id));
     const player = before && this.playerById(before.id);
-    return player && { player, name: before!.barred ? player.username : before!.name };
+    return player && { player, name: before.barred ? player.username : before.name };
   }
 
-  private formerName(username: string) {
-    return this.q.formerName.get(username) as { name: string; id: number; barred: number } | undefined;
-  }
-
-  /** The usernames a player had before, the latest first. */
+  /** The usernames a player had before (not the one they have), the latest first. */
   formerNames(playerId: number): string[] {
     return (this.q.formerNames.all(playerId) as { name: string }[]).map((r) => r.name);
   }
 
-  /**
-   * Whether a username can't be had: it is someone's, or was before they changed it. `by`: the player
-   * who would like it, who can have their own again, unless the owner took it away.
-   */
+  /** Whether a username can't be had by someone new, or by the player `by`: it's another's, or the owner took it away. */
   nameTaken(username: string, by?: number): boolean {
     const now = this.playerByName(username);
-    if (now) return now.id !== by;
-    const before = this.formerName(username);
-    return !!before && (before.id !== by || !!before.barred);
+    return now ? now.id !== by : !!this.q.nameBarred.get(username);
   }
 
   /**
-   * Gives a player another username (false: it is taken). The one they had stays theirs. `byOwner`:
-   * the game's owner changes it, and takes the old one away: they can't change it themselves then.
+   * Gives a player another username (false: it is taken). Anyone can have the one they had. `byOwner`:
+   * the game's owner changes it, and takes the old one away: nobody can have that, and the player
+   * can't change their name themselves then.
    */
   rename(playerId: number, username: string, byOwner = false): boolean {
     const was = this.playerById(playerId);
     if (!was || this.nameTaken(username, playerId)) return false;
     this.db.exec('BEGIN');
     try {
-      this.q.dropFormerName.run(username); // (their own, had again)
       this.q.rename.run(username, playerId);
-      if (was.username.toLowerCase() !== username.toLowerCase()) {
-        this.q.addFormerName.run(was.username, playerId, Date.now(), byOwner ? 1 : 0);
-      }
+      this.q.addFormerName.run(playerId, was.username, Date.now(), byOwner ? 1 : 0);
       if (byOwner) this.q.lockName.run(playerId, Date.now());
       this.db.exec('COMMIT');
     } catch (e) {
@@ -1040,13 +1038,18 @@ export class Store {
     return true;
   }
 
+  /** When a player changed their username the last time (`back`: that many times before it), if they did. */
+  nameChangedAt(playerId: number, back = 0): number | undefined {
+    return (this.q.nameChange.get(playerId, back) as { at: number } | undefined)?.at;
+  }
+
   /**
-   * Lets go of the usernames a player had before, beyond the latest `most`: anyone can have them
-   * then. (Not ones in `keep`, in lower case, nor ones the owner took away.)
+   * Forgets the usernames a player had before, beyond the latest `most`. (Not ones in `keep`, in lower
+   * case, nor ones the owner took away.)
    */
-  freeOldNames(playerId: number, most: number, keep: Set<string>) {
-    for (const { name } of this.q.oldNames.all(playerId, most) as { name: string }[]) {
-      if (!keep.has(name.toLowerCase())) this.q.dropFormerName.run(name);
+  forgetOldNames(playerId: number, most: number, keep: Set<string>) {
+    for (const { change, name } of this.q.oldNames.all(playerId, most) as { change: number; name: string }[]) {
+      if (!keep.has(name.toLowerCase())) this.q.dropFormerName.run(change);
     }
   }
 
@@ -1297,7 +1300,7 @@ export class Store {
    * What tells a player apart from others whatever their username (see PlayerStats.key): made from
    * their account's number and when it was made, without giving either away.
    */
-  private playerKey(id: number): string {
+  playerKey(id: number): string {
     return createHash('sha256').update(`paper.irl player ${id} ${this.createdAt(id)}`).digest('base64url').slice(0, 10);
   }
 

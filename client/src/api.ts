@@ -32,6 +32,10 @@ export const UNREACHABLE = 'Can’t reach paper.irl. Check your internet connect
 
 const unreachable = (cause: unknown) => Object.assign(new Error(UNREACHABLE), { cause });
 
+/** The player a report or one of the owner's tools is about (see PlayerStats.key). */
+type Meant = Pick<PlayerStats, 'username' | 'key'>;
+const meant = ({ username, key }: Meant) => ({ username, key });
+
 /**
  * A request to the game's server. With no answer at all, the error says so plainly (browsers only
  * say "Failed to fetch" or "Load failed"); a request cancelled on purpose stays an AbortError.
@@ -126,29 +130,29 @@ export const api = {
     test: (token: string) => post('/api/alerts/test', {}, token).then((r) => json<{ ok: true }>(r)),
   },
   /** Reports a player to whoever looks after the game. */
-  report: (token: string, username: string, reason: ReportReason, note: string) =>
-    post('/api/report', { username, reason, note }, token).then((r) => json<{ ok: true }>(r)),
+  report: (token: string, player: Meant, reason: ReportReason, note: string) =>
+    post('/api/report', { ...meant(player), reason, note }, token).then((r) => json<{ ok: true }>(r)),
   /** For whoever looks after the game: reported players, and what can be done about them. */
   admin: {
     reports: (token: string) =>
       request(`/api/admin/reports`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<{ players: ReportedPlayer[] }>(r)),
-    /** One player, by the username they have or one they had before. */
-    player: (token: string, username: string) =>
-      request(`/api/admin/players/${encodeURIComponent(username)}`, { headers: { authorization: `Bearer ${token}` } }).then((r) =>
-        json<{ player: ReportedPlayer }>(r),
-      ),
+    /** One player: with no key, by a username typed in (theirs, or one they had if nobody else has it). */
+    player: (token: string, { username, key }: { username: string; key?: string }) =>
+      request(`/api/admin/players/${encodeURIComponent(username)}${key ? `?key=${encodeURIComponent(key)}` : ''}`, {
+        headers: { authorization: `Bearer ${token}` },
+      }).then((r) => json<{ player: ReportedPlayer }>(r)),
     /** Gives them a plain name, which they can't change until unlockName. */
-    rename: (token: string, username: string) =>
-      post('/api/admin/rename', { username }, token).then((r) => json<{ ok: true; username: string }>(r)),
-    unlockName: (token: string, username: string) =>
-      post('/api/admin/unlock-name', { username }, token).then((r) => json<{ ok: true }>(r)),
-    remove: (token: string, username: string) => post('/api/admin/remove', { username }, token).then((r) => json<{ ok: true }>(r)),
-    dismiss: (token: string, username: string) => post('/api/admin/dismiss', { username }, token).then((r) => json<{ ok: true }>(r)),
+    rename: (token: string, player: Meant) =>
+      post('/api/admin/rename', meant(player), token).then((r) => json<{ ok: true; username: string }>(r)),
+    unlockName: (token: string, player: Meant) =>
+      post('/api/admin/unlock-name', meant(player), token).then((r) => json<{ ok: true }>(r)),
+    remove: (token: string, player: Meant) => post('/api/admin/remove', meant(player), token).then((r) => json<{ ok: true }>(r)),
+    dismiss: (token: string, player: Meant) => post('/api/admin/dismiss', meant(player), token).then((r) => json<{ ok: true }>(r)),
     /** A link that lets the player set a new password (once, for a day), to send them. */
-    resetLink: (token: string, username: string) =>
-      post('/api/admin/reset-link', { username }, token).then((r) => json<{ ok: true; url: string }>(r)),
+    resetLink: (token: string, player: Meant) =>
+      post('/api/admin/reset-link', meant(player), token).then((r) => json<{ ok: true; url: string }>(r)),
   },
-  /** Gives you another username, if nobody has it or had it before (and you may: see Account.nameLocked). */
+  /** Gives you another username, if nobody has it (twice a day; and not with Account.nameLocked). */
   changeUsername: (token: string, username: string) =>
     post('/api/account/username', { username }, token).then((r) => json<{ username: string; account: Account }>(r)),
   /** Deletes the account and everything it made: with its password, or else its username typed out. */

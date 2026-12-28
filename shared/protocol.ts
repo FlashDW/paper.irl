@@ -32,7 +32,10 @@ export interface PlayerStats {
   rank: number;
   /** 1 to 6 (see shared/levels.ts), from the XP of the achievements earned. */
   level: number;
-  /** Stays the same when they change their username, so that whoever blocked them still has. */
+  /**
+   * Stays the same when they change their username, which somebody else can have then: so that whoever
+   * blocked them still has, and a report or the owner's tools reach the player that was meant.
+   */
   key: string;
   /**
    * What you have done, counted for achievements, from which your XP and level follow (see
@@ -55,6 +58,8 @@ export type ReportReason = 'name' | 'cheating' | 'other';
 /** A player others have reported, with their reports (newest first), for whoever looks after the game. */
 export interface ReportedPlayer {
   username: string;
+  /** As in PlayerStats: sent along to say who is meant, as somebody else may have the username by now. */
+  key: string;
   team: Team;
   reports: { reason: ReportReason; note: string; at: number; by: string }[];
   /** The usernames they had before, if any, the latest first. */

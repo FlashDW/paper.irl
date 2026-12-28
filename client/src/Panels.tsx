@@ -346,7 +346,7 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
         </p>
       )}
       <p id="new-username-note" className="small muted">
-        3–20 letters, numbers, dots, dashes or underscores. Nobody else can take your old one, and you can go back to it.
+        3–20 letters, numbers, dots, dashes or underscores. You can change it twice a day. Someone else can take your old one.
       </p>
       <div className="pw-actions">
         <button className="secondary" disabled={busy || draft.trim().length < 3 || draft.trim() === username}>
@@ -804,7 +804,7 @@ const ago = (at: number) => {
 };
 
 /** Reporting a player to whoever looks after the game: why, and a note. */
-function ReportForm({ token, username, onSent, onCancel }: { token: string; username: string; onSent: () => void; onCancel: () => void }) {
+function ReportForm({ token, player, onSent, onCancel }: { token: string; player: PlayerStats; onSent: () => void; onCancel: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -815,7 +815,7 @@ function ReportForm({ token, username, onSent, onCancel }: { token: string; user
     setBusy(true);
     setError('');
     try {
-      await api.report(token, username, reason, note.trim());
+      await api.report(token, player, reason, note.trim());
       onSent();
     } catch (err) {
       setError((err as Error).message);
@@ -879,7 +879,7 @@ function PlayerActions({
       {reporting && token ? (
         <ReportForm
           token={token}
-          username={player.username}
+          player={player}
           onSent={() => {
             setReporting(false);
             setSent(true);
@@ -916,14 +916,14 @@ function PlayerActions({
  * and a link to set a new password for a player who forgot theirs and got in touch.
  */
 function OwnerTools({
-  username,
+  player,
   token,
   version,
   onRenamed,
   onRemoved,
   say,
 }: {
-  username: string;
+  player: PlayerStats;
   token: string;
   /** Changes when a report is sent from this profile (to show it too). */
   version: number;
@@ -931,6 +931,7 @@ function OwnerTools({
   onRemoved: () => void;
   say: Say;
 }) {
+  const { username, key } = player;
   /** The reports about them, and their names. */
   const [about, setAbout] = useState<ReportedPlayer | null>(null);
   const [error, setError] = useState('');
@@ -941,14 +942,14 @@ function OwnerTools({
   useEffect(() => {
     let current = true;
     setResetUrl('');
-    api.admin.player(token, username).then(
+    api.admin.player(token, { username, key }).then(
       (r) => current && setAbout(r.player),
       (e: Error) => current && setError(e.message),
     );
     return () => {
       current = false;
     };
-  }, [username, token, version]);
+  }, [username, key, token, version]);
   const act = async (work: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -973,7 +974,7 @@ function OwnerTools({
             disabled={busy}
             onClick={() =>
               act(async () => {
-                await api.admin.unlockName(token, username);
+                await api.admin.unlockName(token, player);
                 setAbout({ ...about, nameLocked: undefined });
                 say(`${username} can change their username again.`, 'ok');
               })
@@ -996,7 +997,7 @@ function OwnerTools({
               disabled={busy}
               onClick={() =>
                 act(async () => {
-                  const r = await api.admin.rename(token, username);
+                  const r = await api.admin.rename(token, player);
                   say(`${username} is now ${r.username}.`, 'ok');
                   onRenamed(r.username);
                 })
@@ -1020,7 +1021,7 @@ function OwnerTools({
               disabled={busy}
               onClick={() =>
                 act(async () => {
-                  await api.admin.remove(token, username);
+                  await api.admin.remove(token, player);
                   say(`${username} was removed.`, 'ok');
                   onRemoved();
                 })
@@ -1044,7 +1045,7 @@ function OwnerTools({
               disabled={busy}
               onClick={() =>
                 act(async () => {
-                  await api.admin.dismiss(token, username);
+                  await api.admin.dismiss(token, player);
                   setAbout({ ...about, reports: [] });
                   say('Reports dismissed.', 'ok');
                 })
@@ -1058,7 +1059,7 @@ function OwnerTools({
             disabled={busy}
             onClick={() =>
               act(async () => {
-                setResetUrl((await api.admin.resetLink(token, username)).url);
+                setResetUrl((await api.admin.resetLink(token, player)).url);
               })
             }
           >
@@ -1144,7 +1145,7 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
       {!players && !error && <p className="small muted">Loading…</p>}
       {players?.length === 0 && <p className="small muted">No reports right now.</p>}
       {players?.map((p) => (
-        <div key={p.username} className="reported">
+        <div key={p.key} className="reported">
           <div className="reported-head">
             <button className="link" onClick={() => onOpenPlayer(p.username)}>
               <TeamDot team={p.team} /> {p.username}
@@ -1152,8 +1153,8 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
             <button
               className="link small-link"
               onClick={() =>
-                api.admin.dismiss(token, p.username).then(
-                  () => setPlayers((list) => list?.filter((q) => q.username !== p.username) ?? null),
+                api.admin.dismiss(token, p).then(
+                  () => setPlayers((list) => list?.filter((q) => q.key !== p.key) ?? null),
                   (e: Error) => setError(e.message),
                 )
               }
@@ -1171,8 +1172,8 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
         onSubmit={(e) => {
           e.preventDefault();
           setNotFound('');
-          // (Also by a username they had before.)
-          api.admin.player(token, name.trim()).then(
+          // (Also by a username they had before, if nobody else has it now.)
+          api.admin.player(token, { username: name.trim() }).then(
             (r) => onOpenPlayer(r.player.username),
             (err: Error) => setNotFound(err.message),
           );
@@ -1314,7 +1315,7 @@ export function ProfilePanel({
           {!isMe && token && me?.isAdmin && (
             <OwnerTools
               key={`owner:${s.username}`}
-              username={s.username}
+              player={s}
               token={token}
               version={reported}
               say={say}

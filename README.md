@@ -130,10 +130,10 @@ disconnects Google and Apple, and sets or changes your password; the last way in
 Signing in with Google or Apple whose email is already confirmed on an account opens that account.
 Each of these needs setting up on the server first (see [Sign-in](#sign-in-email-google-apple)).
 
-**Change username** under your name in your profile gives you a new one, unless another player has it or
-had it before. Your old one stays yours: nobody else can take it, you can go back to it, and it still
-works for logging in, for invitations you've sent and for friends who type it. You can change it 5 times
-a day.
+**Change username** under your name in your profile gives you a new one, up to 2 times a day, unless
+another player has it. Your old one isn't kept for you: anyone can take it. Until somebody does, it still
+works for logging in, for invitations you've sent and for friends who type it. Only the names that give
+rights on the server (the owner's, `ADMINS`, `LOCATION_TESTERS`) stay with the account that had them.
 
 **Upgrading from the two-canvas version** starts the game afresh: accounts, passwords and signed-in
 devices are kept (everyone is dealt out evenly to the four teams, at random), while all pixels, history,
@@ -269,13 +269,13 @@ shows as "Blocked player" on that device; they aren't told) and players who are 
 Whoever looks after the game sees the reports at the bottom of their own profile (with
 **Dismiss** for each player, and a box to open any player by username), and on any other player's
 profile gets **Owner tools**: **Give a plain name…** (`player` and 4 digits; the player is told and
-stays logged in. They can't change it, and nobody can take the old one, until you tap **Let them change
-it** there), **Dismiss reports**, **Password reset link** and **Remove player…** (their account is
-deleted, as if they had deleted it themselves). They also show the names a player had before, and the box
-finds players by those too. Look at reports at least once a day: the terms promise that. These are the
-accounts in `ADMINS` (usernames, comma-separated); if it is not set, only the owner's account `wbk2011`
-(the one made before 16 December 2026). They keep the tools when they change their username. The tools
-don't work on those accounts themselves.
+stays logged in. Nobody can have the old name any more, and they can't change the new one until you tap
+**Let them change it** there), **Dismiss reports**, **Password reset link** and **Remove player…** (their
+account is deleted, as if they had deleted it themselves). They also show the names a player had before,
+and the box finds players by those too, while nobody else has them. Look at reports at least once a day:
+the terms promise that. These are the accounts in `ADMINS` (usernames, comma-separated); if it is not
+set, only the owner's account `wbk2011` (the one made before 16 December 2026). They keep the tools when
+they change their username. The tools don't work on those accounts themselves.
 
 **Emails about the game** go to the same accounts, once email is set up (below): one when a player is
 reported, and on Monday mornings a summary of the week, with who joined, how much was drawn and by
@@ -435,7 +435,7 @@ listed in `.env.example`.
   share the production server (`--local-tools`) on port 5173, and for phones run a Cloudflare quick
   tunnel and print its QR code.
 - **Storage** (`server/db.ts`, schema version 5): `players` (scrypt-hashed passwords, team),
-  `former_names` (names players had before: kept for them, or barred when the owner took one away),
+  `former_names` (each change of a username: the name before it, and whether the owner took it away),
   `name_locks` (who can't change the name they were given), `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
   Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
