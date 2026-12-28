@@ -468,6 +468,8 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         // (Not once the app is being closed: that has set it for right after, see `willTerminate`.)
         guard recording else { return }
         nextPutOff = Date().addingTimeInterval(Self.putOffEvery)
+        // (One that came while iOS had the app asleep was wrong: it goes.)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Notices.closed])
         notify(Notices.closed, reason: "closed", after: Self.closedAfter) { [weak self] in
             // (Back on screen, or stopped, just then: taken back once more, now that iOS has it.)
             DispatchQueue.main.async {
