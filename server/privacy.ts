@@ -123,6 +123,9 @@ file there, until it sends them. It sets no tracking cookies.</p>
 <h2>Other services the game uses</h2>
 <ul>
   <li><strong>Railway</strong> hosts the game and stores its database.</li>
+  <li><strong>Cloudflare</strong> runs the web address paperirl.com: visits to the pages there (such as
+    this one, or the page for choosing a new password) and emails you send to the game's contact
+    address pass through it. The app talks to the game directly, not through Cloudflare.</li>
   <li><strong>Google and Apple</strong>, only if you choose to sign in with them: the app
     loads nothing from them until you tap one. Google's page opens in the iPhone's own browser sheet,
     where Google may set its own cookies.

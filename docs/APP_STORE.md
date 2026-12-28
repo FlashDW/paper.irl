@@ -13,9 +13,9 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   screen are the paper.irl logo.
 - **What Apple asks of every app like this**, already in the game: deleting your account in the
   app; a filter for offensive usernames, reporting and blocking players, and tools for you to deal
-  with reports; the [privacy policy](https://paper-irl.up.railway.app/privacy),
-  [terms of use](https://paper-irl.up.railway.app/terms) and
-  [help page](https://paper-irl.up.railway.app/support); the privacy manifest; the text
+  with reports; the [privacy policy](https://paperirl.com/privacy),
+  [terms of use](https://paperirl.com/terms) and
+  [help page](https://paperirl.com/support); the privacy manifest; the text
   iPhones show when asking for location; and the export answer (the app uses no encryption beyond
   HTTPS, so you're never asked about it).
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
@@ -297,11 +297,11 @@ these but the promotional text can only be changed together with a new version.
   Play safely: watch where you're going, keep to public places, and never play while driving.
   ```
 
-- Support URL: `https://paper-irl.up.railway.app/support`
+- Support URL: `https://paperirl.com/support`
 - Marketing URL: leave it empty (paper.irl has no website)
 - Copyright: `2026 ` and your name
 - **App Information**: Category **Games**, subcategories **Adventure** and **Casual** (or Strategy).
-  Privacy Policy URL: `https://paper-irl.up.railway.app/privacy`.
+  Privacy Policy URL: `https://paperirl.com/privacy`.
 - **Pricing and Availability**: Free. Untick **China mainland**: games there need a government
   license.
 

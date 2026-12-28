@@ -934,8 +934,11 @@ export function createApp(opts: AppOptions) {
     if (!email) return res.status(400).json({ error: "That email address doesn't look right." });
     const owner = store.playerByEmail(email);
     if (owner?.id === player.id) {
+      // Nothing to confirm (and a change that was waiting is off). An error, because the app says "We
+      // sent a link" to anything else.
       store.cancelPendingEmail(player.id);
-      return res.json({ ok: true, account: accountOf(player.id) });
+      accountChanged(player.id);
+      return res.status(409).json({ error: "That's already your email, and it's confirmed." });
     }
     const wait = mailByPlayer.retryAfter(String(player.id));
     if (wait) return tooMany(res, wait);

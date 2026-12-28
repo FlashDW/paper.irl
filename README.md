@@ -220,9 +220,11 @@ link to: `/privacy`, `/terms`, `/support`, and the page behind password reset an
 From then on every push to `main` redeploys the server, and nothing needs to be running at home.
 The Play launchers still work for trying changes locally; they use their own separate database.
 
-**Your own domain** (e.g. `paperirl.fun`): buy one from a registrar such as Cloudflare, Porkbun or
-Namecheap (usually $10–15 a year), then in Railway **Settings → Networking → Custom Domain**, type
-it in and add the DNS record Railway shows at your registrar. Railway sets up HTTPS by itself.
+**The domain** is `paperirl.com`, bought at Cloudflare, which also keeps its DNS records. In Railway
+it's under **Settings → Networking**, next to the `up.railway.app` address, which has to stay: the
+apps people have installed talk to it. Cloudflare's **Email Routing** forwards mail for
+`hello@paperirl.com` to the owner's inbox. (Another domain works the same way: **Custom Domain** in
+Railway, then the DNS records it shows, at the registrar. Railway sets up HTTPS by itself.)
 
 ### Sign-in: email, Google, Apple
 
@@ -269,15 +271,14 @@ Usernames and passwords always work. The rest turn on when their settings are in
 **Email** (for confirming addresses and "Forgot password?"), with [Resend](https://resend.com)
 (free for 3,000 emails a month):
 
-1. Sign up at resend.com, **Domains → Add domain**, and add the DNS records it shows at your
-   registrar (a domain of your own is needed: emails can't come from `railway.app`).
+1. Sign up at resend.com, **Domains → Add domain**, and add its DNS records with **Sign in to
+   Cloudflare** (a domain of your own is needed: emails can't come from `railway.app`).
 2. **API Keys → Create API key** (sending access is enough).
-3. In Railway add `RESEND_API_KEY` (the key) and `MAIL_FROM`, e.g.
-   `paper.irl <hello@paperirl.fun>` (an address on that domain).
+3. In Railway add `RESEND_API_KEY` (the key), `MAIL_FROM` = `paper.irl <hello@paperirl.com>` (an
+   address on that domain) and `PUBLIC_URL` = `https://paperirl.com`, where the links in the emails go
+   (without it: the server's Railway address).
 
-The links in emails go to the server's Railway address; with your own domain, also set `PUBLIC_URL`
-(e.g. `https://paperirl.fun`). In development, without Resend, the links are printed in the server
-window instead of being sent.
+In development, without Resend, the links are printed in the server window instead of being sent.
 
 **Google and Apple** in the app: `GOOGLE_IOS_CLIENT_ID`, and `APPLE_TEAM_ID`, `APPLE_KEY_ID` and
 `APPLE_PRIVATE_KEY`; step 8b of [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them.

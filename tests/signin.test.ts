@@ -161,6 +161,7 @@ test('the privacy policy is served, with the contact address to ask about your d
   assert.match(html, /<h1>Privacy policy<\/h1>/);
   assert.match(html, /mailto:help@paperirl\.test/);
   assert.match(html, /never\s+saved and never shown to anyone/);
+  for (const service of ['Railway', 'Cloudflare', 'Resend', 'OpenStreetMap', 'OpenFreeMap']) assert.ok(html.includes(`<strong>${service}</strong>`), service);
 });
 
 test('with email on, the help page sends players who forgot their password to the log-in screen', async () => {
@@ -257,6 +258,15 @@ test('an email can be added, changed and removed from the profile', async () => 
   assert.equal((await post('/api/email', { email: 'pro3@example.com' }, body.token)).status, 502);
   failMail = false;
   assert.equal(((await me(body.token)) as PlayerStats).account?.pendingEmail, null);
+  // The address you already have: said so, instead of a link that never comes, and a change that was
+  // waiting is off.
+  await post('/api/email', { email: 'pro4@example.com' }, body.token);
+  mails.length = 0;
+  const same = await post('/api/email', { email: 'PRO@example.com' }, body.token);
+  assert.equal(same.status, 409);
+  assert.match(same.body.error, /already your email/);
+  assert.equal(mails.length, 0);
+  assert.deepEqual(((await me(body.token)) as PlayerStats).account, { hasPassword: true, email: 'pro@example.com', pendingEmail: null, logins: [] });
   // Removed.
   assert.equal((await post('/api/email', { email: null }, body.token)).body.account.email, null);
   assert.equal((await post('/api/email', { email: 'x@example.com' })).status, 401);
