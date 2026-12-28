@@ -141,6 +141,8 @@ export interface ServerConfig {
   maxAccuracyMeters: number;
   /** Half-width, in cells, of the "nearby" leaderboard area. */
   nearbyRadius: number;
+  /** The game's website (https://…), where players' own pages to invite friends are (null: not known). */
+  site: string | null;
   /**
    * Ways to sign in that are set up on this server: email (confirming addresses, logging in with
    * them, resetting passwords), and the client ids for Google and Apple sign-in in a browser (null: off).

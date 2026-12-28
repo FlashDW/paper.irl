@@ -1,24 +1,28 @@
 import express, { type Request, type Response } from 'express';
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Store, type LoginProvider, type Painted, type Player } from './db.js';
 import { APP_BUNDLE_ID, type AppleAccess } from './apple.js';
 import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js';
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
-import { confirmPage, homePage, resetPage } from './pages.js';
+import { confirmPage, homePage, noInvitePage, nothingHerePage, resetPage } from './pages.js';
+import { invitePage } from './invite.js';
+import { SITE_ABOUT, SITE_FILES, SITE_TITLE, viewPage } from './site.js';
+import { qrSvg } from './qr.js';
+import { everyStore } from '../shared/links.js';
 import { privacyPage } from './privacy.js';
 import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
 import { LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import { OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
 import { ALERT_KINDS } from '../shared/alerts.js';
 import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { hoodOutline, Neighbourhoods, pointInRings, TILE_LEVEL as HOOD_TILE_LEVEL, type Hood, type HoodProvider } from './neighbourhoods.js';
 import { Places, PLACE_TILE_LEVEL, type PlaceProvider, type ShapeProvider } from './places.js';
 import {
@@ -115,8 +119,12 @@ export interface AppOptions {
    * those: a first round soon after start, then one every `everyMs` (off when not given).
    */
   prepareBorders?: { everyMs: number; firstAfterMs?: number; pauseMs?: number };
-  /** The built game, to play in a web browser. Without it, the address says it's an iPhone app (pages.ts). */
+  /**
+   * The built game, for web browsers: to play, or with `viewOnly` just the live map to look at (see
+   * site.ts). Without it, the address says that paper.irl is an iPhone app (pages.ts).
+   */
   staticDir?: string;
+  viewOnly?: boolean;
   /** The clock location fixes are timed by (tests move it on). */
   now?: () => number;
   /**
@@ -142,6 +150,13 @@ export interface AppOptions {
   push?: Pusher | null;
   /** When those alerts are sent (tests are less patient). */
   alertTimings?: Partial<AlertTimings>;
+  /**
+   * Email whoever looks after the game a summary every week, and when a player is reported (see
+   * ownerMail.ts): to their account's confirmed email, or without one to `contactEmail`.
+   */
+  ownerEmails?: boolean;
+  /** When those are sent (tests are less patient). */
+  ownerMailTimings?: Partial<OwnerMailTimings>;
   /** Shown on the privacy policy, for questions about your data and deleting accounts. */
   contactEmail?: string;
   /** The oldest iPhone app version that still works with this server: older ones ask to be updated. */
@@ -400,6 +415,19 @@ export function createApp(opts: AppOptions) {
   const isTester = (p: Someone) => !!p && (testers ? testers.has(p.username.toLowerCase()) : isOwner(p));
   /** Looks after the game: a named admin, or with no list, the owner. */
   const isAdmin = (p: Someone) => !!p && (admins ? admins.has(p.username.toLowerCase()) : isOwner(p));
+  const caretakers = () => [...(admins ?? [OWNER.username])].map((name) => store.playerByName(name)).filter((p): p is Player => isAdmin(p));
+  const caretakerEmails = () => caretakers().flatMap((p) => store.emailOf(p.id) ?? []);
+  /** Where emails about the game go: to whoever looks after it, or else its address for questions. */
+  const ownerAddress = (): Owner => {
+    const to = caretakerEmails();
+    const phones = caretakers().flatMap((p) => [...store.pushDevices(p.id, 'land'), ...store.pushDevices(p.id, 'streak')]);
+    return { to: to.length ? to : opts.contactEmail ? [opts.contactEmail] : [], zone: phones[0]?.zone };
+  };
+  const ownerMail = opts.ownerEmails && opts.mailer ? new OwnerMail(store, opts.mailer, ownerAddress, opts.ownerMailTimings, clock) : null;
+  /** Sends the emails about the game that are due. */
+  const sendOwnerMail = async () =>
+    ownerMail?.tick().catch((e: unknown) => console.error(`[mail] ${(e as Error)?.stack ?? e}`));
+  const ownerMailTimer = ownerMail && setInterval(() => void sendOwnerMail(), 30_000).unref();
   /** A player's own stats: with their progress toward achievements. */
   const ownStats = (id: number): PlayerStats => {
     const stats = store.statsById(id);
@@ -515,6 +543,7 @@ export function createApp(opts: AppOptions) {
     devLocationAllowed: false,
     maxAccuracyMeters: opts.maxAccuracyMeters,
     nearbyRadius: opts.nearbyRadius,
+    site: opts.publicUrl ?? null,
     signIn: {
       email: !!opts.mailer && (!!opts.publicUrl || opts.devLocationAllowed),
       google: opts.googleClientId ?? null,
@@ -602,6 +631,7 @@ export function createApp(opts: AppOptions) {
       app: { ...publicConfig.app, alerts: !!push?.ready },
       devLocationAllowed: perks.simulate,
       maxAccuracyMeters: perks.maxAccuracy,
+      site: siteUrl(req),
     } satisfies ServerConfig);
   });
 
@@ -1526,40 +1556,54 @@ export function createApp(opts: AppOptions) {
     res.send(png);
   });
 
+  // ---------- the website ----------
+  /** Sends a page, always as it is now. */
+  const sendPage = (res: Response, html: string) => void res.set('Cache-Control', 'no-cache').type('html').send(html);
+  /** What the pages say about themselves (see pageHead): on whose address, and where to get the app. */
+  const siteOf = (req: Request) => ({ site: siteUrl(req), appStoreUrl: opts.appStoreUrl });
+  // Its icons, and the pictures links to it show.
+  app.use(express.static(SITE_FILES, { index: false, redirect: false, maxAge: '1d' }));
   // The privacy policy and terms of use (linked from the sign-up screen and the profile).
-  app.get('/privacy', (_req, res) => {
-    res.set('Cache-Control', 'no-cache');
-    res.type('html').send(privacyPage({ contact: opts.contactEmail, alerts: !!push }));
-  });
-  app.get('/terms', (_req, res) => {
-    res.set('Cache-Control', 'no-cache');
-    res.type('html').send(termsPage({ contact: opts.contactEmail }));
-  });
+  app.get('/privacy', (req, res) => sendPage(res, privacyPage({ ...siteOf(req), contact: opts.contactEmail, alerts: !!push, ownerMail: !!ownerMail })));
+  app.get('/terms', (req, res) => sendPage(res, termsPage({ ...siteOf(req), contact: opts.contactEmail })));
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.
-  app.get('/support', (_req, res) => {
-    res.set('Cache-Control', 'no-cache');
-    res.type('html').send(supportPage({ contact: opts.contactEmail, email: emailOn }));
+  app.get('/support', (req, res) => sendPage(res, supportPage({ ...siteOf(req), contact: opts.contactEmail, email: emailOn })));
+  // A player's own page to invite friends with.
+  app.get('/join/:username', (req, res) => {
+    const from = store.stats(String(req.params.username));
+    if (!from) return sendPage(res.status(404), noInvitePage(siteOf(req)));
+    sendPage(res, invitePage({ ...siteOf(req), from, teams: store.worldLeaderboard(1).teams }));
   });
+  // A code to scan with a phone, for the app's App Store page (for those who see the map on a computer).
+  const appCode = opts.appStoreUrl && qrSvg(everyStore(opts.appStoreUrl));
+  if (appCode) app.get('/get-the-app.svg', (_req, res) => void res.set('Cache-Control', 'public, max-age=86400').type('svg').send(appCode));
 
-  // Without the game itself here (the live server: it's an iPhone app), the address says so, and
-  // answers the links to set a new password or confirm an email.
-  if (!opts.staticDir) {
-    app.get('/', (req, res) => {
-      res.set('Cache-Control', 'no-cache');
-      res.type('html').send(req.query.reset ? resetPage() : req.query.confirm ? confirmPage() : homePage({ appStoreUrl: opts.appStoreUrl }));
-    });
-  }
-  // The built game. Checked per request, so a build made while the server runs is picked up.
-  if (opts.staticDir) {
-    const dir = resolve(opts.staticDir);
-    app.use('/assets', express.static(resolve(dir, 'assets'), { immutable: true, maxAge: '30d' }));
+  /** The built game's page. Read for each visit, so a build made while the server runs is picked up. */
+  const dir = opts.staticDir && resolve(opts.staticDir);
+  const builtPage = (): string | null => {
+    const index = dir && resolve(dir, 'index.html');
+    return index && existsSync(index) ? readFileSync(index, 'utf8') : null;
+  };
+  if (dir) app.use('/assets', express.static(resolve(dir, 'assets'), { immutable: true, maxAge: '30d' }));
+  if (dir && !opts.viewOnly) {
+    // The game, to play in a web browser.
     app.use(express.static(dir, { index: false, maxAge: 0 }));
     app.get(/^\/(?!api\/|tiles\/|socket\.io\/).*/, (_req, res) => {
-      const index = resolve(dir, 'index.html');
-      if (!existsSync(index)) return res.status(503).type('text').send('paper.irl has not been built yet. Run: npm run build');
-      res.set('Cache-Control', 'no-cache');
-      res.sendFile(index);
+      const html = builtPage();
+      if (!html) return res.status(503).type('text').send('paper.irl has not been built yet. Run: npm run build');
+      sendPage(res, html);
     });
+  } else {
+    // The live map to look at (or without it, a page that says it's an iPhone app); and here the links
+    // to set a new password or confirm an email have pages of their own.
+    app.get('/', (req, res) => {
+      const site = siteOf(req);
+      if (req.query.reset) return sendPage(res, resetPage(site));
+      if (req.query.confirm) return sendPage(res, confirmPage(site));
+      const html = builtPage();
+      sendPage(res, html ? viewPage(html, { ...site, title: SITE_TITLE, about: SITE_ABOUT, path: '/' }) : homePage(site));
+    });
+    app.get(/^\/(?!api\/|assets\/|tiles\/|socket\.io\/).*/, (req, res) => sendPage(res.status(404), nothingHerePage(siteOf(req))));
   }
 
   // ---------- Real-time ----------
@@ -2132,6 +2176,11 @@ export function createApp(opts: AppOptions) {
     prepareBorders,
     /** Sends the alerts that are due (done every 30 s anyway). */
     sendAlerts,
+    /** Sends the emails about the game that are due (done every 30 s anyway). */
+    sendOwnerMail,
+    /** Who those go to: whoever looks after the game, its address for questions, or nobody (null). */
+    ownerMailTo: (): 'account' | 'contact' | null =>
+      !ownerMail ? null : caretakerEmails().length ? 'account' : opts.contactEmail ? 'contact' : null,
     /** Forgets old trips (done every minute anyway). */
     forgetTrips,
     listen: () =>
@@ -2150,7 +2199,7 @@ export function createApp(opts: AppOptions) {
         while (fills.length && Date.now() < until) fillTurn();
         if (fills.length) console.warn(`[fill] ${fills.length} big loop(s) were not finished before stopping.`);
         fills.length = 0;
-        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, forgetTimer]) if (t) clearTimeout(t);
+        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, ownerMailTimer, forgetTimer]) if (t) clearTimeout(t);
         io.close();
         http.close(() => {
           store.close();

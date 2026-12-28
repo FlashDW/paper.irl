@@ -1,24 +1,69 @@
 /**
- * What the server shows at its own address now that paper.irl is an iPhone app: a page saying so, and
- * the pages behind the links to set a new password or confirm an email. (The game itself is only
- * served in development: see `website` in config.ts.)
+ * The website's small pages: behind the links in emails, to set a new password or confirm an address;
+ * where there is nothing at an address; and, without the live map (WEBSITE=off, see config.ts), a home
+ * page that says paper.irl is an iPhone app. Also what its longer ones look like (articlePage).
  */
+import { everyStore } from '../shared/links.js';
+import { esc } from './html.js';
+import { GAME_ABOUT, pageHead, SITE_TITLE, type PageInfo } from './site.js';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** What every page is told: the website's address, and the app's App Store page. */
+export interface Site {
+  site?: string | null;
+  appStoreUrl?: string;
+}
 
-const page = (title: string, body: string) => `<!doctype html>
+/** The logo and the game's name. */
+export const BRAND = `<svg width="28" height="28" viewBox="0 0 3 3" shape-rendering="crispEdges" aria-hidden="true"><rect width="3" height="3" fill="#fff"/><rect width="1" height="1" fill="#e53935"/><rect x="1" y="1" width="1" height="1" fill="#141414"/><rect x="2" y="2" width="1" height="1" fill="#1e6fe5"/><rect x="2" width="1" height="1" fill="#f2c200"/><rect y="2" width="1" height="1" fill="#2e9d48"/></svg>paper.irl`;
+/** At the bottom of every page. */
+export const LINKS = '<a href="/support">Help</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a>';
+
+const STYLE = `
+  :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; }
+  body { margin: 0; background: #f4f4f3; }
+  .brand { display: flex; width: max-content; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }`;
+
+/** A longer page, to read: the privacy policy, the terms and the help. */
+export const articlePage = (info: PageInfo, body: string) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${pageHead(info)}
+<style>${STYLE}
+  main { max-width: 680px; margin: 0 auto; padding: 28px 20px 64px; line-height: 1.6; font-size: 16px; }
+  .brand { font-size: 18px; gap: 10px; }
+  .brand svg { width: 22px; height: 22px; }
+  h1 { font-size: 28px; letter-spacing: -0.01em; margin: 28px 0 4px; }
+  h2 { font-size: 18px; margin: 32px 0 6px; }
+  p, li { color: #333; }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  a { color: #141414; text-underline-offset: 3px; }
+  .updated { color: #777; margin: 0 0 24px; font-size: 14px; }
+  .links { margin-top: 40px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="/">${BRAND}</a>
+${body}
+<p class="links">${LINKS}</p>
+</main>
+</body>
+</html>
+`;
+
+const page = (info: PageInfo, body: string) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${title}</title>
-<style>
-  :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; }
-  body { margin: 0; background: #f4f4f3; }
+${pageHead(info)}
+<style>${STYLE}
   main { max-width: 420px; margin: 0 auto; padding: 14vh 24px 48px; line-height: 1.55; font-size: 16px; }
-  .brand { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
-  h1 { font-size: 22px; letter-spacing: -0.01em; margin: 24px 0 8px; }
+  h1 { font-size: 22px; line-height: 1.3; letter-spacing: -0.01em; margin: 24px 0 8px; text-wrap: balance; }
   p { color: #333; margin: 0 0 16px; }
   a { color: #141414; text-underline-offset: 3px; }
   label { display: block; font-weight: 600; font-size: 15px; margin: 20px 0 6px; }
@@ -32,21 +77,42 @@ const page = (title: string, body: string) => `<!doctype html>
 </head>
 <body>
 <main>
-<div class="brand"><svg width="28" height="28" viewBox="0 0 3 3" shape-rendering="crispEdges" aria-hidden="true"><rect width="3" height="3" fill="#fff"/><rect width="1" height="1" fill="#e53935"/><rect x="1" y="1" width="1" height="1" fill="#141414"/><rect x="2" y="2" width="1" height="1" fill="#1e6fe5"/><rect x="2" width="1" height="1" fill="#f2c200"/><rect y="2" width="1" height="1" fill="#2e9d48"/></svg>paper.irl</div>
+<a class="brand" href="/">${BRAND}</a>
 ${body}
-<p class="links"><a href="/support">Help</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></p>
+<p class="links">${LINKS}</p>
 </main>
 </body>
 </html>`;
 
-/** At the address itself. */
-export const homePage = ({ appStoreUrl }: { appStoreUrl?: string }): string =>
+const storeButton = ({ appStoreUrl }: Site) =>
+  appStoreUrl ? `<a class="button" href="${esc(everyStore(appStoreUrl))}">Get it on the App Store</a>` : '<p>It’s coming to the App Store.</p>';
+
+/** At the address itself, without the live map. */
+export const homePage = (site: Site): string =>
   page(
-    'paper.irl',
+    { ...site, title: SITE_TITLE, about: GAME_ABOUT, path: '/' },
     `<h1>paper.irl is an iPhone app</h1>
 <p>The whole world is the map: move around to color it for your team, and close loops to fill them in.</p>
-${appStoreUrl ? `<a class="button" href="${esc(appStoreUrl)}">Get it on the App Store</a>` : '<p>It’s coming to the App Store.</p>'}
+${storeButton(site)}
 <p>Already have an account? Log in to the app with it: everything is still there.</p>`,
+  );
+
+/** Where there is nothing. */
+export const nothingHerePage = (site: Site): string =>
+  page(
+    { ...site, title: 'Nothing here · paper.irl', about: GAME_ABOUT, unlisted: true },
+    `<h1>There’s nothing at this address</h1>
+<p>Check the link for a typing mistake.</p>
+<a class="button" href="/">Go to paper.irl</a>`,
+  );
+
+/** An invitation (invite.ts) from someone who isn't there, or not by that name. */
+export const noInvitePage = (site: Site): string =>
+  page(
+    { ...site, title: 'Play paper.irl', about: GAME_ABOUT, unlisted: true },
+    `<h1>This invitation doesn’t work any more</h1>
+<p>Whoever sent it may have a new username by now: ask them for a new link. You can also start playing, and join their team before you draw your first pixel.</p>
+${storeButton(site)}`,
   );
 
 /**
@@ -73,9 +139,9 @@ ${then}
 </script>`;
 
 /** From a password reset link: sets the new password. The app is where the player then logs in. */
-export const resetPage = (): string =>
+export const resetPage = (site: Site): string =>
   page(
-    'Set a new password · paper.irl',
+    { ...site, title: 'Set a new password · paper.irl', about: 'Set a new password for your paper.irl account.', unlisted: true },
     `<form id="form">
 <h1>Set a new password</h1>
 <p>Then log in to the app with it. You'll be logged out on your devices until you do.</p>
@@ -105,9 +171,9 @@ ${script(
   );
 
 /** From a confirmation email: confirms the address. */
-export const confirmPage = (): string =>
+export const confirmPage = (site: Site): string =>
   page(
-    'Confirm your email · paper.irl',
+    { ...site, title: 'Confirm your email · paper.irl', about: 'Confirm the email of your paper.irl account.', unlisted: true },
     `<h1 id="title">Confirming your email…</h1>
 <p id="done" hidden>You can now log in to the paper.irl app with <strong id="email"></strong>, and use it to reset your password if you forget it.</p>
 <p class="error" id="error" role="alert" hidden></p>

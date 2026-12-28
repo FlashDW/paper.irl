@@ -19,11 +19,11 @@ import type {
 } from '../../shared/protocol';
 
 import type { AlertKind, LandAlert } from '../../shared/alerts';
-import { SERVER } from './native';
+import { SERVER, viewOnly } from './native';
 
 const TOKEN_KEY = 'paperirl.token';
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const getToken = () => (viewOnly ? null : localStorage.getItem(TOKEN_KEY));
 export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 

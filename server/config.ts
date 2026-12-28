@@ -10,11 +10,18 @@ export const httpsAddress = (v: string | undefined) => (v && /^https:\/\/[^\s"'<
 const isProd = env.NODE_ENV === 'production';
 const localTools = env.LOCAL_TOOLS === '1' || process.argv.includes('--local-tools');
 /**
- * Whether the game can be played in a web browser at the server's address. It is an iPhone app, so
- * the live server only says so there (WEBSITE=on brings the browser version back). In development
- * and with the Play launchers it can, to try changes out.
+ * What a web browser gets at the server's address (WEBSITE):
+ * - 'view': the live map, to look at. Playing takes the iPhone app. What the live server does.
+ * - 'on': the game, to play in the browser. In development and with the Play launchers, to try
+ *   changes out.
+ * - 'off': no map, just a page that says paper.irl is an iPhone app.
  */
-const website = !isProd || localTools || env.WEBSITE?.trim().toLowerCase() === 'on';
+export type Website = 'view' | 'on' | 'off';
+export function websiteFrom(setting: string | undefined, live: boolean): Website {
+  const asked = setting?.trim().toLowerCase();
+  return asked === 'view' || asked === 'on' || asked === 'off' ? asked : live ? 'view' : 'on';
+}
+const website = websiteFrom(env.WEBSITE, isProd && !localTools);
 /** Hosted on Railway (it sets these on every service). */
 export const onRailway = !!(env.RAILWAY_PROJECT_ID || env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_ENVIRONMENT);
 
@@ -94,9 +101,9 @@ export const config = {
   resendApiKey: env.RESEND_API_KEY?.trim() || undefined,
   mailFrom: env.MAIL_FROM?.trim() || undefined,
   /** Google in a browser: the OAuth client id (Google Cloud console, a "Web application" client). */
-  googleClientId: (website && env.GOOGLE_CLIENT_ID?.trim()) || undefined,
+  googleClientId: (website === 'on' && env.GOOGLE_CLIENT_ID?.trim()) || undefined,
   /** Apple in a browser: the Services ID (Apple Developer account). */
-  appleClientId: (website && env.APPLE_CLIENT_ID?.trim()) || undefined,
+  appleClientId: (website === 'on' && env.APPLE_CLIENT_ID?.trim()) || undefined,
   /** Google in the iPhone app: its own OAuth client id (Google Cloud console, an "iOS" client). */
   googleIosClientId: env.GOOGLE_IOS_CLIENT_ID?.trim() || undefined,
   /**
@@ -109,6 +116,11 @@ export const config = {
    * Developer account), which turns them on (see push.ts). The team is the one above.
    */
   pushKey: readAppleKey(env.APPLE_TEAM_ID, env.APNS_KEY_ID, env.APNS_PRIVATE_KEY) ?? undefined,
+  /**
+   * Emails to whoever looks after the game (ADMINS): a summary every week, and when a player is reported.
+   * OWNER_EMAILS=off stops them.
+   */
+  ownerEmails: env.OWNER_EMAILS?.trim().toLowerCase() !== 'off',
   /** Where players can ask about their data or have their account deleted (shown on /privacy). */
   contactEmail: env.CONTACT_EMAIL?.trim() || undefined,
   /**

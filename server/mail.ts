@@ -1,7 +1,10 @@
+import { esc } from './html.js';
+
 /**
- * Sending email: links to confirm an address and to reset a forgotten password. On the live site it
- * goes through Resend (resend.com; RESEND_API_KEY and MAIL_FROM); in development the links are
- * written to the server's log instead.
+ * Sending email: links to confirm an address and to reset a forgotten password (and, to whoever looks
+ * after the game, how it's going: see ownerMail.ts). On the live site it goes through Resend
+ * (resend.com; RESEND_API_KEY and MAIL_FROM); in development emails are written to the server's log
+ * instead.
  */
 export interface Mail {
   to: string;
@@ -29,18 +32,19 @@ export const logMailer: Mailer = async (m) => {
   console.log(`[mail] to ${m.to}: ${m.subject}\n${m.text}\n`);
 };
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** How our emails look: a white card with what they say (HTML) in it. */
+export const mailCard = (body: string) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f3f0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
+<div style="max-width:460px;margin:0 auto;background:#fff;border-radius:14px;padding:28px">
+<p style="margin:0 0 18px;font-weight:700;font-size:18px">paper.irl</p>
+${body}
+</div></body></html>`;
 
 /** An email with one button: a few lines of text, then the link. */
 function linkMail(to: string, subject: string, lines: string[], button: string, url: string, after: string): Mail {
   const text = `${lines.join('\n\n')}\n\n${button}: ${url}\n\n${after}\n\n— paper.irl`;
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f3f0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
-<div style="max-width:460px;margin:0 auto;background:#fff;border-radius:14px;padding:28px">
-<p style="margin:0 0 18px;font-weight:700;font-size:18px">paper.irl</p>
-${lines.map((l) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${escape(l)}</p>`).join('')}
-<p style="margin:22px 0"><a href="${escape(url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${escape(button)}</a></p>
-<p style="margin:0;font-size:13px;line-height:1.5;color:#666">${escape(after)}</p>
-</div></body></html>`;
+  const html = mailCard(`${lines.map((l) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(l)}</p>`).join('')}
+<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(button)}</a></p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#666">${esc(after)}</p>`);
   return { to, subject, text, html };
 }
 

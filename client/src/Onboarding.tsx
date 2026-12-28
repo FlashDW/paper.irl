@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
+import { inviterIn } from '../../shared/links';
 import type { AuthResult, LoginProvider, ServerConfig } from '../../shared/protocol';
 import { api, type SignInProof } from './api';
 import { IconClose, Logo } from './icons';
@@ -273,9 +274,8 @@ export function Onboarding({
               <input
                 autoFocus
                 value={friend}
-                onChange={(e) => setFriend(e.target.value)}
+                onChange={(e) => setFriend(inviterIn(e.target.value))}
                 placeholder="Who invited you?"
-                maxLength={24}
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"

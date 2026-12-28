@@ -4,10 +4,17 @@ import { startupMark } from './startupLog';
 /**
  * The game as an iPhone app (Capacitor: these same pages, in an app). The app uses the phone's own
  * location, buzz and keep-awake, and talks to the live server (SERVER). Otherwise it runs in a web
- * browser, which is only for trying changes out (see `website` in server/config.ts). A build for the
- * app (vite --mode app) knows it is one, so what only a browser needs is left out of it.
+ * browser: as the website (viewOnly), or to try changes out (see `website` in server/config.ts). A
+ * build for the app (vite --mode app) knows it is one, so what only a browser needs is left out of it.
  */
 export const isApp = import.meta.env.MODE === 'app' || Capacitor.isNativePlatform();
+
+/**
+ * The game's website: the live map for anyone to look at. Playing takes the app, so there's no signing
+ * up or logging in here, your location isn't asked for, and nothing is saved in the browser. (The
+ * server says so in the page: see viewPage in server/site.ts.)
+ */
+export const viewOnly = !isApp && document.querySelector('meta[name="paperirl-view-only"]') !== null;
 
 /**
  * The game server's address: empty in a browser (the server that served the page), and the

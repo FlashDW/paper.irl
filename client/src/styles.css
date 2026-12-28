@@ -44,6 +44,8 @@ button:disabled { cursor: default; }
 /* Space around the globe when zoomed out (zoomed in, the flat map covers it all). */
 .map { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, #2a3350 0%, #161b2a 62%, #0e111a 100%); }
 
+.no-map { position: absolute; inset: 0; margin: auto; height: max-content; max-width: 320px; padding: 0 20px; text-align: center; font-size: 15px; line-height: 1.5; color: #fff; text-wrap: balance; }
+
 /* ---------- top bar ---------- */
 .topbar {
   position: absolute; top: calc(12px + var(--safe-t)); left: 12px; right: 12px;
@@ -528,10 +530,28 @@ button:disabled { cursor: default; }
 .guest-actions .primary { height: 40px; font-size: 14px; }
 .guest-actions .secondary { height: 40px; padding: 0 16px; border-radius: 12px; }
 .guest-bar .team-score { margin-top: 6px; }
+/* On the website */
+.guest-bar.view-only { width: min(640px, 100%); gap: 24px; padding: 14px 16px 14px 18px; }
+.guest-bar.view-only .team-score { margin-bottom: 0; }
+.guest-bar.view-only .guest-actions { flex-direction: column; }
+.guest-bar.view-only .secondary { display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: none; }
+@media (max-width: 720px) {
+  .guest-bar.view-only { gap: 12px; padding: 14px; }
+  .guest-bar.view-only .guest-actions { flex-direction: row-reverse; }
+  .guest-bar.view-only .team-score-labels { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 28px; }
+  .join-btn.wide-only { display: none; }
+}
 @media (max-width: 720px) {
   .guest-bar { flex-direction: column; align-items: stretch; gap: 10px; }
   .guest-actions > * { flex: 1; }
 }
+
+/* ---------- the website: where to get the app (GetApp.tsx) ---------- */
+.get-app-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.get-app { align-items: center; text-align: center; gap: 14px; }
+.get-app > p { margin: 0; text-wrap: balance; }
+.get-app > svg { box-shadow: 0 0 0 1px var(--line); }
+.get-app > img { border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
 
 /* ---------- how to play (Tutorial.tsx) ---------- */
 .topbar, .bottom, .dev, .status, .celebrate { transition: opacity 320ms ease; }

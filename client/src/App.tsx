@@ -61,7 +61,8 @@ import {
   type Walk,
 } from './trip';
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
-import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, isApp, keepScreenOn, SERVER, share } from './native';
+import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
+import { GetApp, GetAppButton } from './GetApp';
 import { ratingAsked, ratingDue } from './rating';
 import { startupMark } from './startupLog';
 import { howFar, plural } from './text';
@@ -99,14 +100,18 @@ const SCOPE_KEY = 'paperirl.scope';
 const PERIOD_KEY = 'paperirl.period';
 /** Set (for this visit) once a visitor closes the sign-up pop-up to look around first. */
 const BROWSING_KEY = 'paperirl.browsing';
+/** On the website, how long the map's credits stay open (OpenStreetMap asks for at least five seconds). */
+const CREDIT_MS = 8000;
 /** The scale ("1 pixel ≈ 15 m") shows from this zoom on. */
 const SCALE_MIN_ZOOM = 15.5;
-/** The leaderboard area last picked ("nearby" was the name of the neighbourhood board). */
+/** The leaderboard area last picked ("nearby" was the name of the neighbourhood board). The website starts with the world. */
 const savedScope = (): BoardScope => {
+  if (viewOnly) return 'world';
   const s = localStorage.getItem(SCOPE_KEY);
   return s === 'nearby' ? 'hood' : BOARD_SCOPES.includes(s as BoardScope) ? (s as BoardScope) : 'hood';
 };
 const savedPeriod = (): Period => {
+  if (viewOnly) return 'all';
   const p = localStorage.getItem(PERIOD_KEY);
   return PERIODS.includes(p as Period) ? (p as Period) : 'all';
 };
@@ -202,7 +207,11 @@ export function App() {
   const [outdated, setOutdated] = useState<{ storeUrl: string | null } | null>(null);
   const [token, setTok] = useState<string | null>(getToken());
   /** Visitors (no account on this device): which sign-up screen is open, if any. */
-  const [join, setJoin] = useState<null | 'create' | 'login'>(() => (sessionStorage.getItem(BROWSING_KEY) ? null : 'create'));
+  const [join, setJoin] = useState<null | 'create' | 'login'>(() => (viewOnly || sessionStorage.getItem(BROWSING_KEY) ? null : 'create'));
+  /** On the website: the pop-up with where to get the app is open. */
+  const [getApp, setGetApp] = useState(false);
+  /** The map can't be shown here at all. */
+  const [noMap, setNoMap] = useState(false);
   const closeJoin = useCallback(() => {
     setJoin(null);
     sessionStorage.setItem(BROWSING_KEY, '1');
@@ -342,7 +351,7 @@ export function App() {
   const inviteFriend = async () => {
     if (!me) return;
     try {
-      if (!(await invite(me.username, config?.app.storeUrl ?? null))) return;
+      if (!(await invite(me.username, config))) return;
       inviteOffer.close();
       setOffer(null);
     } catch {
@@ -533,8 +542,11 @@ export function App() {
     };
   }, [say]);
 
-  useEffect(() => localStorage.setItem(SCOPE_KEY, scope), [scope]);
-  useEffect(() => localStorage.setItem(PERIOD_KEY, period), [period]);
+  useEffect(() => {
+    if (viewOnly) return;
+    localStorage.setItem(SCOPE_KEY, scope);
+    localStorage.setItem(PERIOD_KEY, period);
+  }, [scope, period]);
 
   // ---- map ----
   useEffect(() => {
@@ -552,8 +564,21 @@ export function App() {
     });
     cm.current = m;
     (window as unknown as { __paperirl: CanvasMap }).__paperirl = m; // for browser tests
-    void m.init();
+    // The website opens on the whole globe, above the bar at the bottom, turned to the side the
+    // visitor's clock is set for (about where they are, without asking). The game flies to where you
+    // are once it knows.
+    const bar = document.querySelector('.guest-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+    const whole = {
+      toward: [-new Date().getTimezoneOffset() / 4, 25] as [number, number],
+      padding: { top: 64, bottom: window.innerHeight - bar + 12, left: 12, right: 12 },
+    };
+    m.init(viewOnly ? whole : undefined).catch((e: unknown) => {
+      console.error(e);
+      setNoMap(true);
+    });
+    const credit = viewOnly && setTimeout(() => m.closeCredit(), CREDIT_MS);
     return () => {
+      if (credit) clearTimeout(credit);
       m.destroy();
       cm.current = null;
     };
@@ -1173,6 +1198,7 @@ export function App() {
     const load = () => {
       let where: { x: number; y: number } | { area: string } | null = null;
       if (pickedId) where = { area: pickedId };
+      else if (viewOnly && scope !== 'world') return setBoardState('ready'); // (none until one is tapped on the map)
       else if (scope !== 'world') {
         const at = live.current.here ?? cm.current?.centerCell();
         if (!at) return;
@@ -1369,7 +1395,7 @@ export function App() {
     const m = cm.current;
     if (!m || replay || z < LIVE_MIN_ZOOM) return;
     const p = m.getPixel(cell.x, cell.y);
-    if (!getToken()) return say(p ? `Team ${TEAM_NAMES[p.team]}` : 'Not drawn yet. Sign up to draw it by going there.');
+    if (!getToken()) return say(p ? `Team ${TEAM_NAMES[p.team]}` : `Not drawn yet. ${viewOnly ? 'Get the app' : 'Sign up'} to draw it by going there.`);
     if (!p) return say('Not drawn yet. Go here while drawing to make it yours.');
     say(p.team === me?.team ? `Team ${TEAM_NAMES[p.team]} (your team)` : `Team ${TEAM_NAMES[p.team]}`);
   }
@@ -1453,6 +1479,11 @@ export function App() {
   return (
     <div className={`app${drawing ? ' is-drawing' : ''}${tour && !tourChrome ? ' touring' : ''}`}>
       <div ref={mapEl} className="map" />
+      {noMap && (
+        <p className="no-map">
+          {isApp ? 'The map can’t be shown right now. Close paper.irl and open it again.' : 'This browser can’t show the map. Try another one, or a newer version of it.'}
+        </p>
+      )}
 
       <header className="topbar">
         <div className="brand">
@@ -1464,10 +1495,15 @@ export function App() {
             <IconBoard />
             <span className="hide-md">Leaderboard</span>
           </button>
-          {!token && (
-            <button className="pill-btn join-btn" onClick={() => setJoin('create')}>
-              Sign up
-            </button>
+          {viewOnly ? (
+            // (On a phone there's one at the bottom, unless a panel covers it.)
+            <GetAppButton className={`pill-btn join-btn${panel ? '' : ' wide-only'}`} storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
+          ) : (
+            !token && (
+              <button className="pill-btn join-btn" onClick={() => setJoin('create')}>
+                Sign up
+              </button>
+            )
           )}
           {me && (
             <button
@@ -1581,6 +1617,26 @@ export function App() {
             <button className="icon-btn ghost" aria-label="Close time-lapse" onClick={stopReplay}>
               <IconClose />
             </button>
+          </div>
+        ) : viewOnly ? (
+          <div className="guest-bar view-only">
+            <div className="guest-text">
+              <b>You’re watching the live map</b>
+              <span className="muted">
+                Four teams are coloring in the real world. Zoom in on a glowing spot to see what’s been drawn, and get the app to
+                draw too.
+              </span>
+              {/* (Its room is kept until the numbers are in, so nothing moves.) */}
+              <div style={world ? undefined : { visibility: 'hidden' }}>
+                <TeamScore teams={world?.teams ?? { red: 0, blue: 0, green: 0, yellow: 0 }} />
+              </div>
+            </div>
+            <div className="guest-actions">
+              <GetAppButton className="primary" storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
+              <a className="secondary" href="/support">
+                How to play
+              </a>
+            </div>
           </div>
         ) : !token ? (
           <div className="guest-bar">
@@ -1828,8 +1884,7 @@ export function App() {
             signOut();
             say('Your account was deleted.', 'ok');
           }}
-          signIn={config?.signIn ?? null}
-          storeUrl={config?.app.storeUrl ?? null}
+          config={config}
           friendNews={friendNews}
           alerts={alerts}
           today={today}
@@ -1869,6 +1924,8 @@ export function App() {
           }}
         />
       )}
+
+      {getApp && config?.app.storeUrl && <GetApp storeUrl={config.app.storeUrl} onClose={() => setGetApp(false)} />}
 
       {!token && config && join && !resetLink && (
         <Onboarding

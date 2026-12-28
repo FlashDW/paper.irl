@@ -1,25 +1,34 @@
 import { useEffect, useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
-import { TEAM_NAMES, type Invites, type PlayerStats } from '../../shared/protocol';
+import { everyStore, inviterIn, joinLink } from '../../shared/links';
+import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig } from '../../shared/protocol';
 import { api } from './api';
 import { IconFriends, TeamDot } from './icons';
 import { canShare, SERVER, share } from './native';
 
 /**
- * Playing with friends: an invitation is a text with a link to the game and the player's username,
- * which the friend enters when they sign up. They join the player's team, and once they have drawn
- * INVITE_PIXELS pixels, both get FRIEND_XP.
+ * Playing with friends: an invitation is a text with the player's username, which the friend enters
+ * when they sign up, and a link to the player's own page on the game's website (server/invite.ts).
+ * The friend joins the player's team, and once they have drawn INVITE_PIXELS pixels, both get FRIEND_XP.
  */
 
-/** The text that goes to a friend. (The App Store link without a country: it opens everyone's own store.) */
-export const inviteText = (username: string, storeUrl: string | null) =>
+/** Where an invitation leads: without a website, right to the App Store (or whatever there is). */
+const inviteLink = (username: string, config: ServerConfig | null) =>
+  config?.site
+    ? joinLink(config.site, username)
+    : config?.app.storeUrl
+      ? everyStore(config.app.storeUrl)
+      : SERVER || location.origin;
+
+/** The text that goes to a friend. (Apps show the page a text ends with as a card.) */
+export const inviteText = (username: string, config: ServerConfig | null) =>
   `Join my team on paper.irl, the game where you color in the real world by moving around it! ` +
   `When you sign up, enter my username (${username}) and we both get ${FRIEND_XP} XP.\n` +
-  (storeUrl ?? (SERVER || location.origin)).replace(/^(https:\/\/apps\.apple\.com\/)[a-z]{2}\//, '$1');
+  inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
-export const invite = (username: string, storeUrl: string | null) =>
-  share({ title: 'Join my team on paper.irl', text: inviteText(username, storeUrl) });
+export const invite = (username: string, config: ServerConfig | null) =>
+  share({ title: 'Join my team on paper.irl', text: inviteText(username, config) });
 
 /** The card that offers it after drawing: until they have sent an invitation from it, or closed it. */
 const OFFER_KEY = 'paperirl.invite';
@@ -32,14 +41,14 @@ export const inviteOffer = {
 export function FriendsCard({
   me,
   token,
-  storeUrl,
+  config,
   version,
   onOpenPlayer,
   say,
 }: {
   me: PlayerStats;
   token: string;
-  storeUrl: string | null;
+  config: ServerConfig | null;
   /** Goes up when there is news about them. */
   version: number;
   onOpenPlayer: (username: string) => void;
@@ -87,7 +96,7 @@ export function FriendsCard({
           </span>
         </span>
         {canShare && (
-          <button className="resume-btn" onClick={() => void invite(me.username, storeUrl).catch(() => say('Couldn’t open the share sheet. Try again.', 'error'))}>
+          <button className="resume-btn" onClick={() => void invite(me.username, config).catch(() => say('Couldn’t open the share sheet. Try again.', 'error'))}>
             Invite
           </button>
         )}
@@ -126,9 +135,8 @@ export function FriendsCard({
                 id="friend-name"
                 autoFocus
                 value={friend}
-                onChange={(e) => setFriend(e.target.value)}
+                onChange={(e) => setFriend(inviterIn(e.target.value))}
                 placeholder="Friend’s username"
-                maxLength={24}
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"

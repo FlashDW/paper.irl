@@ -59,7 +59,8 @@ const app = createApp({
   push,
   hoodProvider: config.neighbourhoods ? overpassProvider() : null,
   ...(config.places && (({ place, shape }) => ({ placeProvider: place, shapeProvider: shape }))(nominatim())),
-  staticDir: config.website ? 'dist' : undefined,
+  staticDir: config.website === 'off' ? undefined : 'dist',
+  viewOnly: config.website === 'view',
 });
 const port = await app.listen();
 console.log(
@@ -77,9 +78,17 @@ console.log(
         ? 'off (set PUBLIC_URL, for the links in emails)'
         : 'off (set RESEND_API_KEY and MAIL_FROM)'
   }; in the iPhone app: Google ${config.googleIosClientId ? 'on' : 'off'}, Apple ${appleAccess ? 'on' : 'off'}` +
-    (config.website ? `; in a browser: Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}` : ''),
+    (config.website === 'on' ? `; in a browser: Google ${config.googleClientId ? 'on' : 'off'}, Apple ${config.appleClientId ? 'on' : 'off'}` : ''),
 );
-if (config.isProd && !config.website) console.log("Playing in a web browser is off: paper.irl is an iPhone app (WEBSITE=on turns it on).");
+console.log(
+  `In a web browser: ${
+    config.website === 'on'
+      ? 'the game, to play'
+      : config.website === 'view'
+        ? 'the live map, to look at (playing takes the iPhone app)'
+        : 'a page that says paper.irl is an iPhone app'
+  }`,
+);
 if (config.googleIosClientId && !config.googleIosClientId.endsWith('.apps.googleusercontent.com')) {
   console.warn('GOOGLE_IOS_CLIENT_ID should end in .apps.googleusercontent.com: Google sign-in in the app may not work.');
 }
@@ -117,6 +126,20 @@ const testers = config.locationTesters?.map((u) => u.trim()).filter(Boolean) ?? 
 if (testers.length) console.log(`Setting the location by hand is allowed for: ${testers.join(', ')}`);
 const admins = config.admins?.map((u) => u.trim()).filter(Boolean) ?? [`${OWNER.username} (the owner's account)`];
 if (admins.length) console.log(`Looking after the game (reports, renaming, removing players): ${admins.join(', ')}`);
+const mailTo = app.ownerMailTo();
+console.log(
+  `Emails about the game (a summary every week, and when a player is reported): ${
+    mailTo === 'account'
+      ? 'on, to the confirmed email of whoever looks after it'
+      : mailTo === 'contact'
+        ? 'on, to CONTACT_EMAIL (nobody who looks after it has a confirmed email)'
+        : !config.ownerEmails
+          ? 'off (OWNER_EMAILS=off)'
+          : mailer
+            ? 'off (nobody who looks after it has a confirmed email, and CONTACT_EMAIL is not set)'
+            : 'off (email is off)'
+  }`,
+);
 if (config.listPlayers) {
   const all = app.store.newestPlayers(200);
   console.log(`Players, the newest first (LIST_PLAYERS is on): ${all.length}${all.length === 200 ? ' shown' : ''}`);

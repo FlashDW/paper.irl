@@ -3,37 +3,18 @@
  * playing fair, no offensive names or drawing), and what happens to accounts that break them.
  * Served by the server like the privacy policy (see privacy.ts).
  */
+import { esc } from './html.js';
+import { articlePage, type Site } from './pages.js';
 
 const UPDATED = 'December 18, 2026';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-export function termsPage({ contact }: { contact?: string }): string {
+export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
   const reach = contact
     ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
     : 'contact the person who runs this game';
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terms of use · paper.irl</title>
-<style>
-  :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; }
-  body { margin: 0; background: #f4f4f3; }
-  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; line-height: 1.6; font-size: 16px; }
-  h1 { font-size: 28px; letter-spacing: -0.01em; margin: 8px 0 4px; }
-  h2 { font-size: 18px; margin: 32px 0 6px; }
-  p, li { color: #333; }
-  ul { padding-left: 20px; }
-  li { margin: 6px 0; }
-  .updated { color: #777; margin: 0 0 24px; font-size: 14px; }
-  a { color: #141414; text-underline-offset: 3px; }
-</style>
-</head>
-<body>
-<main>
-<h1>Terms of use</h1>
+  return articlePage(
+    { ...site, title: 'Terms of use · paper.irl', about: 'The rules of paper.irl: staying safe, playing fair, and being kind.', path: '/terms' },
+    `<h1>Terms of use</h1>
 <p class="updated">Last updated ${UPDATED}</p>
 
 <p>paper.irl is a game played outdoors: you color the map for your team by walking, running or
@@ -81,8 +62,6 @@ run paper.irl are not liable for any loss or harm from using it.</p>
 
 <h2>Changes</h2>
 <p>If these terms change, this page is updated and the date at the top changes with it. Playing
-after a change means you accept the new terms.</p>
-</main>
-</body>
-</html>`;
+after a change means you accept the new terms.</p>`,
+  );
 }

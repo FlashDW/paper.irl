@@ -43,6 +43,8 @@ const BRUSH_MIN_ZOOM = 15.5;
 const HOME_ZOOM = 17.5;
 /** As far out as the map goes: a globe about 115 px across. */
 const MIN_ZOOM = -0.5;
+/** How wide the map's camera sees, up and down, in degrees (MapLibre's own). */
+const MAP_FOV = 36.87;
 /** From here in, the globe has flattened into the flat map (MapLibre's 'globe' projection). */
 const FLAT_ZOOM = 12;
 /** The trail highlight shows from this zoom on. */
@@ -263,8 +265,17 @@ export class CanvasMap {
     this.credit = new AttributionControl({ compact: true });
     (this.creditTo ?? this.container).append(this.credit.onAdd(this.map));
   }
+  /** Closes it, to its small (i). (It does so by itself when you drag the map.) */
+  closeCredit() {
+    const open = (this.creditTo ?? this.container).querySelector('.maplibregl-compact-show .maplibregl-ctrl-attrib-button');
+    if (open instanceof HTMLElement) open.click();
+  }
 
-  async init(center?: [number, number], zoom?: number) {
+  /**
+   * Puts the map on the page. With `whole`, it opens on the whole globe, turned toward a place, in the
+   * part of the screen that is free (`padding`: how much of each side isn't).
+   */
+  async init(whole?: { toward: [number, number]; padding: Pad }) {
     const style = await loadStyle();
     startupMark(style === BLANK_STYLE ? 'map style not reached (blank map)' : 'map style loaded');
     if (this.destroyed) return;
@@ -274,8 +285,8 @@ export class CanvasMap {
       // in space (the .map background).
       style: { ...style, projection: { type: 'globe' } },
       transformConstrain: (lngLat, zoom) => this.constrain(lngLat, zoom),
-      center: center ?? [10, 30],
-      zoom: zoom ?? 1.6,
+      center: whole?.toward ?? [10, 30],
+      zoom: whole ? this.globeZoom(whole.padding, whole.toward[1]) : 1.6,
       minZoom: MIN_ZOOM,
       maxZoom: this.level - 1.5, // one pixel ≈ 180 screen px at max zoom
       attributionControl: false, // see addCredit
@@ -285,6 +296,7 @@ export class CanvasMap {
       fadeDuration: 0,
       renderWorldCopies: false, // one world: keeps chunk maths simple at the antimeridian
     });
+    if (whole) this.map.setPadding(whole.padding);
     this.addCredit();
     this.map.touchZoomRotate.disableRotation();
     this.map.keyboard.disableRotation();
@@ -1131,18 +1143,22 @@ export class CanvasMap {
     if (!this.ready) return;
     this.beforeWorld ??= { center: this.map.getCenter().toArray(), zoom: this.map.getZoom(), padding: this.padding() };
     const [lng, lat] = toward ?? this.map.getCenter().toArray();
-    const { w, h } = this.screen();
     const padding = this.panelPadding();
+    this.map.flyTo({ center: [lng, lat], zoom: this.globeZoom(padding, lat), bearing: 0, padding, duration: 1200, essential: true });
+  }
+
+  /** The zoom at which the globe, with this latitude in the middle, just fits in the part of the screen `padding` leaves. */
+  private globeZoom(padding: Pad, lat: number): number {
+    const { w, h } = this.screen();
     const free = Math.min(w - padding.left - padding.right, h - padding.top - padding.bottom);
     // Seen from the camera, `c` px from the globe's near side, a globe of radius R looks only
     // r = c·R / √(c² + 2cR) wide: so R for the r that fills the free part.
     const r = Math.max(30, free * 0.47);
-    const c = (0.5 * h) / Math.tan((this.map.getVerticalFieldOfView() * Math.PI) / 360);
+    const c = (0.5 * h) / Math.tan(((this.map?.getVerticalFieldOfView() ?? MAP_FOV) * Math.PI) / 360);
     const radius = (r * r + r * Math.sqrt(r * r + c * c)) / c;
     // MapLibre's globe is 512·2^zoom / (π·cos lat) px across, lat being the latitude in the middle.
     const cos = Math.cos((Math.min(85, Math.abs(lat)) * Math.PI) / 180);
-    const zoom = Math.max(MIN_ZOOM, Math.log2((2 * radius * Math.PI * cos) / 512));
-    this.map.flyTo({ center: [lng, lat], zoom, bearing: 0, padding, duration: 1200, essential: true });
+    return Math.max(MIN_ZOOM, Math.log2((2 * radius * Math.PI * cos) / 512));
   }
 
   /**

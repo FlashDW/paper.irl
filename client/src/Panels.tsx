@@ -21,7 +21,7 @@ import { IconClose, IconHelp, TeamDot } from './icons';
 import { AchievementList, LevelCard, levelLine, StreakCard } from './Levels';
 import { SignInButton } from './SignInButtons';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
-import { SERVER } from './native';
+import { SERVER, viewOnly } from './native';
 
 const fmt = (n: number) => n.toLocaleString();
 
@@ -87,9 +87,15 @@ export function TeamScore({ teams }: { teams: Record<Team, number> }) {
   );
 }
 
+// (On the website, only the big ones: it doesn't know where you are, and doesn't show strangers who
+// draws in which neighbourhood.)
 const SCOPE_TABS: { id: BoardScope; label: string }[] = [
-  { id: 'hood', label: 'Local' },
-  { id: 'city', label: 'City' },
+  ...(viewOnly
+    ? []
+    : ([
+        { id: 'hood', label: 'Local' },
+        { id: 'city', label: 'City' },
+      ] as const)),
   { id: 'country', label: 'Country' },
   { id: 'world', label: 'World' },
 ];
@@ -211,7 +217,7 @@ export function LeaderboardPanel({
           </button>
         ))}
       </div>
-      {scope !== 'world' && (
+      {scope !== 'world' && (picked || !viewOnly) && (
         <div className="area-name">
           <AreaLine scope={scope} board={board} state={state} />
           {(board?.area?.id || picked) && (
@@ -221,7 +227,7 @@ export function LeaderboardPanel({
                   Show on map
                 </button>
               )}
-              {picked && (
+              {picked && !viewOnly && (
                 <button className="link small-link" onClick={onBackToMine}>
                   Back to your {AREA_WORD[scope]}
                 </button>
@@ -231,11 +237,13 @@ export function LeaderboardPanel({
         </div>
       )}
       {board && <TeamScore teams={board.teams} />}
-      <p className="muted small">
-        {period === 'all'
-          ? 'Pixels each player holds right now: ones they drew that no other team has drawn over since.'
-          : `Pixels each player still holds that they drew ${when}.`}
-      </p>
+      {(board || state === 'loading' || !viewOnly) && (
+        <p className="muted small">
+          {period === 'all'
+            ? 'Pixels each player holds right now: ones they drew that no other team has drawn over since.'
+            : `Pixels each player still holds that they drew ${when}.`}
+        </p>
+      )}
       <ol className={`board${state === 'loading' && board ? ' stale' : ''}`}>
         {!board && state === 'loading' && <li className="empty muted">Loading…</li>}
         {board && rows.length === 0 && (
@@ -259,6 +267,7 @@ export function LeaderboardPanel({
         <p className="muted small map-hint">
           {mapNote ?? `Tap any ${AREA_WORD[scope]} on the map to see its leaderboard.`}
           {!mapNote && ' Each is colored by the team with the most pixels there.'}
+          {viewOnly && ' The app also has leaderboards for cities and neighborhoods.'}
         </p>
       )}
       {scope !== 'world' && mapStatus && (
@@ -1038,8 +1047,7 @@ export function ProfilePanel({
   onClose,
   onSignOut,
   onDeleted,
-  signIn,
-  storeUrl,
+  config,
   friendNews,
   alerts,
   today,
@@ -1056,10 +1064,8 @@ export function ProfilePanel({
   onSignOut: () => void;
   /** Your account was deleted. */
   onDeleted: () => void;
-  /** The ways to log in this server offers. */
-  signIn: ServerConfig['signIn'] | null;
-  /** The app's page on the App Store, for inviting friends. */
-  storeUrl: string | null;
+  /** What the server says about itself: the ways to log in, and where to invite friends to. */
+  config: ServerConfig | null;
   /** Goes up when there is news about friends you invited. */
   friendNews: number;
   /** Alerts on this phone. */
@@ -1123,7 +1129,7 @@ export function ProfilePanel({
             typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
           )}
           {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
-          {isMe && me && token && <FriendsCard me={me} token={token} storeUrl={storeUrl} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
+          {isMe && me && token && <FriendsCard me={me} token={token} config={config} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{fmt(s.owned)}</span>
@@ -1139,7 +1145,7 @@ export function ProfilePanel({
             )}
           </div>
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
-          {!isMe && (
+          {!isMe && !viewOnly && (
             <PlayerActions key={`actions:${s.username}`} username={s.username} token={token} blocked={blocked} onReported={() => setReported((n) => n + 1)} />
           )}
           {!isMe && token && me?.isAdmin && (
@@ -1173,7 +1179,7 @@ export function ProfilePanel({
           {isMe && token && (
             <div className="account">
               {alerts.available && <AlertSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
-              {me?.account && <LoginMethods token={token} account={me.account} signIn={signIn} onAccount={onAccount} />}
+              {me?.account && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
               <button className="link danger" onClick={onSignOut}>Log out on this device</button>
               {me?.account && (
                 <DeleteAccount token={token} username={me.username} hasPassword={me.account.hasPassword} onDeleted={onDeleted} />

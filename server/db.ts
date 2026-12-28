@@ -104,10 +104,10 @@ const SCHEMA_VERSION = 5;
  */
 export const MAP_RESET = 2;
 /** What a map reset erases. */
-const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts'];
+const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -241,7 +241,8 @@ const SCHEMA = `
     geometry   TEXT,
     fetched_at INTEGER NOT NULL
   );
-  -- Settings of the game itself, such as 'map_reset': the last MAP_RESET done.
+  -- Settings of the game itself, such as 'map_reset': the last MAP_RESET done; and what the emails to
+  -- its owner have told so far (see ownerMail.ts).
   CREATE TABLE IF NOT EXISTS game_state (
     key   TEXT PRIMARY KEY,
     value INTEGER NOT NULL
@@ -282,6 +283,12 @@ const SCHEMA = `
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (player_id, reporter_id)
   ) WITHOUT ROWID;
+  -- The pixels each player had ever drawn when the week in the owner's weekly summary began: what
+  -- they draw in it is what they have more.
+  CREATE TABLE IF NOT EXISTS week_start (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id),
+    painted   INTEGER NOT NULL
+  );
   -- Links sent by email, to confirm an address or reset a password. 'token' holds the SHA-256 of the
   -- link's secret, never the secret; each works once, until 'expires_at'.
   CREATE TABLE IF NOT EXISTS email_links (
@@ -480,6 +487,18 @@ export class Store {
                   FROM reports r JOIN players p ON p.id = r.player_id JOIN players q ON q.id = r.reporter_id
                   ORDER BY r.created_at DESC LIMIT ?`),
       dropReports: p('DELETE FROM reports WHERE player_id = ?'),
+      reportsAfter: p(`SELECT p.username AS player, p.team, q.username AS reporter, r.reason, r.note, r.created_at AS at
+                       FROM reports r JOIN players p ON p.id = r.player_id JOIN players q ON q.id = r.reporter_id
+                       WHERE r.created_at > ? ORDER BY r.created_at`),
+      reported: p('SELECT COUNT(DISTINCT player_id) AS n FROM reports'),
+      state: p('SELECT value FROM game_state WHERE key = ?'),
+      setState: p('INSERT INTO game_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
+      joinedAfter: p('SELECT username, team FROM players WHERE created_at > ? ORDER BY id'),
+      painted: p(`SELECT g.player_id AS id, pl.username, pl.team, g.value AS ever, MAX(0, g.value - COALESCE(w.painted, 0)) AS n
+                  FROM progress g JOIN players pl ON pl.id = g.player_id LEFT JOIN week_start w ON w.player_id = g.player_id
+                  WHERE g.stat = 'painted' ORDER BY n DESC, pl.username`),
+      clearWeek: p('DELETE FROM week_start'),
+      startWeek: p('INSERT INTO week_start (player_id, painted) SELECT id, ? FROM players WHERE id = ?'),
       emailOf: p('SELECT email FROM emails WHERE player_id = ?'),
       playerByEmail: p('SELECT pl.id, pl.username, pl.team FROM emails e JOIN players pl ON pl.id = e.player_id WHERE e.email = ?'),
       setEmail: p(`INSERT INTO emails (player_id, email, confirmed_at) VALUES (?, ?, ?)
@@ -954,6 +973,49 @@ export class Store {
   /** Forgets the reports about a player (looked at, and nothing to do). */
   dismissReports(playerId: number) {
     this.q.dropReports.run(playerId);
+  }
+
+  /** The reports made after a moment (ms), the oldest first. */
+  reportsAfter(at: number): ReportRow[] {
+    return this.q.reportsAfter.all(at) as unknown as ReportRow[];
+  }
+
+  /** How many players there are reports about. */
+  reportedPlayers(): number {
+    return (this.q.reported.get() as { n: number }).n;
+  }
+
+  // ---------- the owner's weekly summary (see ownerMail.ts) ----------
+  /** One of the game's own settings (see game_state). */
+  state(key: string): number | undefined {
+    return (this.q.state.get(key) as { value: number } | undefined)?.value;
+  }
+
+  setState(key: string, value: number) {
+    this.q.setState.run(key, Math.round(value));
+  }
+
+  /** The players who joined after a moment (ms), in the order they did. */
+  joinedAfter(at: number) {
+    return this.q.joinedAfter.all(at) as { username: string; team: Team }[];
+  }
+
+  /** The pixels everyone has drawn, `ever` and since startWeek (`n`), the most of those first. */
+  painted() {
+    return this.q.painted.all() as { id: number; username: string; team: Team; ever: number; n: number }[];
+  }
+
+  /** A new week begins: what players draw in it is what they have more than this. */
+  startWeek(painted: { id: number; ever: number }[]) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.q.clearWeek.run();
+      for (const p of painted) this.q.startWeek.run(p.ever, p.id); // (not for an account deleted meanwhile)
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
   }
 
   /** When the account was made (ms; Infinity if there is no such account). */

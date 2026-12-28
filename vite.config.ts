@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
       '/privacy': target,
       '/terms': target,
       '/support': target,
+      '/join': target,
       '/socket.io': { target, ws: true },
     },
   },

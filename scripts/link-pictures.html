@@ -1,0 +1,256 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- The picture that links to the website show: an invented town where a loop has just been closed, and
+     is filling in. Made into site/*.jpg by link-pictures.mjs; ?team=red is an invitation to that team. -->
+<style>
+  @font-face { font-family: Inter; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #shade { position: absolute; inset: 0; }
+  #words { position: absolute; left: 64px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; font-family: Inter; }
+  #brand { display: flex; align-items: center; gap: 20px; margin-bottom: 30px; font-size: 52px; font-weight: 700; letter-spacing: -0.025em; }
+  #brand svg { width: 68px; height: 68px; border-radius: 15px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); }
+  h1 { margin: 0; font-size: 104px; line-height: 1.02; font-weight: 800; letter-spacing: -0.012em; white-space: pre-line; }
+</style>
+<div id="shade"></div>
+<div id="words">
+  <div id="brand">
+    <svg viewBox="0 0 3 3" shape-rendering="crispEdges"><rect width="3" height="3" fill="#fff" /><rect width="1" height="1" fill="#e53935" /><rect x="1" y="1" width="1" height="1" fill="#141414" /><rect x="2" y="2" width="1" height="1" fill="#1e6fe5" /><rect x="2" width="1" height="1" fill="#f2c200" /><rect y="2" width="1" height="1" fill="#2e9d48" /></svg>
+    paper.irl
+  </div>
+  <h1></h1>
+</div>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+  const invite = new URLSearchParams(location.search).get('team');
+  const ours = invite ?? 'blue';
+  const COLORS = { blue: '#1e6fe5', red: '#e53935', green: '#2e9d48', yellow: '#f2c200' };
+  const LIGHT = { blue: '#6cc4ff', red: '#ffb0a3', green: '#9be8a8', yellow: '#fff0a0' }[ours];
+  // The scene is laid out for blue closing the loop: for another team, the two change places.
+  [COLORS.blue, COLORS[ours]] = [COLORS[ours], COLORS.blue];
+
+  // ---- the words, on a wash of our color (or white) ----
+  const shade = invite ? { red: '214,46,42', blue: '24,98,214', green: '36,140,62', yellow: '242,194,0' }[ours] : '255,255,255';
+  const solid = invite ? [0.97, 0.93, 0.55] : [0.97, 0.94, 0.62];
+  document.getElementById('shade').style.background =
+    `linear-gradient(96deg, rgba(${shade},${solid[0]}) 0%, rgba(${shade},${solid[1]}) 30%, rgba(${shade},${solid[2]}) 46%, rgba(${shade},0) 64%)`;
+  document.getElementById('words').style.color = !invite ? '#141414' : ours === 'yellow' ? '#3a2e00' : '#fff';
+  document.querySelector('h1').textContent = invite ? `Join me on\nTeam ${ours[0].toUpperCase()}${ours.slice(1)}` : 'Color in the\nreal world';
+
+  // ---- who holds what: cells, x to the right and z toward us, (0, 0) in the middle ----
+  const X = 100, Z0 = -95, Z1 = 62;
+  let seed = 7;
+  const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const key = (x, z) => `${x},${z}`;
+  const land = new Map();
+  const within = (shape, x, z) => {
+    let inside = false;
+    for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
+      const [ax, az] = shape[i], [bx, bz] = shape[j];
+      if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+    }
+    return inside;
+  };
+  /** Edges step like drawn trails do: a few cells in or out, every three cells. */
+  const jitter = (n) => (v) => {
+    const h = Math.sin(Math.floor(v / 3) * 127.1 + n * 311.7) * 43758.5453;
+    return Math.round((h - Math.floor(h) - 0.5) * 2.6);
+  };
+  const area = (n, team, shape) => {
+    const jx = jitter(n), jz = jitter(n + 9);
+    for (let x = -X; x <= X; x++) for (let z = Z0; z <= Z1; z++) if (within(shape, x + 0.5 + jx(z), z + 0.5 + jz(x))) land.set(key(x, z), team);
+  };
+  if (!invite) {
+    // (An invitation's words go on its team's color alone.)
+    area(1, 'yellow', [[-100, -95], [-26, -95], [-22, -50], [-34, -27], [-62, -21], [-100, -27]]);
+    area(6, 'green', [[-62, -62], [-30, -58], [-27, -40], [-44, -34]]);
+    area(5, 'red', [[-100, 2], [-72, 0], [-60, 20], [-64, 62], [-100, 62]]);
+  }
+  area(2, 'red', [[4, -95], [54, -95], [52, -48], [40, -29], [20, -27], [8, -42]]);
+  area(3, 'green', [[62, -70], [100, -76], [100, 0], [66, -3], [50, -20]]);
+  area(4, 'yellow', [[46, 22], [100, 10], [100, 62], [30, 62], [33, 38]]);
+  area(7, 'blue', [[-50, -8], [-25, -13], [-20, 2], [-13, 14], [-13, 30], [-22, 46], [-42, 46], [-54, 22]]);
+
+  // The trail that leaves our land and comes back to it.
+  const trail = [];
+  {
+    const corners = [[-30, -6], [-16, -11], [-9, -18], [3, -21], [15, -19], [24, -15], [28, -7], [26, 0], [31, 6], [27, 13], [16, 16], [6, 14], [-3, 18], [-20, 17]];
+    trail.push(corners[0]);
+    for (let i = 1; i < corners.length; i++) {
+      const [x, z] = corners[i - 1], [dx, dz] = [corners[i][0] - x, corners[i][1] - z], n = Math.max(Math.abs(dx), Math.abs(dz));
+      for (let k = 1; k <= n; k++) {
+        const at = [Math.round(x + (dx * k) / n), Math.round(z + (dz * k) / n)], last = trail.at(-1);
+        if (last[0] !== at[0] && last[1] !== at[1]) trail.push([at[0], last[1]]);
+        trail.push(at);
+      }
+    }
+  }
+  const onTrail = new Set(trail.map(([x, z]) => key(x, z)));
+  const you = [-12, 17];
+  // What it encloses: whatever can't be reached from a corner of the town.
+  const enclosed = [];
+  {
+    const open = (x, z) => !onTrail.has(key(x, z)) && land.get(key(x, z)) !== 'blue';
+    const seen = new Set([key(-X, Z0)]), next = [[-X, Z0]];
+    while (next.length) {
+      const [x, z] = next.pop();
+      for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+        if (a < -X || a > X || b < Z0 || b > Z1 || seen.has(key(a, b)) || !open(a, b)) continue;
+        seen.add(key(a, b));
+        next.push([a, b]);
+      }
+    }
+    for (let x = -40; x <= 40; x++) for (let z = -40; z <= 40; z++) if (open(x, z) && !seen.has(key(x, z))) enclosed.push([x, z]);
+  }
+
+  // ---- light and camera ----
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(2);
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#eef0f2');
+  scene.fog = new THREE.Fog(scene.background, 190, 420);
+  const camera = new THREE.PerspectiveCamera(33, innerWidth / innerHeight, 1, 600);
+  camera.position.set(-24.5, 62, 84);
+  camera.lookAt(-22, 0, 1);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#cfd6e4', 2.15));
+  const sun = new THREE.DirectionalLight('#fff6e6', 1.75);
+  sun.position.set(-70, 95, 34);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(8192, 8192);
+  Object.assign(sun.shadow.camera, { left: -125, right: 125, top: 100, bottom: -100, near: 1, far: 320 });
+  Object.assign(sun.shadow, { bias: -0.0004, normalBias: 0.04, radius: 5 });
+  scene.add(sun);
+
+  // ---- the ground: a map of the town ----
+  {
+    const px = 20, c = document.createElement('canvas');
+    c.width = X * 2 * px;
+    c.height = (Z1 - Z0) * px;
+    const g = c.getContext('2d');
+    g.scale(px, px);
+    g.translate(X, -Z0);
+    const oval = (color, ...at) => { g.fillStyle = color; g.beginPath(); g.ellipse(...at, 0, 7); g.fill(); };
+    g.fillStyle = '#e3e7e9';
+    g.fillRect(-X, Z0, 2 * X, Z1 - Z0);
+    oval('#d3e4d2', 70, -52, 30, 20, 0);
+    g.save();
+    g.rotate(-0.12);
+    g.strokeStyle = '#ffffff';
+    g.lineCap = 'round';
+    const street = (wide, ...at) => { g.lineWidth = wide ? 2.1 : 0.95; g.beginPath(); g.moveTo(at[0], at[1]); g.lineTo(at[2], at[3]); g.stroke(); };
+    for (let i = -16; i <= 16; i++) street(i % 4 === 0, i * 11, -130, i * 11, 100);
+    for (let i = -20; i <= 14; i++) street(i % 5 === 0, -130, i * 7.5, 130, i * 7.5);
+    g.restore();
+    oval('#d3e4d2', 6, 2, 30, 26, 0.2); // (a park: paths instead of streets)
+    g.strokeStyle = '#f8faf7';
+    g.lineWidth = 0.8;
+    for (const p of [[[-16, 14], [-4, 6], [4, 10], [20, 0], [26, -12]], [[-8, -16], [2, -8], [0, 4], [10, 18]]]) {
+      g.beginPath();
+      g.moveTo(...p[0]);
+      for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(...p[i], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+      g.lineTo(...p.at(-1));
+      g.stroke();
+    }
+    oval('#b4d3e6', 12, -7, 7.5, 4.6, -0.3);
+    g.beginPath(); // a river
+    g.moveTo(-20, -95);
+    g.bezierCurveTo(-8, -70, -34, -60, -28, -40);
+    g.lineTo(-22, -40);
+    g.bezierCurveTo(-28, -60, 0, -70, -10, -95);
+    g.fill();
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 16;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2 * X, Z1 - Z0), new THREE.MeshLambertMaterial({ map }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.z = (Z0 + Z1) / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+  }
+
+  // ---- the pixels, as blocks ----
+  const HEIGHT = 1.5;
+  const shades = (hex, by) => {
+    const c = new THREE.Color(hex), hsl = {};
+    c.getHSL(hsl);
+    return c.setHSL(hsl.h, hsl.s, Math.min(1, hsl.l + by));
+  };
+  const blocks = [];
+  const block = (x, z, color, more = {}) => blocks.push({ x, z, color, up: 0, size: 1, tilt: 0, ...more });
+  for (const [k, team] of land) if (!onTrail.has(k)) block(...k.split(',').map(Number), shades(COLORS[team], (rand() - 0.5) * 0.022));
+  for (const [x, z] of trail) block(x, z, shades(COLORS.blue, 0.02));
+  // The loop filling in, from where it was closed: its front is still in the air, with sparks.
+  const sparks = [];
+  const front = Math.max(...enclosed.map(([x, z]) => Math.hypot(x - you[0], z - you[1]))) * 0.6;
+  for (const [x, z] of enclosed) {
+    const t = (front - Math.hypot(x - you[0], z - you[1])) / 11 + (rand() - 0.5) * 0.32;
+    if (t <= 0) continue;
+    if (t >= 1) {
+      block(x, z, shades(COLORS.blue, (rand() - 0.5) * 0.022));
+      continue;
+    }
+    const jump = Math.sin(Math.PI * t);
+    const color = new THREE.Color(COLORS.blue).lerp(new THREE.Color(LIGHT), 0.1 + 0.85 * (1 - t));
+    block(x, z, color, { up: jump * (2.4 + rand() * 3.6), size: Math.min(1, 0.35 + t * 0.9), tilt: (rand() - 0.5) * jump * 0.9 });
+    if (rand() < 0.16) sparks.push([x, 3.5 + jump * 5 + rand() * 4, z, 0.13 + rand() * 0.26]);
+  }
+  const place = new THREE.Object3D();
+  const instances = (geometry, list, each) => {
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ color: '#fff' }), list.length);
+    list.forEach((b, i) => {
+      place.rotation.set(0, 0, 0);
+      place.scale.set(1, 1, 1);
+      mesh.setColorAt(i, each(b));
+      place.updateMatrix();
+      mesh.setMatrixAt(i, place.matrix);
+    });
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  };
+  instances(new RoundedBoxGeometry(0.955, 1, 0.955, 2, 0.07), blocks, (b) => {
+    const h = HEIGHT * b.size;
+    place.position.set(b.x + 0.5, b.up + h / 2, b.z + 0.5);
+    place.scale.set(b.size, h, b.size);
+    place.rotation.set(b.tilt, b.tilt * 0.6, b.tilt * 0.8);
+    return b.color;
+  }).castShadow = true;
+  // Under those with others all round, darker ones that touch: no ground shows between them.
+  const flat = new Set(blocks.filter((b) => !b.up && b.size === 1).map((b) => key(b.x, b.z)));
+  const walledIn = blocks.filter((b) => !b.up && b.size === 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, c]) => flat.has(key(b.x + a, b.z + c))));
+  instances(new THREE.BoxGeometry(1.02, HEIGHT * 0.94, 1.02), walledIn, (b) => {
+    place.position.set(b.x + 0.5, HEIGHT * 0.47, b.z + 0.5);
+    return b.color.clone().multiplyScalar(0.72);
+  });
+  const glow = new THREE.MeshBasicMaterial({ color: '#fff', fog: false });
+  for (const [x, y, z, r] of sparks) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), glow);
+    s.position.set(x + 0.5, y, z + 0.5);
+    scene.add(s);
+  }
+
+  // ---- you: the game's dot, where the loop was closed ----
+  {
+    const R = 2.9, dot = new THREE.Group();
+    const part = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.y = y; m.castShadow = y > 0.5; dot.add(m); return m; };
+    part(new THREE.CircleGeometry(R * 1.55, 64), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.4, depthWrite: false }), 0.06).rotation.x = -Math.PI / 2;
+    part(new THREE.CylinderGeometry(R, R, 0.7, 64), new THREE.MeshLambertMaterial({ color: '#fff' }), 0.55);
+    part(new THREE.SphereGeometry(R * 0.74, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: COLORS.blue }), 0.9).scale.y = 0.62;
+    dot.position.set(you[0] + 0.5, HEIGHT, you[1] + 0.5);
+    scene.add(dot);
+  }
+  renderer.render(scene, camera);
+  await document.fonts.load('800 104px Inter');
+  await document.fonts.ready;
+  window.done = true;
+</script>

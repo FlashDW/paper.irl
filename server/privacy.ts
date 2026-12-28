@@ -3,45 +3,29 @@
  * Served by the server (not the built client) so it works on its own, and so it can name the
  * contact address set in CONTACT_EMAIL. Keep it true to what the code does when that changes.
  */
+import { esc } from './html.js';
+import { articlePage, type Site } from './pages.js';
 
-const UPDATED = 'December 26, 2026';
+const UPDATED = 'December 28, 2026';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** `alerts`: this server can send alerts (land taken, a streak about to end). */
-export function privacyPage({ contact, alerts = false }: { contact?: string; alerts?: boolean }): string {
+/**
+ * `alerts`: this server can send alerts (land taken, a streak about to end). `ownerMail`: it emails
+ * whoever looks after the game about reports, and a summary every week.
+ */
+export function privacyPage({ contact, alerts = false, ownerMail = false, ...site }: Site & { contact?: string; alerts?: boolean; ownerMail?: boolean }): string {
   const reach = contact
     ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
     : 'contact the person who runs this game';
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy policy · paper.irl</title>
-<style>
-  :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; }
-  body { margin: 0; background: #f4f4f3; }
-  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; line-height: 1.6; font-size: 16px; }
-  h1 { font-size: 28px; letter-spacing: -0.01em; margin: 8px 0 4px; }
-  h2 { font-size: 18px; margin: 32px 0 6px; }
-  p, li { color: #333; }
-  ul { padding-left: 20px; }
-  li { margin: 6px 0; }
-  .updated { color: #777; margin: 0 0 24px; font-size: 14px; }
-  a { color: #141414; text-underline-offset: 3px; }
-</style>
-</head>
-<body>
-<main>
-<h1>Privacy policy</h1>
+  return articlePage(
+    { ...site, title: 'Privacy policy · paper.irl', about: 'What paper.irl keeps about its players, why, and who else sees it.', path: '/privacy' },
+    `<h1>Privacy policy</h1>
 <p class="updated">Last updated ${UPDATED}</p>
 
 <p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
-your team's color. This page explains what the game keeps about you, why, and who else sees it.
+your team's color. This page explains what the game and its website keep about you, why, and who else sees it.
 There are no ads and no tracking, and nothing about you is sold or shared for marketing.</p>
 
-<h2>What other players see</h2>
+<h2>What others see</h2>
 <ul>
   <li>Your username, team and level, and how many pixels you hold (on the leaderboards and your profile).</li>
   <li>The map shows each pixel's team, never who colored it. The time-lapse replays how an area was
@@ -52,6 +36,14 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
   <li>If you say that a friend invited you, that friend sees that you joined, and you both see when you
     get the XP for it. Nobody else sees who invited whom.</li>
 </ul>
+<p>The map, the time-lapse, the leaderboards and players' profiles can be seen by anyone, with or without
+an account: in the app, and on the website.</p>
+
+<h2>The website</h2>
+<p>paperirl.com shows the live map to look at. You can't draw or log in there. It doesn't ask for your
+location, and keeps nothing in your browser. Every player also has a page there to invite friends with
+(paperirl.com/join/ and their username), which shows anyone who opens it their username, team, level and
+how many pixels they hold. Search engines are asked not to list those pages.</p>
 
 <h2>Your location</h2>
 <p>While the game is open and you've allowed location, your device sends its location to the game's
@@ -93,8 +85,8 @@ the app doesn't use your location in the background.</p>
     days begin and end by your phone's time zone, which the server keeps only in memory${alerts ? ' (unless you turn on alerts)' : ''}.</li>
   <li><strong>Who invited you, if you say so,</strong> when, and whether you've both had the XP for it.</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
-    for whoever looks after the game to read. The player you report isn't told who sent it. Reports
-    are deleted once they have been dealt with, or with either account.</li>${
+    for whoever looks after the game to read${ownerMail ? ', who also gets an email about it' : ''}. The player you report
+    isn't told who sent it. The game deletes reports once they have been dealt with, or with either account.</li>${
     alerts
       ? `
   <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
@@ -112,7 +104,7 @@ It isn't saved with your account.</p>
 <p>Nothing is shared unless you do it. After drawing, you can share a picture of what you drew: its
 shape, your username and team, how many pixels, how far and how many loops. It has no map and no place
 names, though someone who knows the area well might recognize the shape. An invitation is a message with
-your username and a link to the app. Both are made on your iPhone and go straight to the app or person
+your username and a link. Both are made on your iPhone and go straight to the app or person
 you pick: the game isn't told who that was.</p>
 
 <h2>On your device</h2>
@@ -123,9 +115,10 @@ file there, until it sends them. It sets no tracking cookies.</p>
 <h2>Other services the game uses</h2>
 <ul>
   <li><strong>Railway</strong> hosts the game and stores its database.</li>
-  <li><strong>Cloudflare</strong> runs the web address paperirl.com: visits to the pages there (such as
-    this one, or the page for choosing a new password) and emails you send to the game's contact
-    address pass through it. The app talks to the game directly, not through Cloudflare.</li>
+  <li><strong>Cloudflare</strong> runs the web address paperirl.com: visits to the website (the live map,
+    invitations, this page, or the one for choosing a new password) and emails you send to the game's
+    contact address pass through it. It may set a cookie of its own there to tell people from bots. The
+    app talks to the game directly, not through Cloudflare.</li>
   <li><strong>Google and Apple</strong>, only if you choose to sign in with them: the app
     loads nothing from them until you tap one. Google's page opens in the iPhone's own browser sheet,
     where Google may set its own cookies.
@@ -136,12 +129,18 @@ ${
     "Red took 312 of your pixels"), never where that was.</li>
 `
       : ''
-  }  <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.</li>
+  }  <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.${
+    ownerMail
+      ? ` It also
+    sends the ones to whoever looks after the game: about reports, and every week a summary with the new
+    players' usernames and who drew the most.`
+      : ''
+  }</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
     borders of neighbourhoods, cities and countries where players have been or drawn. These requests
     contain map coordinates, never who you are.</li>
-  <li><strong>OpenFreeMap</strong> provides the background map, so the app loads map images from
-    it, like any app showing a map.</li>
+  <li><strong>OpenFreeMap</strong> provides the background map, so the app and the website load map
+    images from it, like anything that shows a map.</li>
 </ul>
 
 <h2>Keeping and deleting your data</h2>
@@ -160,9 +159,6 @@ ${reach}.</p>
 think a child under 13 has made an account, ${reach} and it will be deleted.</p>
 
 <h2>Changes</h2>
-<p>If this policy changes, this page is updated and the date at the top changes with it.</p>
-</main>
-</body>
-</html>
-`;
+<p>If this policy changes, this page is updated and the date at the top changes with it.</p>`,
+  );
 }

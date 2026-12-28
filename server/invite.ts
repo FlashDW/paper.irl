@@ -1,0 +1,158 @@
+import { colorToHex } from '../shared/grid.js';
+import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
+import { everyStore, joinLink } from '../shared/links.js';
+import { TEAMS, TEAM_COLORS, TEAM_NAMES, type PlayerStats, type Team } from '../shared/protocol.js';
+import { esc } from './html.js';
+import { BRAND, LINKS, type Site } from './pages.js';
+import { qrSvg } from './qr.js';
+import { pageHead } from './site.js';
+
+/**
+ * A player's own page to invite friends with, at /join/ and their username: who wants you on which
+ * team, where to get the app, and how to end up on that team. On a computer it shows a code that opens
+ * the same page on a phone.
+ */
+
+/** What is written on each team's color, and its own darker shade for writing on white. */
+const INK: Record<Team, string> = { red: '#fff', blue: '#fff', green: '#fff', yellow: '#3a2e00' };
+const ON_WHITE: Record<Team, string> = { red: '#e53935', blue: '#1e6fe5', green: '#2e9d48', yellow: '#8a6d00' };
+
+/** The squares behind it, as on the app's welcome screen: always the same ones. */
+const MOSAIC = (() => {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  return Array.from({ length: 34 }, () => {
+    const [x, y, size, alpha, delay] = [rand() * 100, rand() * 100, 10 + rand() ** 2 * 54, 0.1 + rand() * 0.24, rand() * 4];
+    return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${size.toFixed()}px;height:${size.toFixed()}px;opacity:${alpha.toFixed(2)};animation-delay:-${delay.toFixed(1)}s"></i>`;
+  }).join('');
+})();
+
+const PLACES = ['', '2nd', '3rd', 'last'];
+/** How their team is doing, to get someone going ('' before anyone has drawn). */
+function standing(team: Team, teams: Record<Team, number>): string {
+  if (!TEAMS.some((t) => teams[t])) return '';
+  const ahead = TEAMS.filter((t) => teams[t] > teams[team]).length;
+  const name = `Team ${TEAM_NAMES[team]}`;
+  return ahead ? `${name} is ${PLACES[ahead]} right now, and could use your help.` : `${name} is in the lead right now. Help keep it that way.`;
+}
+
+export function invitePage({ from, teams, ...site }: Site & { from: PlayerStats; teams: Record<Team, number> }): string {
+  const name = esc(from.username);
+  const team = `Team ${TEAM_NAMES[from.team]}`;
+  const store = site.appStoreUrl && esc(everyStore(site.appStoreUrl));
+  const link = site.site ? joinLink(site.site, from.username) : null;
+  const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="${colorToHex(TEAM_COLORS[from.team])}">
+${pageHead({
+  ...site,
+  title: `${from.username} wants you on ${team}`,
+  about: `Join ${from.username} on paper.irl, the game where you color in the real world by moving around it. You both get ${FRIEND_XP} XP.`,
+  path: joinLink('', from.username),
+  picture: `/invite-${from.team}.jpg`,
+  pictureAlt: `Join me on ${team}: a map with a loop filling in with ${from.team}.`,
+  unlisted: true,
+})}
+<style>
+  :root { --team: ${colorToHex(TEAM_COLORS[from.team])}; --ink: ${INK[from.team]}; --on-white: ${ON_WHITE[from.team]}; color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f4f3; font-size: 16px; line-height: 1.5; }
+  a { color: inherit; text-underline-offset: 3px; }
+  .hero { position: relative; overflow: hidden; color: var(--ink); background: radial-gradient(120% 85% at 50% 28%, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 55%, rgba(0,0,0,.24) 100%) var(--team); padding: calc(18px + env(safe-area-inset-top)) 24px 56px; text-align: center; }
+  .hero > :not(.mosaic) { position: relative; }
+  /* (Fainter behind the words.) */
+  .mosaic { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 190px 42% at 50% 56%, rgba(0,0,0,.28) 45%, #000); mask-image: radial-gradient(ellipse 190px 42% at 50% 56%, rgba(0,0,0,.28) 45%, #000); }
+  .mosaic i { position: absolute; background: #fff; border-radius: 22%; translate: -50% -50%; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; }
+  .brand svg { border-radius: 5px; }
+  .badge { width: 72px; height: 72px; margin: 26px auto 18px; border-radius: 20px; background: #fff; color: var(--on-white); display: grid; place-items: center; font-size: 36px; font-weight: 750; line-height: 1; box-shadow: 0 12px 40px rgba(0,0,0,.22); }
+  h1 { margin: 0 auto; max-width: 14em; font-size: clamp(30px, 9vw, 36px); line-height: 1.12; font-weight: 750; letter-spacing: -.025em; text-wrap: balance; overflow-wrap: anywhere; }
+  .about { margin: 14px auto 0; max-width: 27em; font-size: 17px; text-wrap: balance; }
+  .stats { display: inline-block; margin: 16px 0 0; padding: 5px 13px; border-radius: 99px; background: rgba(255,255,255,.2); font-size: 14px; font-weight: 600; }
+  .get { display: inline-block; margin: 24px 0 0; min-width: 260px; padding: 16px 28px; border-radius: 16px; background: #fff; color: var(--on-white); font-size: 17px; font-weight: 700; text-decoration: none; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+  .get:active { transform: scale(.98); }
+  .fine { margin: 12px 0 0; font-size: 13.5px; opacity: .85; }
+  .code { display: none; }
+  .how { max-width: 520px; margin: -28px auto 0; position: relative; padding: 0 16px 48px; }
+  .card { background: #fff; border-radius: 22px; padding: 26px 24px 28px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 30px rgba(0,0,0,.08); }
+  h2 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.015em; overflow-wrap: anywhere; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+  li { position: relative; padding-left: 44px; color: #333; }
+  li b { color: #141414; }
+  li::before { content: attr(data-n); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 9px; background: var(--team); color: var(--ink); display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+  .name { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 6px 6px 14px; border-radius: 12px; background: #f4f4f3; }
+  .name span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #141414; -webkit-user-select: all; user-select: all; }
+  .name button { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 9px; padding: 8px 14px; background: #141414; color: #fff; cursor: pointer; }
+  .map { display: block; margin-top: 14px; padding: 15px; border-radius: 16px; background: #fff; text-align: center; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06); }
+  .links { margin: 26px 0 0; text-align: center; font-size: 14px; color: #5c5c5c; }
+  .links a { color: #141414; }
+  @media (min-width: 721px) {
+    h1 { font-size: 46px; }
+    .badge { width: 88px; height: 88px; margin: 44px auto 22px; border-radius: 24px; font-size: 44px; }
+    .hero { padding-bottom: 76px; }
+    .mosaic { -webkit-mask-image: radial-gradient(ellipse 420px 42% at 50% 45%, rgba(0,0,0,.28) 45%, #000); mask-image: radial-gradient(ellipse 420px 42% at 50% 45%, rgba(0,0,0,.28) 45%, #000); }
+    .how { margin-top: -44px; }
+  }
+  /* On a computer: a code for the phone, instead of a button to the App Store. */
+  @media (min-width: 721px) and (hover: hover) and (pointer: fine) {
+    .code { display: inline-flex; align-items: center; gap: 20px; margin: 28px 0 0; padding: 14px 26px 14px 14px; border-radius: 22px; background: #fff; color: #333; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+    .code svg { width: 132px; height: 132px; }
+    .code b { display: block; color: #141414; font-size: 18px; }
+    .code a { color: var(--on-white); }
+    .code + .phone { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mosaic i { animation: float 5.5s ease-in-out infinite alternate; }
+    @keyframes float { to { translate: -50% calc(-50% - 16px); } }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+<div class="mosaic" aria-hidden="true">${MOSAIC}</div>
+<a class="brand" href="/">${BRAND}</a>
+<div class="badge" aria-hidden="true">${esc(from.username[0].toUpperCase())}</div>
+<h1>${name} wants you on ${team}</h1>
+${from.owned ? `<p class="stats">Level ${from.level} · holds ${plural(from.owned, 'pixel')}</p>` : ''}
+<p class="about">Color in the real world: walk, run, or ride to draw, and close a loop to fill it in. ${standing(from.team, teams)}</p>
+${
+  store && link
+    ? `<div class="code">${qrSvg(link)}<span><b>Open this on your iPhone</b>Point its camera at the code.<br><a href="${store}">See it on the App Store</a></span></div>
+`
+    : ''
+}<div class="phone">
+${store ? `<a class="get" href="${store}">Get it on the App Store</a>\n<p class="fine">Free, for iPhone</p>` : '<p class="about"><b>It’s coming to the App Store.</b></p>'}
+</div>
+</header>
+<main class="how">
+<div class="card">
+<h2>How to join ${name}</h2>
+<ol>
+<li data-n="1"><b>Get the app</b> and make an account.</li>
+<li data-n="2">While signing up, tap <b>Invited by a friend?</b> and enter this username:
+<div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>Copy</button></div></li>
+<li data-n="3"><b>Start drawing.</b> You’re on ${team} together, and once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP.</li>
+</ol>
+</div>
+<a class="map" href="/">See the live map</a>
+<p class="links">${LINKS}</p>
+</main>
+<script>
+var copy = document.getElementById('copy');
+if (navigator.clipboard) {
+  copy.hidden = false;
+  copy.addEventListener('click', function () {
+    navigator.clipboard.writeText(document.getElementById('name').textContent).then(function () {
+      copy.textContent = 'Copied';
+      setTimeout(function () { copy.textContent = 'Copy'; }, 2000);
+    }, function () {});
+  });
+}
+</script>
+</body>
+</html>`;
+}

@@ -18,7 +18,7 @@ import { isApp } from './native';
 const CHOICE_KEY: Record<AlertKind, string> = { land: 'paperirl.alerts', streak: 'paperirl.alerts.streak' };
 type Choice = 'on' | 'no' | null;
 const canAlert = isApp && Capacitor.isPluginAvailable('PushNotifications');
-const choice = (kind: AlertKind) => localStorage.getItem(CHOICE_KEY[kind]) as Choice;
+const choice = (kind: AlertKind) => (canAlert ? localStorage.getItem(CHOICE_KEY[kind]) : null) as Choice;
 const choices = () => Object.fromEntries(ALERT_KINDS.map((k) => [k, choice(k)])) as Record<AlertKind, Choice>;
 /** The kinds that are turned on. */
 const wanted = () => ALERT_KINDS.filter((k) => choice(k) === 'on');
