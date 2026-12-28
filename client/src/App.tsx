@@ -23,8 +23,8 @@ import {
   type Team,
   versionBefore,
 } from '../../shared/protocol';
-import { takenText, type AlertKind } from '../../shared/alerts';
-import { onAlerts, useAlerts, type AlertNote } from './alerts';
+import { takenText } from '../../shared/alerts';
+import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
 import { api, clearToken, getToken, setToken } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import countriesUrl from '../../shared/countries.json?url';
@@ -50,6 +50,7 @@ import {
   clearTrip,
   extendTrail,
   holdFix,
+  isTripOf,
   lateFixes,
   loadTrip,
   RESUME_MAX_MS,
@@ -72,8 +73,8 @@ type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: strin
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 /** Achievements just earned, a new level, or a streak that grew. */
 type Celebration = { id: number; title: string; text: string; flame?: boolean };
-/** What a card offers after drawing, one thing at a time: a kind of alert, or inviting a friend. */
-type Offer = AlertKind | 'friend';
+/** What a card offers after drawing, one thing at a time: a kind of notification, or inviting a friend. */
+type Offer = NoticeKind | 'friend';
 /** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
 type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
@@ -331,14 +332,26 @@ export function App() {
   /** (Someone who plays with a friend already knows how, and nobody is asked before they know the game.) */
   const canOffer = (o: Offer) =>
     o !== 'friend' ? alerts.canOffer(o) : canShare && inviteOffer.open() && !me?.progress?.friends && (me?.progress?.painted ?? 0) >= INVITE_PIXELS;
+  /** Drawing has stopped by itself since the app opened (or was cut off by it closing). */
+  const cutOff = useRef(false);
+  /** The trip a card offers to carry on with had stopped by itself before the app closed. */
+  const [stoppedFirst, setStoppedFirst] = useState(false);
   const nextOffer = (): Offer | null =>
-    canOffer('land') ? 'land' : streak.days > 1 && canOffer('streak') ? 'streak' : canOffer('friend') ? 'friend' : null;
+    cutOff.current && canOffer('stopped')
+      ? 'stopped'
+      : canOffer('land')
+        ? 'land'
+        : streak.days > 1 && canOffer('streak')
+          ? 'streak'
+          : canOffer('friend')
+            ? 'friend'
+            : null;
   const [alertsBusy, setAlertsBusy] = useState(false);
-  const turnOnAlerts = async (kind: AlertKind) => {
+  const turnOnAlerts = async (kind: NoticeKind) => {
     setAlertsBusy(true);
     try {
       const now = await alerts.turnOn(kind);
-      if (now === 'on') say(kind === 'land' ? 'Alerts are on.' : 'The reminder is on.', 'ok');
+      if (now === 'on') say(kind === 'streak' ? 'The reminder is on.' : 'Notifications are on.', 'ok');
       else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
       setOffer(null);
     } catch (e) {
@@ -389,8 +402,9 @@ export function App() {
     /** The last day you drew on. */
     const last = me.streak?.last ?? 0;
     const friends = me.progress.friends ?? 0; // (not told by a server from before there were any)
-    seen.current = { user: me.username, ids, level: me.level, last, friends };
-    if (!prev || prev.user !== me.username) return; // what you had when you arrived is not news
+    const user = me.key ?? me.username; // (a username can change)
+    seen.current = { user, ids, level: me.level, last, friends };
+    if (!prev || prev.user !== user) return; // what you had when you arrived is not news
     const fresh = ACHIEVEMENTS.filter((a) => ids.has(a.id) && !prev.ids.has(a.id));
     const newLevel = me.level > prev.level ? me.level : null;
     const grown = me.streak && last > prev.last && me.streak.days > 1 ? me.streak.days : null;
@@ -521,6 +535,26 @@ export function App() {
     sessionStorage.removeItem(BROWSING_KEY);
   }, [token, alerts.forget]);
 
+  // ---- your username: you can change it, and so can whoever looks after the game ----
+  /** The one you last asked for on this phone. */
+  const asked = useRef<string | null>(null);
+  /** If your username is another one now, says so, and your open profile stays open. */
+  const followName = useCallback(({ username, account }: Pick<PlayerStats, 'username' | 'account'>) => {
+    const before = live.current.me?.username;
+    if (!before || before === username) return;
+    if (username === asked.current) say(`Your username is now ${username}.`, 'ok');
+    else say(`${account?.nameLocked ? 'The game’s owner changed your username to' : 'Your username was changed to'} ${username}.`);
+    setPanel((p) => (p?.kind === 'profile' && p.username === before ? { ...p, username } : p));
+  }, []);
+  const changeName = async (to: string) => {
+    if (!token) return;
+    asked.current = to;
+    const now = await api.changeUsername(token, to);
+    // (Usually the live connection has brought it already: see 'me'.)
+    followName(now);
+    setMe((m) => m && { ...m, ...now });
+  };
+
   useEffect(() => {
     if (!token) return;
     api.me(token).then(setMe, (e: Error) => {
@@ -638,12 +672,7 @@ export function App() {
     });
     s.on('fillDone', ({ id }: { id: number }) => cm.current?.fillDone(id));
     s.on('me', (m: PlayerStats) => {
-      // Renamed by whoever looks after the game (an offensive name): say so, and follow it.
-      const before = live.current.me?.username;
-      if (before && before !== m.username) {
-        say(`Your username was changed to ${m.username}.`, 'info');
-        setPanel((p) => (p?.kind === 'profile' && p.username === before ? { ...p, username: m.username } : p));
-      }
+      followName(m);
       setMe((prev) => ({ ...m, account: m.account ?? prev?.account }));
     });
     s.on('friend', ({ username, counted }: FriendNews) => {
@@ -675,7 +704,7 @@ export function App() {
     persistTimer.current = 0;
     const { me, drawing, walk, resumable, autoResume } = live.current;
     const waiting = resumable ?? autoResume;
-    if (drawing && me) saveTrip({ user: me.username, at: Date.now(), trip: trip.current, walk, held: held.current, last: lastSent.current, trail: trail.current });
+    if (drawing && me) saveTrip({ user: me.username, key: me.key, at: Date.now(), trip: trip.current, walk, held: held.current, last: lastSent.current, trail: trail.current });
     else if (waiting) saveTrip({ ...waiting, held: held.current, last: lastSent.current });
   }, []);
   /** persistTrip within a second (fixes can come back by the hundred). */
@@ -1027,7 +1056,11 @@ export function App() {
             saveTrip(going);
             setResumable(going);
           } else clearTrip();
-          if (r.stopped) say(stoppedText(r.stopped));
+          if (r.stopped) {
+            say(stoppedText(r.stopped));
+            setStoppedFirst(true);
+          }
+          offerNotice();
         }
         if (!r.stopped) sayRecorded(r);
         else if (r.fixes.length > 2 || r.drawn.length) drainedAt.current = Date.now();
@@ -1037,6 +1070,7 @@ export function App() {
         holdBack.current = false;
         if (saved && Date.now() - saved.at <= RESUME_MAX_MS) setResumable(saved);
         else if (saved) clearTrip();
+        if (saved) offerNotice();
       }
       catchUp();
     });
@@ -1046,7 +1080,7 @@ export function App() {
     if (!autoResume || !connected || !me) return;
     setAutoResume(null);
     holdBack.current = false;
-    if (autoResume.user !== me.username) {
+    if (!isTripOf(autoResume, me)) {
       stopRecording();
       clearTrip();
       return catchUp();
@@ -1067,7 +1101,7 @@ export function App() {
   }, [resumable]);
   // (Only for the account that was drawing it.)
   useEffect(() => {
-    if (me && resumable && resumable.user !== me.username) {
+    if (me && resumable && !isTripOf(resumable, me)) {
       setResumable(null);
       clearTrip();
       stopRecording();
@@ -1129,6 +1163,11 @@ export function App() {
     setWalk((w) => addWalks(cutOff.walk, w));
     showDrawing(cutOff.trip);
   };
+  /** Drawing stopped by itself: a card offers to say so with a notification next time (if that's off). */
+  const offerNotice = () => {
+    cutOff.current = true;
+    setOffer('stopped');
+  };
   /** Stops drawing (`message`: why, when it wasn't you). */
   const stopDrawing = (message?: string) => {
     setDrawing(false);
@@ -1141,9 +1180,12 @@ export function App() {
     setTrail([]);
     socket.current?.emit('draw', { on: false });
     showDrawing(trip.current);
-    if (message) say(message);
-    else if (!worthCard(walk)) say(walk.painted || walk.meters ? `Stopped drawing. You drew ${plural(walk.painted, 'pixel')} · ${howFar(walk)}.` : 'Stopped drawing.', 'ok');
-    if (message || !walk.painted) return;
+    if (message) {
+      say(message);
+      return offerNotice();
+    }
+    if (!worthCard(walk)) say(walk.painted || walk.meters ? `Stopped drawing. You drew ${plural(walk.painted, 'pixel')} · ${howFar(walk)}.` : 'Stopped drawing.', 'ok');
+    if (!walk.painted) return;
     // One question at a time: what they think of the game, or whether they want an alert or a friend.
     const rate = canAskForRating && ratingDue(walk);
     setRateSoon(rate);
@@ -1694,10 +1736,14 @@ export function App() {
             )}
             {!drawing && !done && !landCard && !resumable && offer && canOffer(offer) && (
               <div className="keep-open resume" role="status">
-                {offer === 'land' ? <IconBell /> : offer === 'streak' ? <Flame lit size={22} /> : <IconFriends />}
+                {offer === 'streak' ? <Flame lit size={22} /> : offer === 'friend' ? <IconFriends /> : <IconBell />}
                 {offer === 'land' ? (
                   <span>
-                    <b>Get an alert</b> when another team takes your land?
+                    <b>Get a notification</b> when another team takes your land?
+                  </span>
+                ) : offer === 'stopped' ? (
+                  <span>
+                    <b>Drawing stopped by itself.</b> Get a notification if that happens again?
                   </span>
                 ) : offer === 'streak' ? (
                   <span>
@@ -1728,7 +1774,8 @@ export function App() {
               <div className="keep-open resume" role="status">
                 <IconWalk />
                 <span>
-                  <b>Drawing stopped</b> when paper.irl closed {awayText(Math.max(1, Math.round((Date.now() - resumable.at) / 1000)))} ago
+                  <b>Drawing stopped</b> {stoppedFirst ? '' : 'when paper.irl closed '}
+                  {awayText(Math.max(1, Math.round((Date.now() - resumable.at) / 1000)))} ago
                   {resumable.walk.painted || resumable.walk.meters
                     ? ` (${plural(resumable.walk.painted, 'pixel')} · ${formatDistance(resumable.walk.meters)} so far)`
                     : ''}
@@ -1889,6 +1936,7 @@ export function App() {
           alerts={alerts}
           today={today}
           onAccount={(account) => setMe((m) => m && { ...m, account })}
+          onRename={changeName}
           onTutorial={() => me && startTour(me.team)}
           onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
           say={say}

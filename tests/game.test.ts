@@ -1681,7 +1681,7 @@ test('a first-version database starts the new game afresh, keeping accounts and 
   assert.equal(p?.username, 'olduser', 'existing devices stay signed in');
   assert.ok(TEAMS.includes(p!.team));
   assert.equal(store.hasPassword(p!.id), false);
-  assert.deepEqual(store.statsById(p!.id), { username: 'olduser', team: p!.team, owned: 0, rank: 1, level: 1 });
+  assert.deepEqual({ ...store.statsById(p!.id), key: '' }, { username: 'olduser', team: p!.team, owned: 0, rank: 1, level: 1, key: '' });
   assert.equal(store.chunk(0, 0, 10, 10).length, 0, 'the old pixels are gone');
   assert.equal(store.edits(0, 0, 10, 10, 100).length, 0);
   store.close();
@@ -1756,7 +1756,7 @@ test('a two-team database starts afresh with four teams: accounts, passwords, si
   assert.equal(sizes.reduce((a, b) => a + b, 0), 41);
   assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `players are dealt out evenly to the four teams: ${sizes}`);
   // Everything drawn and earned is gone.
-  assert.deepEqual(store.statsById(ann!.id), { username: 'ann', team: ann!.team, owned: 0, rank: 1, level: 1 });
+  assert.deepEqual({ ...store.statsById(ann!.id), key: '' }, { username: 'ann', team: ann!.team, owned: 0, rank: 1, level: 1, key: '' });
   assert.equal(store.chunk(0, 0, 10, 10).length, 0);
   assert.equal(store.edits(0, 0, 10, 10, 100).length, 0);
   assert.ok(Object.values(store.progress(ann!.id)).every((n) => n === 0));

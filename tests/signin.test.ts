@@ -291,6 +291,9 @@ test('signing in with Google or Apple: a username the first time, the same accou
   assert.equal(first.body.suggestion, 'ZoeWalker');
   assert.equal(first.body.email, 'zoe@example.com');
   assert.equal((await post('/api/signin/finish', { ticket: first.body.ticket, username: 'mailer1' })).status, 409, 'taken');
+  assert.ok(app.store.rename(app.store.playerByName('mailer1')!.id, 'mailer-one'));
+  assert.equal((await post('/api/signin/finish', { ticket: first.body.ticket, username: 'mailer1' })).status, 409, 'someone had it before');
+  assert.ok(app.store.rename(app.store.playerByName('mailer-one')!.id, 'mailer1'));
   assert.deepEqual(
     (await post('/api/signin/finish', { ticket: first.body.ticket, username: 'BigDick99' })).body,
     { error: 'Please pick a different name: that one is not allowed.' },

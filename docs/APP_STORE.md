@@ -228,8 +228,8 @@ stops at the first step below if that one is missing.
 | `APNS_PRIVATE_KEY` | everything in this key's `.p8` file (open with Notepad)    |
 
 The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
-version (step 7), update the app in TestFlight, and try it: profile → **Alerts** → **Turn on** →
-**Test** (only you see that one), then lock your phone. The alert comes about 5 seconds later.
+version (step 7), update the app in TestFlight, and try it: profile → **Notifications** → turn a switch
+on → **Test** (only you see that one), then lock your phone. The alert comes about 5 seconds later.
 
 Before you submit that version, add **Device ID** to App Privacy (step 9).
 
@@ -390,6 +390,27 @@ for tracking**:
   - After a good drawing, the app may ask iOS to show Apple's own rating prompt.
   ```
 
+  For 1.3, instead of that:
+
+  ```
+  New in 1.3:
+  - Players can change their username: tap your name at the top, then "Change username" under it. Names another player has or had are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
+  - If drawing stops by itself while the app is in the background (an hour without moving, 10 hours, location access turned off, or the app was closed), the app shows a local notification. It only comes with notifications allowed, and has a switch in the profile.
+  - Notifications in the profile are now on/off switches.
+  - The leaderboard shows each player's level.
+  - Invite friends now shares a page of our website (paperirl.com/join/ and the player's username), which leads to the App Store.
+  ```
+
+- **What's New in This Version** (players see it; for 1.3):
+
+  ```
+  • Change your username in your profile. Your old one stays reserved for you.
+  • Get a notification if drawing stops by itself, for example when the app gets closed.
+  • See everyone's level on the leaderboard.
+  • Turn each notification on or off with a switch.
+  • Invite friends with a page of your own, in your team's color.
+  ```
+
 Then choose the build (**Build → +**, the one from step 7), pick under **App Store Version Release**
 whether it goes out by itself once approved or when you say so, **Save**, **Add for Review**, and
 **Submit for Review**. Apple usually answers within one or two days. If they reject it, their message says
@@ -448,6 +469,12 @@ version).
   meanwhile, opening it draws them in and offers to carry on. It stops by itself after an hour
   within about 50 m, 10 hours in the background, or if location access is taken away, and the page
   then says why.
+- **The notification that drawing stopped** comes from that plugin as well, with the page's texts
+  (`setNotices`; `STOPPED_NOTICE` in `client/src/trip.ts`), and works without a signal. The plugin says
+  so itself when it stops recording. For the app being closed, it keeps one waiting at iOS that would
+  come 5 minutes from now, and puts it off every minute: when iOS closes the app without a word, nothing
+  does any more. When the player swipes the app away, iOS tells the app first, which sets it to come a
+  second later. Opening the app takes it back.
 - **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App

@@ -78,7 +78,8 @@ Achievements come in tiers for: pixels drawn (10 to 50,000), distance travelled 
 1,000 km), loops closed that took pixels (1 to 50), different days you drew on (2 to 100), pixels
 taken from other teams (25 to 2,500) and the most pixels held at once (100 to 5,000). Only pixels that actually change count. Your profile shows your level, the XP to the next one
 and every achievement with your progress; a message pops up when you earn one. Other players see
-your level on your profile. The list, XP and levels are in `shared/levels.ts`.
+your level on your profile and next to your name on the leaderboards. The list, XP and levels are in
+`shared/levels.ts`.
 
 **Streaks.** Draw on days in a row, and a flame next to your team counts them; your profile shows how
 to keep it going and the longest you've had, and there are achievements for 3, 7, 30 and 100 days. A day
@@ -128,6 +129,11 @@ email instead of your username. Your profile's **Logging in** section shows your
 disconnects Google and Apple, and sets or changes your password; the last way in can't be removed.
 Signing in with Google or Apple whose email is already confirmed on an account opens that account.
 Each of these needs setting up on the server first (see [Sign-in](#sign-in-email-google-apple)).
+
+**Change username** under your name in your profile gives you a new one, unless another player has it or
+had it before. Your old one stays yours: nobody else can take it, you can go back to it, and it still
+works for logging in, for invitations you've sent and for friends who type it. You can change it 5 times
+a day.
 
 **Upgrading from the two-canvas version** starts the game afresh: accounts, passwords and signed-in
 devices are kept (everyone is dealt out evenly to the four teams, at random), while all pixels, history,
@@ -179,8 +185,9 @@ location (±150 m to be located, ±40 m to draw).
 The accounts listed in `LOCATION_TESTERS` (usernames, comma-separated; set it empty to turn this
 off) get the Simulate location panel everywhere, the iPhone app included, to set their
 location by hand. If it is not set, only the owner's account `wbk2011` gets it, and only the one
-made before 16 December 2026 (so a new server's `wbk2011` is an ordinary player). Their real GPS
-fixes keep the normal precision rules. Pixels drawn this way count like any others.
+made before 16 December 2026 (so a new server's `wbk2011` is an ordinary player). They keep it when
+they change their username. Their real GPS fixes keep the normal precision rules. Pixels drawn this way
+count like any others.
 
 ### Where the game data lives
 
@@ -261,12 +268,14 @@ shows as "Blocked player" on that device; they aren't told) and players who are 
 
 Whoever looks after the game sees the reports at the bottom of their own profile (with
 **Dismiss** for each player, and a box to open any player by username), and on any other player's
-profile gets **Owner tools**: **Give a plain name** (`player` and 4 digits; the
-player is told and stays logged in), **Dismiss reports**, **Password reset link** and **Remove
-player…** (their account is deleted, as if they had deleted it themselves). Look at reports at
-least once a day: the terms promise that. These are the accounts in `ADMINS` (usernames,
-comma-separated); if it is not set, only the owner's account `wbk2011` (the one made before
-16 December 2026). The tools don't work on those accounts themselves.
+profile gets **Owner tools**: **Give a plain name…** (`player` and 4 digits; the player is told and
+stays logged in. They can't change it, and nobody can take the old one, until you tap **Let them change
+it** there), **Dismiss reports**, **Password reset link** and **Remove player…** (their account is
+deleted, as if they had deleted it themselves). They also show the names a player had before, and the box
+finds players by those too. Look at reports at least once a day: the terms promise that. These are the
+accounts in `ADMINS` (usernames, comma-separated); if it is not set, only the owner's account `wbk2011`
+(the one made before 16 December 2026). They keep the tools when they change their username. The tools
+don't work on those accounts themselves.
 
 **Emails about the game** go to the same accounts, once email is set up (below): one when a player is
 reported, and on Monday mornings a summary of the week, with who joined, how much was drawn and by
@@ -309,15 +318,16 @@ address; for your emails to reach them, add your sending domain at Apple under *
 with Apple for Email Communication**. (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
-**Alerts** on players' iPhones, when another team takes their land and when their streak is about to
-end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
+**Notifications** on players' iPhones, when another team takes their land and when their streak is about
+to end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
 [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
 profile, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
-alerts are on (`app.alerts`).
+alerts are on (`app.alerts`). (The third kind, when drawing stops by itself, is made on the phone and
+needs nothing here.)
 
 **Other hosts:** the `Dockerfile` runs anywhere that keeps a disk (Fly.io, Render with a paid
 instance and a disk, a VPS). Point `DB_PATH` at the disk, run a single instance (the database is
@@ -407,7 +417,9 @@ listed in `.env.example`.
   a tunnel or proxy; simulated locations also for the accounts in `LOCATION_TESTERS`. Locations are kept in memory per connection (and a trip's last point for up to a day, so it can carry on) and never sent to other players;
   changes go out per 256×256 chunk, only to chunks someone is looking at (`runs`: runs of cells of
   one team, `shared/runs.ts`), with their team only, never who drew them.
-- **Accounts**: passwords are hashed with scrypt; each device gets its own session token, stored
+- **Accounts**: everything belongs to the account's number, never to its username, which can change.
+  Leaderboards and profiles carry a short code made from that number (`playerKey`), which stays the
+  same, so that a blocked player stays blocked. Passwords are hashed with scrypt; each device gets its own session token, stored
   only as a SHA-256 hash. Log-in and sign-up attempts are rate-limited; changing a password signs out
   your other devices. Google and Apple sign-in happen in their own windows (Google's button and
   Apple's JS); the ID token they give is checked on the server (`server/oauth.ts`): its RS256
@@ -423,7 +435,8 @@ listed in `.env.example`.
   share the production server (`--local-tools`) on port 5173, and for phones run a Cloudflare quick
   tunnel and print its QR code.
 - **Storage** (`server/db.ts`, schema version 5): `players` (scrypt-hashed passwords, team),
-  `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
+  `former_names` (names players had before: kept for them, or barred when the owner took one away),
+  `name_locks` (who can't change the name they were given), `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
   Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), `streaks` (the first and last of

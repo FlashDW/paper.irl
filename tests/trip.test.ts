@@ -8,9 +8,11 @@ import {
   extendTrail,
   holdFix,
   holdFixes,
+  isTripOf,
   lateFixes,
   parseRecorded,
   parseTrip,
+  STOPPED_NOTICE,
   stoppedText,
   type Fix,
   type SavedTrip,
@@ -78,6 +80,17 @@ test("the app's recording is read back as fixes for its trip, leaving out anythi
   assert.deepEqual(parseRecorded({ trip: 5, stopped: 'bored' }), { trip: 5, recording: false, ...none });
   assert.deepEqual(parseRecorded(null), { trip: 0, recording: false, ...none });
   for (const reason of ['still', 'time', 'full', 'denied'] as const) assert.match(stoppedText(reason), /^Drawing stopped/);
+});
+
+test('a notification for every way drawing can stop by itself, short enough to be read whole on a locked phone', () => {
+  const { title, texts } = STOPPED_NOTICE;
+  assert.equal(title, 'Drawing stopped');
+  assert.deepEqual(Object.keys(texts).sort(), ['closed', 'denied', 'full', 'still', 'time']);
+  for (const [reason, text] of Object.entries(texts)) {
+    assert.ok(text.length <= 110, `${reason}: ${text.length} letters`);
+    assert.match(text, /\bopen\b/i, `${reason} says what to do`);
+    assert.doesNotMatch(text, /walk/i, 'they may have been on a bike or in a car');
+  }
 });
 
 test('what the app sent the server itself comes back: what it drew, and the last fix the server has', () => {
@@ -150,6 +163,14 @@ test('a saved trip is read back while what it held back can still be sent', () =
   const now = 1_800_000_000_000;
   const trip: SavedTrip = { user: 'wbk', at: now - 60_000, trip: 5, walk: { painted: 40, meters: 512, loops: 1 }, held: [fix(now - 70_000, 5)], last: fix(now - 80_000, 5), trail: [[1, 2, 2, 2]] };
   assert.deepEqual(parseTrip(JSON.stringify(trip), now), trip);
+  // Whose it is: by what stays the same when they change their username, or by that if it's older.
+  assert.deepEqual(parseTrip(JSON.stringify({ ...trip, key: 'k-wbk' }), now), { ...trip, key: 'k-wbk' });
+  assert.deepEqual(parseTrip(JSON.stringify({ ...trip, key: 7 }), now), trip);
+  assert.ok(isTripOf({ user: 'wbk', key: 'k-wbk' }, { username: 'renamed', key: 'k-wbk' }));
+  assert.ok(!isTripOf({ user: 'wbk', key: 'k-wbk' }, { username: 'wbk', key: 'k-other' }));
+  assert.ok(isTripOf({ user: 'wbk' }, { username: 'wbk', key: 'k-wbk' }));
+  assert.ok(isTripOf({ user: 'wbk', key: 'k-wbk' }, { username: 'wbk' }), 'with a server that sends none');
+  assert.ok(!isTripOf({ user: 'wbk' }, { username: 'maya', key: 'k-maya' }));
   // Saved before the trail highlight: none.
   const { trail: _, ...older } = trip;
   assert.deepEqual(parseTrip(JSON.stringify(older), now), { ...trip, trail: [] });

@@ -132,14 +132,25 @@ export const api = {
   admin: {
     reports: (token: string) =>
       request(`/api/admin/reports`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<{ players: ReportedPlayer[] }>(r)),
+    /** One player, by the username they have or one they had before. */
+    player: (token: string, username: string) =>
+      request(`/api/admin/players/${encodeURIComponent(username)}`, { headers: { authorization: `Bearer ${token}` } }).then((r) =>
+        json<{ player: ReportedPlayer }>(r),
+      ),
+    /** Gives them a plain name, which they can't change until unlockName. */
     rename: (token: string, username: string) =>
       post('/api/admin/rename', { username }, token).then((r) => json<{ ok: true; username: string }>(r)),
+    unlockName: (token: string, username: string) =>
+      post('/api/admin/unlock-name', { username }, token).then((r) => json<{ ok: true }>(r)),
     remove: (token: string, username: string) => post('/api/admin/remove', { username }, token).then((r) => json<{ ok: true }>(r)),
     dismiss: (token: string, username: string) => post('/api/admin/dismiss', { username }, token).then((r) => json<{ ok: true }>(r)),
     /** A link that lets the player set a new password (once, for a day), to send them. */
     resetLink: (token: string, username: string) =>
       post('/api/admin/reset-link', { username }, token).then((r) => json<{ ok: true; url: string }>(r)),
   },
+  /** Gives you another username, if nobody has it or had it before (and you may: see Account.nameLocked). */
+  changeUsername: (token: string, username: string) =>
+    post('/api/account/username', { username }, token).then((r) => json<{ username: string; account: Account }>(r)),
   /** Deletes the account and everything it made: with its password, or else its username typed out. */
   deleteAccount: (token: string, proof: { password: string } | { username: string }) =>
     post('/api/account/delete', proof, token).then((r) => json<{ ok: true }>(r)),

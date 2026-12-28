@@ -318,7 +318,7 @@ test('long lists are cut short', () => {
   assert.match(mail.html, /width:100%;[^>]*#1e6fe5/i);
   assert.match(mail.html, /width:1%;[^>]*#2e9d48/i);
   assert.match(mail.text, /reports about 2 players/);
-  assert.ok(mail.html.length < 20_000 && reportsMail(people.map((p) => ({ player: p.username, team: p.team, reporter: 'x', reason: 'other', note: 'y'.repeat(300), at: MONDAY }))).html.length < 60_000);
+  assert.ok(mail.html.length < 20_000 && reportsMail(people.map((p, id) => ({ id, player: p.username, team: p.team, reporter: 'x', reason: 'other', note: 'y'.repeat(300), at: MONDAY }))).html.length < 60_000);
 });
 
 test('they go to the confirmed email of whoever looks after the game, or else to its contact address', async () => {
@@ -350,6 +350,12 @@ test('they go to the confirmed email of whoever looks after the game, or else to
     await app.sendOwnerMail();
     assert.deepEqual(mails.splice(0).map((m) => [m.to, m.subject]), [['boss@example.com', 'Bad was reported on paper.irl']]);
     assert.match(await (await fetch(`${url}/privacy`)).text(), /who also gets an email about it/);
+    // They still go there once the owner has another username.
+    assert.equal((await post('/api/account/username', { username: 'Chief' }, boss.token)).status, 200);
+    assert.equal(app.ownerMailTo(), 'account');
+    assert.equal((await post('/api/report', { username: 'Bad', reason: 'other', note: 'Again' }, ann.token)).status, 200);
+    await app.sendOwnerMail();
+    assert.deepEqual(mails.splice(0).map((m) => m.to), ['boss@example.com']);
   } finally {
     await app.close();
   }

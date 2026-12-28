@@ -13,14 +13,13 @@ import type {
 } from '../../shared/protocol';
 import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { formatDistance } from '../../shared/levels';
-import { ALERT_KINDS, type AlertKind } from '../../shared/alerts';
-import type { Alerts } from './alerts';
+import type { Alerts, NoticeKind } from './alerts';
 import { api, type SignInProof } from './api';
 import { FriendsCard } from './Friends';
 import { IconClose, IconHelp, TeamDot } from './icons';
-import { AchievementList, LevelCard, levelLine, StreakCard } from './Levels';
+import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
 import { SignInButton } from './SignInButtons';
-import { isBlocked, setBlocked, useBlocked } from './blocked';
+import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
 import { SERVER, viewOnly } from './native';
 
 const fmt = (n: number) => n.toLocaleString();
@@ -183,6 +182,7 @@ export function LeaderboardPanel({
 }) {
   const rows = board?.entries ?? [];
   const blocked = useBlocked();
+  useEffect(() => keepBlocked(board?.entries ?? []), [board]);
   // Equal scores share a rank (1, 1, 3), matching the rank on profiles.
   const ranks: number[] = [];
   rows.forEach((r, i) => ranks.push(i > 0 && r.value === rows[i - 1].value ? ranks[i - 1] : i + 1));
@@ -196,7 +196,9 @@ export function LeaderboardPanel({
   // Your own place stays in sight, however far down the list you are.
   const mine = me && you && (
     <div className="board-me">
-      <span>You</span>
+      <span className="name">
+        You <LevelTag level={me.level} />
+      </span>
       <span className="muted">{you.rank ? `#${fmt(you.rank)}` : '—'}</span>
       <span className="value">{fmt(you.value)}</span>
     </div>
@@ -255,7 +257,14 @@ export function LeaderboardPanel({
               <span className="rank">{r.value ? ranks[i] : '—'}</span>
               <span className="name">
                 <TeamDot team={r.team} />
-                {r.username !== me?.username && isBlocked(blocked, r.username) ? <span className="blocked-name">Blocked player</span> : r.username}
+                {r.username !== me?.username && isBlocked(blocked, r) ? (
+                  <span className="blocked-name">Blocked player</span>
+                ) : (
+                  <>
+                    <span className="who">{r.username}</span>
+                    <LevelTag level={r.level} />
+                  </>
+                )}
               </span>
               <span className="value">{fmt(r.value)}</span>
             </button>
@@ -276,6 +285,78 @@ export function LeaderboardPanel({
         </p>
       )}
     </Sheet>
+  );
+}
+
+/** Under your username in your profile: changing it, or why you can't (`locked`: the owner gave it to you). */
+function Username({ username, locked, onRename }: { username: string; locked: boolean; onRename: (to: string) => Promise<void> }) {
+  /** The one being typed (null: not changing it). */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (locked) return <p className="small muted own-name">The game’s owner gave you this username, so you can’t change it.</p>;
+  if (draft === null) {
+    return (
+      <button className="link small-link own-name" onClick={() => setDraft(username)}>
+        Change username
+      </button>
+    );
+  }
+  const close = () => {
+    setDraft(null);
+    setError('');
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await onRename(draft.trim());
+      close();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="pw-form own-name-form" onSubmit={submit}>
+      <label className="small" htmlFor="new-username">
+        <b>New username</b>
+      </label>
+      <input
+        id="new-username"
+        autoFocus
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setError('');
+        }}
+        aria-describedby="new-username-note"
+        aria-invalid={!!error}
+        maxLength={20}
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+      />
+      {error && (
+        <p className="small error" role="alert">
+          {error}
+        </p>
+      )}
+      <p id="new-username-note" className="small muted">
+        3–20 letters, numbers, dots, dashes or underscores. Nobody else can take your old one, and you can go back to it.
+      </p>
+      <div className="pw-actions">
+        <button className="secondary" disabled={busy || draft.trim().length < 3 || draft.trim() === username}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+        <button type="button" className="link" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -426,79 +507,109 @@ function PasswordForm({
   );
 }
 
-const ALERT_TEXT: Record<AlertKind, { when: string; what: string; on: string }> = {
+/** An on/off switch, like the iPhone's own. `labelledBy`, `describedBy`: ids of the texts next to it. */
+function Switch({ on, busy, onFlip, labelledBy, describedBy }: { on: boolean; busy?: boolean; onFlip: (on: boolean) => void; labelledBy: string; describedBy?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      className="switch"
+      aria-checked={on}
+      aria-busy={busy}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onClick={() => !busy && onFlip(!on)}
+    >
+      <span />
+    </button>
+  );
+}
+
+const NOTICE_TEXT: Record<NoticeKind, { when: string; what: string }> = {
   land: {
-    when: 'When your land is taken',
-    what: 'an alert when another team takes some of your pixels',
-    on: ': at most every few hours, and never at night',
+    when: 'Your land is taken',
+    what: 'When another team takes some of your pixels: at most every few hours, and never at night.',
   },
   streak: {
-    when: 'When your streak is about to end',
-    what: 'a reminder in the evening if you haven’t drawn that day',
-    on: '',
+    when: 'Your streak is about to end',
+    what: 'A reminder in the evening if you haven’t drawn that day.',
+  },
+  stopped: {
+    when: 'Drawing stops by itself',
+    what: 'If you haven’t moved for an hour with your phone locked, for example, or paper.irl was closed while you were drawing.',
   },
 };
 
-/** Alerts on this iPhone, each kind on or off. `canTest`: may send one to try them out. */
-function AlertSettings({ token, alerts, canTest }: { token: string; alerts: Alerts; canTest: boolean }) {
+/** The notifications this iPhone gets, each with a switch. `canTest`: may send one to try them out. */
+function NotificationSettings({ token, alerts, canTest }: { token: string; alerts: Alerts; canTest: boolean }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const act = async (work: () => Promise<unknown>) => {
-    setBusy(true);
+  /** The switch being flipped, and which way: it shows there at once, and goes back if that fails. */
+  const [flipping, setFlipping] = useState<{ kind: NoticeKind; on: boolean } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const flip = async (kind: NoticeKind, on: boolean) => {
+    if (flipping) return;
+    setFlipping({ kind, on });
     setError('');
     setNote('');
     try {
-      await work();
+      await (on ? alerts.turnOn(kind) : alerts.turnOff(kind));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setFlipping(null);
+    }
+  };
+  const test = async () => {
+    setTesting(true);
+    setError('');
+    setNote('Lock your phone now: the test comes in about 5 seconds.');
+    try {
+      await api.alerts.test(token);
+      setNote('The test is sent.');
     } catch (e) {
       setNote('');
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setTesting(false);
     }
   };
-  const test = () =>
-    act(async () => {
-      setNote('Lock your phone now: the test comes in about 5 seconds.');
-      await api.alerts.test(token);
-      setNote('The test alert is sent.');
-    });
-  const on = ALERT_KINDS.filter((k) => alerts.state(k) !== 'off');
+  // (The test comes from the server, like these two. The phone makes the other one itself.)
+  const testable = canTest && alerts.kinds.some((k) => k !== 'stopped' && alerts.state(k) === 'on');
   return (
     <div className="logins">
-      <h4>Alerts</h4>
+      <h4>Notifications</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
-      {on.some((k) => alerts.state(k) === 'blocked') && (
-        <p className="small notice">
+      {alerts.kinds.some((k) => alerts.state(k) === 'blocked') && (
+        <p className="small notice" role="status">
           Your iPhone doesn’t let paper.irl send notifications.{' '}
           <a className="link inline" href="app-settings:">Open its settings</a>, tap <b>Notifications</b> and allow them.
         </p>
       )}
-      {ALERT_KINDS.map((kind) => {
-        const { when, what, on: more } = ALERT_TEXT[kind];
-        const state = alerts.state(kind);
+      {alerts.kinds.map((kind) => {
+        const { when, what } = NOTICE_TEXT[kind];
         return (
-          <div key={kind} className="login-row">
-            <div className="login-head">
-              <span className="login-name">{when}</span>
-              <span className="login-actions">
-                {kind === on[0] && state === 'on' && canTest && (
-                  <button className="link small-link" disabled={busy} onClick={test}>
-                    Test
-                  </button>
-                )}
-                <button className="link small-link" disabled={busy} onClick={() => act(() => (state === 'off' ? alerts.turnOn(kind) : alerts.turnOff(kind)))}>
-                  {state === 'off' ? 'Turn on' : 'Turn off'}
-                </button>
-              </span>
-            </div>
-            {state !== 'blocked' && (
-              <span className="small muted login-what">{state === 'on' ? `On. You get ${what}${more}.` : `Off. Turn it on to get ${what}.`}</span>
-            )}
+          <div key={kind} className="login-row switch-row">
+            <span className="switch-text">
+              <span id={`notice-${kind}`} className="login-name">{when}</span>
+              <span id={`notice-${kind}-what`} className="small muted">{what}</span>
+            </span>
+            <Switch
+              on={flipping?.kind === kind ? flipping.on : alerts.state(kind) === 'on'}
+              busy={flipping?.kind === kind}
+              onFlip={(on) => void flip(kind, on)}
+              labelledBy={`notice-${kind}`}
+              describedBy={`notice-${kind}-what`}
+            />
           </div>
         );
       })}
+      {testable && (
+        <button className="link small-link notice-test" disabled={testing} onClick={() => void test()}>
+          Send a test notification
+        </button>
+      )}
     </div>
   );
 }
@@ -746,12 +857,12 @@ function ReportForm({ token, username, onSent, onCancel }: { token: string; user
 
 /** What you can do about another player: report them, block them (hide their name from you). */
 function PlayerActions({
-  username,
+  player,
   token,
   blocked,
   onReported,
 }: {
-  username: string;
+  player: PlayerStats;
   token: string | null;
   blocked: boolean;
   onReported: () => void;
@@ -768,7 +879,7 @@ function PlayerActions({
       {reporting && token ? (
         <ReportForm
           token={token}
-          username={username}
+          username={player.username}
           onSent={() => {
             setReporting(false);
             setSent(true);
@@ -783,7 +894,7 @@ function PlayerActions({
               Report…
             </button>
           )}
-          <button className="link small-link" onClick={() => setBlocked(username, !blocked)}>
+          <button className="link small-link" onClick={() => setBlocked(player, !blocked)}>
             {blocked ? 'Unblock' : 'Block'}
           </button>
         </div>
@@ -820,16 +931,18 @@ function OwnerTools({
   onRemoved: () => void;
   say: Say;
 }) {
-  const [reports, setReports] = useState<ReportedPlayer['reports'] | null>(null);
+  /** The reports about them, and their names. */
+  const [about, setAbout] = useState<ReportedPlayer | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  /** What to confirm before it's done. */
+  const [confirm, setConfirm] = useState<null | 'rename' | 'remove'>(null);
   const [resetUrl, setResetUrl] = useState('');
   useEffect(() => {
     let current = true;
     setResetUrl('');
-    api.admin.reports(token).then(
-      (r) => current && setReports(r.players.find((p) => p.username.toLowerCase() === username.toLowerCase())?.reports ?? []),
+    api.admin.player(token, username).then(
+      (r) => current && setAbout(r.player),
       (e: Error) => current && setError(e.message),
     );
     return () => {
@@ -850,12 +963,54 @@ function OwnerTools({
   return (
     <div className="owner-tools">
       <h4>Owner tools</h4>
-      {reports && (
-        <ReportList reports={reports} empty="Nobody has reported this player." />
+      {about && <ReportList reports={about.reports} empty="Nobody has reported this player." />}
+      {about && <NamesBefore player={about} />}
+      {about?.nameLocked && (
+        <p className="small muted">
+          You gave them this name, so they can’t change it.{' '}
+          <button
+            className="link inline"
+            disabled={busy}
+            onClick={() =>
+              act(async () => {
+                await api.admin.unlockName(token, username);
+                setAbout({ ...about, nameLocked: undefined });
+                say(`${username} can change their username again.`, 'ok');
+              })
+            }
+          >
+            Let them change it
+          </button>
+        </p>
       )}
       {error && <p className="small error" role="alert">{error}</p>}
-      {confirmRemove ? (
-        <div className="delete-account">
+      {confirm === 'rename' ? (
+        <div className="pw-form report-form">
+          <p className="small">
+            <strong>Give {username} a plain name?</strong> They’ll be called “player” and a number. They can’t change that
+            themselves, and nobody can use their old name.
+          </p>
+          <div className="pw-actions">
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                act(async () => {
+                  const r = await api.admin.rename(token, username);
+                  say(`${username} is now ${r.username}.`, 'ok');
+                  onRenamed(r.username);
+                })
+              }
+            >
+              {busy ? 'Changing…' : 'Give a plain name'}
+            </button>
+            <button className="link" onClick={() => setConfirm(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : confirm === 'remove' ? (
+        <div className="pw-form delete-account">
           <p className="small">
             <strong>Remove {username}?</strong> Their account and pixels are deleted for good, as if they deleted it themselves.
           </p>
@@ -873,34 +1028,24 @@ function OwnerTools({
             >
               {busy ? 'Removing…' : 'Remove player'}
             </button>
-            <button className="link" onClick={() => setConfirmRemove(false)}>
+            <button className="link" onClick={() => setConfirm(null)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
         <div className="pw-actions wrap">
-          <button
-            className="link small-link"
-            disabled={busy}
-            onClick={() =>
-              act(async () => {
-                const r = await api.admin.rename(token, username);
-                say(`${username} is now ${r.username}.`, 'ok');
-                onRenamed(r.username);
-              })
-            }
-          >
-            Give a plain name
+          <button className="link small-link" disabled={busy} onClick={() => setConfirm('rename')}>
+            Give a plain name…
           </button>
-          {!!reports?.length && (
+          {!!about?.reports.length && (
             <button
               className="link small-link"
               disabled={busy}
               onClick={() =>
                 act(async () => {
                   await api.admin.dismiss(token, username);
-                  setReports([]);
+                  setAbout({ ...about, reports: [] });
                   say('Reports dismissed.', 'ok');
                 })
               }
@@ -919,7 +1064,7 @@ function OwnerTools({
           >
             Password reset link
           </button>
-          <button className="link small-link danger" disabled={busy} onClick={() => setConfirmRemove(true)}>
+          <button className="link small-link danger" disabled={busy} onClick={() => setConfirm('remove')}>
             Remove player…
           </button>
         </div>
@@ -953,6 +1098,11 @@ function OwnerTools({
   );
 }
 
+/** What a player was called before, if they had other usernames. */
+function NamesBefore({ player: { formerly } }: { player: ReportedPlayer }) {
+  return formerly ? <p className="small muted names-before">Before: {formerly.join(', ')}</p> : null;
+}
+
 function ReportList({ reports, empty }: { reports: ReportedPlayer['reports']; empty: string }) {
   if (!reports.length) return <p className="small muted">{empty}</p>;
   return (
@@ -976,6 +1126,7 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
   const [players, setPlayers] = useState<ReportedPlayer[] | null>(null);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
+  const [notFound, setNotFound] = useState('');
   useEffect(() => {
     let current = true;
     api.admin.reports(token).then(
@@ -1011,6 +1162,7 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
             </button>
           </div>
           <ReportList reports={p.reports} empty="" />
+          <NamesBefore player={p} />
         </div>
       ))}
       {!!players?.length && <p className="small muted">Open a player to rename or remove them; Dismiss when there's nothing to do.</p>}
@@ -1018,7 +1170,12 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
         className="find-player"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) onOpenPlayer(name.trim());
+          setNotFound('');
+          // (Also by a username they had before.)
+          api.admin.player(token, name.trim()).then(
+            (r) => onOpenPlayer(r.player.username),
+            (err: Error) => setNotFound(err.message),
+          );
         }}
       >
         <input
@@ -1035,6 +1192,7 @@ function OwnerReports({ token, onOpenPlayer }: { token: string; onOpenPlayer: (u
           Open
         </button>
       </form>
+      {notFound && <p className="small error" role="alert">{notFound}</p>}
     </div>
   );
 }
@@ -1052,6 +1210,7 @@ export function ProfilePanel({
   alerts,
   today,
   onAccount,
+  onRename,
   onTutorial,
   onOpenPlayer,
   say,
@@ -1074,6 +1233,8 @@ export function ProfilePanel({
   today: number;
   /** Your ways to log in changed. */
   onAccount: (a: Account) => void;
+  /** Gives you another username, or throws why you can't have it. */
+  onRename: (to: string) => Promise<void>;
   /** Shows how to play again. */
   onTutorial: () => void;
   /** Opens another player's profile (a friend's, or from the owner's list of reports, or after renaming one). */
@@ -1082,10 +1243,11 @@ export function ProfilePanel({
   say: Say;
 }) {
   const isMe = me?.username === username;
-  const blockedList = useBlocked();
-  const blocked = !isMe && isBlocked(blockedList, username);
   const [reported, setReported] = useState(0);
   const [other, setOther] = useState<PlayerStats | null>(null);
+  const blockedList = useBlocked();
+  const blocked = !isMe && !!other && isBlocked(blockedList, other);
+  useEffect(() => keepBlocked(other ? [other] : []), [other]);
   const [err, setErr] = useState('');
   useEffect(() => {
     setErr('');
@@ -1122,6 +1284,7 @@ export function ProfilePanel({
             {blocked ? '?' : s.username.slice(0, 1).toUpperCase()}
           </div>
           <h3>{blocked ? 'Blocked player' : s.username}</h3>
+          {isMe && token && me?.account && <Username username={me.username} locked={!!me.account.nameLocked} onRename={onRename} />}
           <span className={`team-badge ${s.team}`}>Team {TEAM_NAMES[s.team]}</span>
           {isMe && me?.progress ? (
             <LevelCard counts={me.progress} />
@@ -1146,7 +1309,7 @@ export function ProfilePanel({
           </div>
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
           {!isMe && !viewOnly && (
-            <PlayerActions key={`actions:${s.username}`} username={s.username} token={token} blocked={blocked} onReported={() => setReported((n) => n + 1)} />
+            <PlayerActions key={`actions:${s.username}`} player={s} token={token} blocked={blocked} onReported={() => setReported((n) => n + 1)} />
           )}
           {!isMe && token && me?.isAdmin && (
             <OwnerTools
@@ -1178,7 +1341,7 @@ export function ProfilePanel({
           {isMe && token && me?.isAdmin && <OwnerReports token={token} onOpenPlayer={onOpenPlayer} />}
           {isMe && token && (
             <div className="account">
-              {alerts.available && <AlertSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
+              {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
               {me?.account && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
               <button className="link danger" onClick={onSignOut}>Log out on this device</button>
               {me?.account && (

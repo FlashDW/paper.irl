@@ -3,6 +3,7 @@
  * PostgreSQL/PostGIS without touching game logic.
  */
 import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { hashToken, newToken } from './auth.js';
@@ -50,6 +51,11 @@ export interface Player {
   team: Team;
 }
 
+/** A leaderboard row as counted: who, and how many pixels. (What players see of it: see `listed`.) */
+export interface BoardRow extends Player {
+  value: number;
+}
+
 export type { LoginProvider };
 export type EmailLinkKind = 'confirm' | 'reset';
 
@@ -65,8 +71,9 @@ export interface StoredHood {
   rings: string; // JSON: [lng, lat][][]
 }
 
-/** A report of a player, with both players' usernames. */
+/** A report of a player (their account's `id`), with both players' usernames. */
 export interface ReportRow {
+  id: number;
   player: string;
   team: Team;
   reporter: string;
@@ -107,7 +114,7 @@ export const MAP_RESET = 2;
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -283,6 +290,21 @@ const SCHEMA = `
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (player_id, reporter_id)
   ) WITHOUT ROWID;
+  -- Usernames players had before. Each stays its player's: nobody else can take it and pass for them,
+  -- and invitations they sent with it still work. barred: the game's owner took it away (an offensive
+  -- one, say), so they can't have it back either. (In the order they were changed, by rowid. These two
+  -- tables go with the player by themselves, so that an earlier version of the server can delete one.)
+  CREATE TABLE IF NOT EXISTS former_names (
+    name       TEXT PRIMARY KEY COLLATE NOCASE,
+    player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    changed_at INTEGER NOT NULL,
+    barred     INTEGER NOT NULL DEFAULT 0
+  );
+  -- Players whose username the game's owner changed: they can't change it themselves.
+  CREATE TABLE IF NOT EXISTS name_locks (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    at        INTEGER NOT NULL
+  );
   -- The pixels each player had ever drawn when the week in the owner's weekly summary began: what
   -- they draw in it is what they have more.
   CREATE TABLE IF NOT EXISTS week_start (
@@ -340,6 +362,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS sessions_player ON sessions (player_id);
   CREATE INDEX IF NOT EXISTS logins_player ON logins (player_id);
   CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id);
+  CREATE INDEX IF NOT EXISTS former_names_player ON former_names (player_id);
   CREATE INDEX IF NOT EXISTS email_links_player ON email_links (player_id, kind);
   CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
   CREATE INDEX IF NOT EXISTS invites_inviter ON invites (inviter_id);
@@ -480,14 +503,23 @@ export class Store {
       playerById: p('SELECT id, username, team FROM players WHERE id = ?'),
       createdAt: p('SELECT created_at FROM players WHERE id = ?'),
       rename: p('UPDATE players SET username = ? WHERE id = ?'),
+      formerName: p('SELECT name, player_id AS id, barred FROM former_names WHERE name = ?'),
+      formerNames: p('SELECT name FROM former_names WHERE player_id = ? ORDER BY rowid DESC'),
+      oldNames: p(`SELECT name FROM former_names WHERE player_id = ? AND barred = 0
+                   ORDER BY rowid DESC LIMIT -1 OFFSET ?`),
+      addFormerName: p('INSERT OR REPLACE INTO former_names (name, player_id, changed_at, barred) VALUES (?, ?, ?, ?)'),
+      dropFormerName: p('DELETE FROM former_names WHERE name = ?'),
+      lockName: p('INSERT OR REPLACE INTO name_locks (player_id, at) VALUES (?, ?)'),
+      unlockName: p('DELETE FROM name_locks WHERE player_id = ?'),
+      nameLocked: p('SELECT 1 FROM name_locks WHERE player_id = ?'),
       addReport: p(`INSERT INTO reports (player_id, reporter_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT (player_id, reporter_id) DO UPDATE SET reason = excluded.reason, note = excluded.note,
                       created_at = excluded.created_at`),
-      reports: p(`SELECT p.username AS player, p.team, q.username AS reporter, r.reason, r.note, r.created_at AS at
+      reports: p(`SELECT p.id, p.username AS player, p.team, q.username AS reporter, r.reason, r.note, r.created_at AS at
                   FROM reports r JOIN players p ON p.id = r.player_id JOIN players q ON q.id = r.reporter_id
                   ORDER BY r.created_at DESC LIMIT ?`),
       dropReports: p('DELETE FROM reports WHERE player_id = ?'),
-      reportsAfter: p(`SELECT p.username AS player, p.team, q.username AS reporter, r.reason, r.note, r.created_at AS at
+      reportsAfter: p(`SELECT p.id, p.username AS player, p.team, q.username AS reporter, r.reason, r.note, r.created_at AS at
                        FROM reports r JOIN players p ON p.id = r.player_id JOIN players q ON q.id = r.reporter_id
                        WHERE r.created_at > ? ORDER BY r.created_at`),
       reported: p('SELECT COUNT(DISTINCT player_id) AS n FROM reports'),
@@ -522,10 +554,10 @@ export class Store {
       deleteAllSessions: p('DELETE FROM sessions WHERE player_id = ?'),
       owned: p('SELECT owned FROM ownership WHERE player_id = ?'),
       rank: p('SELECT COUNT(*) + 1 AS r FROM ownership WHERE owned > ?'),
-      top: p(`SELECT pl.username, pl.team, o.owned AS value FROM ownership o JOIN players pl ON pl.id = o.player_id
+      top: p(`SELECT pl.id, pl.username, pl.team, o.owned AS value FROM ownership o JOIN players pl ON pl.id = o.player_id
               WHERE o.owned > 0 ORDER BY o.owned DESC, pl.id ASC LIMIT ?`),
       teamTotals: p(`SELECT pl.team, SUM(o.owned) AS n FROM ownership o JOIN players pl ON pl.id = o.player_id GROUP BY pl.team`),
-      firstPlayers: p('SELECT username, team, 0 AS value FROM players ORDER BY id LIMIT ?'),
+      firstPlayers: p('SELECT id, username, team, 0 AS value FROM players ORDER BY id LIMIT ?'),
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
@@ -589,14 +621,14 @@ export class Store {
       setCoverage: p('INSERT OR REPLACE INTO hood_coverage (tile, fetched_at) VALUES (?, ?)'),
       // Leaderboards for a time frame and/or a city or country: pixels held right now, counting
       // only those drawn since an hour (0 = all time).
-      boardWorld: p(`SELECT pl.username, pl.team, c.value FROM (
+      boardWorld: p(`SELECT pl.id, pl.username, pl.team, c.value FROM (
                        SELECT player_id, SUM(n) AS value FROM held WHERE hour >= ? GROUP BY player_id
                      ) c JOIN players pl ON pl.id = c.player_id WHERE c.value > 0 ORDER BY c.value DESC, pl.username`),
-      boardCity: p(`SELECT pl.username, pl.team, c.value FROM (
+      boardCity: p(`SELECT pl.id, pl.username, pl.team, c.value FROM (
                       SELECT h.player_id, SUM(h.n) AS value FROM place_tiles t JOIN held h ON h.tile = t.tile
                       WHERE t.city = ? AND h.hour >= ? GROUP BY h.player_id
                     ) c JOIN players pl ON pl.id = c.player_id WHERE c.value > 0 ORDER BY c.value DESC, pl.username`),
-      boardCountry: p(`SELECT pl.username, pl.team, c.value FROM (
+      boardCountry: p(`SELECT pl.id, pl.username, pl.team, c.value FROM (
                          SELECT h.player_id, SUM(h.n) AS value FROM place_tiles t JOIN held h ON h.tile = t.tile
                          WHERE t.country = ? AND h.hour >= ? GROUP BY h.player_id
                        ) c JOIN players pl ON pl.id = c.player_id WHERE c.value > 0 ORDER BY c.value DESC, pl.username`),
@@ -620,6 +652,7 @@ export class Store {
                              WHERE a.kind = 'city' AND NOT EXISTS (SELECT 1 FROM area_shapes s WHERE s.id = a.id)
                              GROUP BY a.id LIMIT ?`),
       progress: p('SELECT stat, value FROM progress WHERE player_id = ?'),
+      progressOf: p('SELECT player_id AS id, stat, value FROM progress WHERE player_id IN (SELECT value FROM json_each(?))'),
       addStat: p(`INSERT INTO progress (player_id, stat, value) VALUES (?, ?, ?)
                   ON CONFLICT (player_id, stat) DO UPDATE SET value = value + excluded.value`),
       // The most pixels a player has held at once.
@@ -867,6 +900,8 @@ export class Store {
    * this device.
    */
   createPlayer(username: string, passwordHash: string | null, inviter?: Player): Player & { token: string } {
+    // (As taken as a name somebody has now: see former_names.)
+    if (this.q.formerName.get(username)) throw new Error('UNIQUE: this username was someone else\'s');
     const team = inviter?.team ?? this.smallestTeam();
     const res = this.q.insertPlayer.run(username, passwordHash, team, Date.now());
     const id = Number(res.lastInsertRowid);
@@ -950,14 +985,79 @@ export class Store {
     return this.q.playerById.get(id) as Player | undefined;
   }
 
-  /** Gives a player another username (false: it is taken). */
-  rename(playerId: number, username: string): boolean {
+  /**
+   * The player who has a username, or had it before they changed it, with the name to call them by:
+   * the one asked for, as they wrote it (or their new one, if the owner took that away).
+   */
+  playerByAnyName(username: string): { player: Player; name: string } | undefined {
+    const now = this.playerByName(username);
+    if (now) return { player: now, name: now.username };
+    const before = this.formerName(username);
+    const player = before && this.playerById(before.id);
+    return player && { player, name: before!.barred ? player.username : before!.name };
+  }
+
+  private formerName(username: string) {
+    return this.q.formerName.get(username) as { name: string; id: number; barred: number } | undefined;
+  }
+
+  /** The usernames a player had before, the latest first. */
+  formerNames(playerId: number): string[] {
+    return (this.q.formerNames.all(playerId) as { name: string }[]).map((r) => r.name);
+  }
+
+  /**
+   * Whether a username can't be had: it is someone's, or was before they changed it. `by`: the player
+   * who would like it, who can have their own again, unless the owner took it away.
+   */
+  nameTaken(username: string, by?: number): boolean {
+    const now = this.playerByName(username);
+    if (now) return now.id !== by;
+    const before = this.formerName(username);
+    return !!before && (before.id !== by || !!before.barred);
+  }
+
+  /**
+   * Gives a player another username (false: it is taken). The one they had stays theirs. `byOwner`:
+   * the game's owner changes it, and takes the old one away: they can't change it themselves then.
+   */
+  rename(playerId: number, username: string, byOwner = false): boolean {
+    const was = this.playerById(playerId);
+    if (!was || this.nameTaken(username, playerId)) return false;
+    this.db.exec('BEGIN');
     try {
-      return this.q.rename.run(username, playerId).changes > 0;
+      this.q.dropFormerName.run(username); // (their own, had again)
+      this.q.rename.run(username, playerId);
+      if (was.username.toLowerCase() !== username.toLowerCase()) {
+        this.q.addFormerName.run(was.username, playerId, Date.now(), byOwner ? 1 : 0);
+      }
+      if (byOwner) this.q.lockName.run(playerId, Date.now());
+      this.db.exec('COMMIT');
     } catch (e) {
-      if (/UNIQUE/i.test(String((e as Error).message))) return false;
+      this.db.exec('ROLLBACK');
       throw e;
     }
+    return true;
+  }
+
+  /**
+   * Lets go of the usernames a player had before, beyond the latest `most`: anyone can have them
+   * then. (Not ones in `keep`, in lower case, nor ones the owner took away.)
+   */
+  freeOldNames(playerId: number, most: number, keep: Set<string>) {
+    for (const { name } of this.q.oldNames.all(playerId, most) as { name: string }[]) {
+      if (!keep.has(name.toLowerCase())) this.q.dropFormerName.run(name);
+    }
+  }
+
+  /** Whether a player can't change their username, as the game's owner changed it. */
+  nameLocked(playerId: number): boolean {
+    return !!this.q.nameLocked.get(playerId);
+  }
+
+  /** Lets a player change their username again (the ones taken away stay so). */
+  unlockName(playerId: number) {
+    this.q.unlockName.run(playerId);
   }
 
   /** A player reported by another (again: the newer report replaces theirs). */
@@ -1189,7 +1289,16 @@ export class Store {
       owned,
       rank: (this.q.rank.get(owned) as { r: number }).r,
       level: levelOf(xpOf(this.progress(id))),
+      key: this.playerKey(id),
     };
+  }
+
+  /**
+   * What tells a player apart from others whatever their username (see PlayerStats.key): made from
+   * their account's number and when it was made, without giving either away.
+   */
+  private playerKey(id: number): string {
+    return createHash('sha256').update(`paper.irl player ${id} ${this.createdAt(id)}`).digest('base64url').slice(0, 10);
   }
 
   stats(username: string): PlayerStats | undefined {
@@ -1201,19 +1310,29 @@ export class Store {
     const teams = noTeams();
     for (const row of this.q.teamTotals.all() as { team: Team; n: number }[]) teams[row.team] = row.n ?? 0;
     return {
-      entries: this.withIdle(this.q.top.all(limit) as unknown as LeaderboardEntry[], limit),
+      entries: this.listed(this.withIdle(this.q.top.all(limit) as unknown as BoardRow[], limit)),
       teams,
       players: (this.q.playerCount.get() as { n: number }).n,
     };
   }
 
-  /** The top of a world board (`entries`), with room left filled by players who have nothing on it, at 0. */
-  withIdle(entries: LeaderboardEntry[], limit: number): LeaderboardEntry[] {
-    if (entries.length >= limit) return entries;
-    const there = new Set(entries.map((e) => e.username));
-    // (At most entries.length of these are there already, so the first `limit` accounts are enough.)
-    const others = (this.q.firstPlayers.all(limit) as unknown as LeaderboardEntry[]).filter((e) => !there.has(e.username));
-    return [...entries, ...others].slice(0, limit);
+  /** The top of a world board (`rows`), with room left filled by players who have nothing on it, at 0. */
+  withIdle(rows: BoardRow[], limit: number): BoardRow[] {
+    if (rows.length >= limit) return rows;
+    const there = new Set(rows.map((r) => r.id));
+    // (At most rows.length of these are there already, so the first `limit` accounts are enough.)
+    const others = (this.q.firstPlayers.all(limit) as unknown as BoardRow[]).filter((r) => !there.has(r.id));
+    return [...rows, ...others].slice(0, limit);
+  }
+
+  /** Leaderboard rows as players see them: with everyone's level. (For the rows shown, not a whole board.) */
+  listed(rows: BoardRow[]): LeaderboardEntry[] {
+    const counts = new Map<number, Partial<Counts>>();
+    const all = this.q.progressOf.all(JSON.stringify(rows.map((r) => r.id))) as { id: number; stat: StatKey; value: number }[];
+    for (const { id, stat, value } of all) counts.set(id, { ...counts.get(id), [stat]: value });
+    return rows.map(({ id, username, team, value }) => ({
+      username, team, value, level: levelOf(xpOf(counts.get(id) ?? {})), key: this.playerKey(id),
+    }));
   }
 
   /** Every account, with or without pixels: the newest first. */
@@ -1528,17 +1647,17 @@ export class Store {
    * Pixels per player in an inclusive cell rectangle, held now and drawn at or after `since` (0:
    * any time), counting only those `keep` accepts; most first.
    */
-  tally(x0: number, y0: number, x1: number, y1: number, since: number, keep?: (x: number, y: number) => boolean): LeaderboardEntry[] {
+  tally(x0: number, y0: number, x1: number, y1: number, since: number, keep?: (x: number, y: number) => boolean): BoardRow[] {
     const from = Math.floor(since / MINUTE);
     const counts = new Map<number, number>();
     this.eachPixel(x0, y0, x1, y1, (x, y, _team, owner, minute) => {
       if (minute < from || (keep && !keep(x, y))) return;
       counts.set(owner, (counts.get(owner) ?? 0) + 1);
     });
-    const rows: LeaderboardEntry[] = [];
+    const rows: BoardRow[] = [];
     for (const [id, value] of counts) {
       const p = this.q.playerById.get(id) as Player | undefined;
-      if (p) rows.push({ username: p.username, team: p.team, value });
+      if (p) rows.push({ id, username: p.username, team: p.team, value });
     }
     return rows.sort((a, b) => b.value - a.value || a.username.localeCompare(b.username));
   }
@@ -1858,14 +1977,14 @@ export class Store {
    * Leaderboard rows (pixels held right now that were drawn at or after `since`; 0 = all time),
    * worldwide or in one city or country, most first.
    */
-  boardRows(since: number, area?: { kind: 'city' | 'country'; id: number }): LeaderboardEntry[] {
+  boardRows(since: number, area?: { kind: 'city' | 'country'; id: number }): BoardRow[] {
     const hour = Math.floor(since / HOUR);
     const rows = !area
       ? this.q.boardWorld.all(hour)
       : area.kind === 'city'
         ? this.q.boardCity.all(area.id, hour)
         : this.q.boardCountry.all(area.id, hour);
-    return rows as unknown as LeaderboardEntry[];
+    return rows as unknown as BoardRow[];
   }
 
   areaById(id: number): AreaRow | undefined {

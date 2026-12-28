@@ -32,6 +32,8 @@ export interface PlayerStats {
   rank: number;
   /** 1 to 6 (see shared/levels.ts), from the XP of the achievements earned. */
   level: number;
+  /** Stays the same when they change their username, so that whoever blocked them still has. */
+  key: string;
   /**
    * What you have done, counted for achievements, from which your XP and level follow (see
    * shared/levels.ts). Only present for your own account.
@@ -55,12 +57,20 @@ export interface ReportedPlayer {
   username: string;
   team: Team;
   reports: { reason: ReportReason; note: string; at: number; by: string }[];
+  /** The usernames they had before, if any, the latest first. */
+  formerly?: string[];
+  /** They can't change their username: whoever looks after the game gave them this one. */
+  nameLocked?: true;
 }
 
 export interface LeaderboardEntry {
   username: string;
   team: Team;
   value: number;
+  /** 1 to 6, as in PlayerStats. */
+  level: number;
+  /** As in PlayerStats. */
+  key: string;
 }
 
 /** Leaderboard areas: your neighbourhood, city, country, or the whole world. */
@@ -224,6 +234,8 @@ export interface Account {
   pendingEmail: string | null;
   /** Google and Apple accounts that open this one. */
   logins: LoginProvider[];
+  /** The username can't be changed: whoever looks after the game gave them this one. */
+  nameLocked?: true;
 }
 
 /**

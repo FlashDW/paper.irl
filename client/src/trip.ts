@@ -96,7 +96,9 @@ export function lateFixes(held: Fix[], last: Fix | null, now: number, drawing: b
 
 /** The trip in progress, as saved on the device. */
 export interface SavedTrip {
+  /** Whose it is: their username then, and what stays the same if they change it (see PlayerStats.key). */
   user: string;
+  key?: string;
   /** When it was last saved (while drawing). */
   at: number;
   trip: number;
@@ -106,6 +108,10 @@ export interface SavedTrip {
   /** The trail since the last loop closed (see extendTrail). */
   trail: number[][];
 }
+
+/** Whether a saved trip is this player's. */
+export const isTripOf = (t: Pick<SavedTrip, 'user' | 'key'>, me: { username: string; key?: string }) =>
+  t.key && me.key ? t.key === me.key : t.user === me.username;
 
 /** The trail highlight keeps at most this many pixels (the newest). */
 export const TRAIL_MAX = 6000;
@@ -234,6 +240,21 @@ export function stoppedText(reason: StopReason): string {
   }
 }
 
+/**
+ * The phone's notification when that happens, for each reason, and for paper.irl having been closed
+ * while drawing (by the player, or by the iPhone). The app shows it: see backgroundTrip.ts.
+ */
+export const STOPPED_NOTICE: { title: string; texts: Record<StopReason | 'closed', string> } = {
+  title: 'Drawing stopped',
+  texts: {
+    still: 'You haven’t moved for an hour. Open paper.irl to start again.',
+    time: 'It was on for 10 hours. Open paper.irl to start again.',
+    full: 'There was no signal for too long. Open paper.irl to start again.',
+    denied: 'paper.irl can’t use your location any more. Open it to see how to allow it again.',
+    closed: 'paper.irl was closed. Open it to keep drawing.',
+  },
+};
+
 const TRIP_KEY = 'paperirl.trip';
 
 export function saveTrip(t: SavedTrip) {
@@ -281,7 +302,8 @@ export function parseTrip(raw: string | null, now: number): SavedTrip | null {
     if (now - t.at > LATE_FIX_MAX_MS || t.at > now + 60_000) return null;
     // (Trips saved before the trail highlight have none.)
     const trail = Array.isArray(t.trail) && t.trail.every((s) => Array.isArray(s) && s.length % 2 === 0 && s.every(isNum)) ? t.trail : [];
-    return { user: t.user, at: t.at, trip: t.trip, walk: { painted: w.painted, meters: w.meters, loops: w.loops }, held: t.held, last: t.last, trail };
+    const key = typeof t.key === 'string' && { key: t.key };
+    return { user: t.user, ...key, at: t.at, trip: t.trip, walk: { painted: w.painted, meters: w.meters, loops: w.loops }, held: t.held, last: t.last, trail };
   } catch {
     return null;
   }

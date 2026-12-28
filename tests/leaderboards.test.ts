@@ -163,6 +163,23 @@ test('city, country and world leaderboards, over every time frame', async () => 
   assert.deepEqual(ranking(await board('country', 'all', BERLIN)), [['cat', 4]]);
   assert.deepEqual(ranking(await board('world')), [['cat', 4], ['ann', 3], ['ben', 2], ['dan', 0]], 'the world lists players with no pixels too');
 
+  // Everyone's level is on every board, whatever it counts: players with nothing on it included.
+  const xp = app.store as unknown as { db: { prepare(sql: string): { run(...v: (string | number)[]): void } } };
+  const add = (name: string, stat: string, value: number) =>
+    xp.db.prepare('INSERT OR REPLACE INTO progress (player_id, stat, value) VALUES (?, ?, ?)').run(app.store.playerByName(name)!.id, stat, value);
+  add('ann', 'friends', 2);
+  add('dan', 'painted', 1_000_000);
+  const levels = { ann: app.store.stats('ann')!.level, ben: 1, cat: 1, dan: app.store.stats('dan')!.level };
+  assert.ok(levels.ann > 1 && levels.dan > levels.ann, JSON.stringify(levels));
+  for (const [scope, period, at] of [['world', 'all'], ['world', 'day'], ['country', 'all', PARIS], ['city', 'week', LYON], ['hood', 'all', PARIS]] as const) {
+    const b = await board(scope, period, at);
+    assert.ok(b.entries.length || scope === 'hood', `${scope} ${period}`);
+    for (const e of b.entries) {
+      assert.equal(e.level, levels[e.username as keyof typeof levels], `${e.username} on ${scope} ${period}`);
+      assert.equal(e.key, app.store.stats(e.username)!.key);
+    }
+  }
+
   // Age the pixels: ann drew two of hers 2 days ago, ben one of his 400 days ago, cat all 40 days ago.
   const age = (x: number, y: number, ms: number) => assert.ok(app.store.backdate(x, y, Date.now() - ms));
   age(paris.x + 1, paris.y, 2 * DAY);

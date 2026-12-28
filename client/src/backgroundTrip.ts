@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { TRIP_UPLOAD_PATH } from '../../shared/protocol';
 import { isApp, SERVER } from './native';
-import { parseRecorded, type Fix, type Recorded } from './trip';
+import { parseRecorded, STOPPED_NOTICE, type Fix, type Recorded } from './trip';
 
 /**
  * Drawing with the phone locked, in the iPhone app.
@@ -25,6 +25,7 @@ interface BackgroundTripPlugin {
   stop(): Promise<void>;
   take(): Promise<unknown>;
   handOver(o: { trip: number; fixes: AppFix[]; last: AppFix | null }): Promise<void>;
+  setNotices(o: { title: string; texts: Record<string, string> }): Promise<void>;
 }
 const plugin = canDrawInBackground ? registerPlugin<BackgroundTripPlugin>('BackgroundTrip') : null;
 
@@ -60,6 +61,14 @@ export function handOver(trip: number, held: Fix[], last: Fix | null) {
   } catch {
     // (Nothing to hand over to: the app sends only what it records.)
   }
+}
+
+/**
+ * Whether the phone tells the player with a notification when drawing stops by itself in the
+ * background, or the app is closed while drawing. (The app makes it: it comes without a signal too.)
+ */
+export function noticeWhenStopped(on: boolean) {
+  plugin?.setNotices(on ? STOPPED_NOTICE : { title: '', texts: {} }).catch(() => {});
 }
 
 /** Stops recording, and forgets what wasn't taken. */

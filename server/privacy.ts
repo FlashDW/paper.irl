@@ -27,7 +27,9 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
 
 <h2>What others see</h2>
 <ul>
-  <li>Your username, team and level, and how many pixels you hold (on the leaderboards and your profile).</li>
+  <li>Your username, team and level, and how many pixels you hold (on the leaderboards and your profile).
+    If you change your username, the new one shows everywhere, with the same team, level and pixels, so
+    players who know you may still recognize you.</li>
   <li>The map shows each pixel's team, never who colored it. The time-lapse replays how an area was
     colored, in team colors, without names.</li>
   <li>Other players never see your dot or your name on the map. While you draw, the pixels you pass
@@ -67,6 +69,9 @@ the app doesn't use your location in the background.</p>
 <ul>
   <li><strong>Your account:</strong> username, team, when you joined, and your password, stored only
     as a scrambled hash (scrypt), never the password itself.</li>
+  <li><strong>Your earlier usernames, if you change it:</strong> so that nobody else can take them, and
+    they keep working for logging in and for invitations you've sent. Other players don't see them
+    (except on an invitation you sent with one); whoever looks after the game does.</li>
   <li><strong>Your email, if you add one:</strong> once you confirm it, so you can log in with it and
     reset a forgotten password. The links we email are stored only as hashes and stop working after a
     day (confirming) or an hour (resetting a password).</li>
@@ -110,7 +115,8 @@ you pick: the game isn't told who that was.</p>
 <h2>On your device</h2>
 <p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in
 progress on your phone. While you draw with the screen locked, it also keeps the places you pass in a
-file there, until it sends them. It sets no tracking cookies.</p>
+file there, until it sends them. The notification that drawing has stopped by itself is made on your
+phone too: nothing is sent to anyone for it. The app sets no tracking cookies.</p>
 
 <h2>Other services the game uses</h2>
 <ul>
@@ -147,7 +153,7 @@ ${
 <p>Your account and what you've drawn are kept while your account exists. You can remove your email
 and disconnect Google or Apple at any time in your profile, under Logging in.</p>
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
-it straight away: your username, password, email, Google and Apple sign-ins (if you signed in with
+it straight away: your username (and earlier ones), password, email, Google and Apple sign-ins (if you signed in with
 Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
 achievements, counts, streak and invitations are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data

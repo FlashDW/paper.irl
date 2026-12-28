@@ -154,7 +154,7 @@ test('whoever looks after the game can give a player a plain name, dismiss repor
   assert.equal((await get('/api/players/rudename')).status, 404);
   assert.equal((await get(`/api/players/${to}`)).status, 200);
   assert.deepEqual((await reports(boss)).map((p) => p.username), ['ben'], 'their reports are dealt with');
-  // The old name is free again; a name the owner picks is fine too.
+  // A name the owner picks is fine too (more about names in names.test.ts).
   assert.equal((await post('/api/admin/rename', { username: to, to: 'calmname' }, boss)).body.username, 'calmname');
 
   // Dismissing: looked at, nothing to do.

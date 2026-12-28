@@ -2,7 +2,7 @@ import express, { type Request, type Response } from 'express';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import { Store, type LoginProvider, type Painted, type Player } from './db.js';
+import { Store, type BoardRow, type LoginProvider, type Painted, type Player, type ReportRow } from './db.js';
 import { APP_BUNDLE_ID, type AppleAccess } from './apple.js';
 import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js';
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
@@ -59,7 +59,6 @@ import {
   type FriendNews,
   type Invites,
   type Leaderboard,
-  type LeaderboardEntry,
   type LocationPayload,
   type LocationStatus,
   type Account,
@@ -216,9 +215,13 @@ const EDIT_REPLAY_LIMIT = 50_000;
 const MAX_REPLAY_CELLS = 4096;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
+/** A player can change their username this many times a day. */
+const NAME_CHANGES = 5;
+/** The names a player had before stay theirs: this many of them, the latest. */
+const FORMER_NAMES_KEPT = 10;
 /** Players listed on a leaderboard. */
 const BOARD_TOP = 50;
-/** The world's board goes to every open app as it changes: at most this often (it's about 3 kB). */
+/** The world's board goes to every open app as it changes: at most this often (it's about 5 kB). */
 const BOARD_PUSH_MS = 2000;
 /** How often pixels drawn before their area was known get their city and country filled in. */
 const BACKFILL_EVERY_MS = 120_000;
@@ -382,7 +385,8 @@ export function createApp(opts: AppOptions) {
   const inviterNamed = (typed: unknown): { inviter?: Player; problem?: string } => {
     const name = String(typed ?? '').trim().replace(/^@/, '');
     if (!name) return {};
-    const inviter = USERNAME_RE.test(name) ? store.playerByName(name) : undefined;
+    // (Also by a name they had before: the invitation may be from then.)
+    const inviter = USERNAME_RE.test(name) ? store.playerByAnyName(name)?.player : undefined;
     return inviter ? { inviter } : { problem: `There’s no player called ${name.slice(0, 20)}. Check the spelling.` };
   };
   const tellFriend = (playerId: number, news: FriendNews) => io.to(`p:${playerId}`).emit('friend', news);
@@ -408,14 +412,25 @@ export function createApp(opts: AppOptions) {
 
   type Someone = { id: number; username: string } | null | undefined;
   const nameSet = (names?: string[]) => names && new Set(names.map((u) => u.trim().toLowerCase()).filter(Boolean));
-  const isOwner = (p: Someone) => !!p && p.username.toLowerCase() === OWNER.username && store.createdAt(p.id) < OWNER.madeBefore;
   const testers = nameSet(opts.locationTesters);
   const admins = nameSet(opts.admins);
+  /**
+   * These names give their players rights, which stay with the account when its username is changed:
+   * so nobody else can change theirs to one (see nameRefused).
+   */
+  const namesWithRights = new Set([OWNER.username, ...(testers ?? []), ...(admins ?? [])]);
+  /** Whether a player's username, now or before they changed it, is one of these. */
+  const goesBy = (p: { id: number; username: string }, names: Set<string>) =>
+    names.has(p.username.toLowerCase()) || store.formerNames(p.id).some((name) => names.has(name.toLowerCase()));
+  const isOwner = (p: Someone) => !!p && goesBy(p, new Set([OWNER.username])) && store.createdAt(p.id) < OWNER.madeBefore;
   /** May set their location by hand: a named tester, or with no list, the owner. */
-  const isTester = (p: Someone) => !!p && (testers ? testers.has(p.username.toLowerCase()) : isOwner(p));
+  const isTester = (p: Someone) => !!p && (testers ? goesBy(p, testers) : isOwner(p));
   /** Looks after the game: a named admin, or with no list, the owner. */
-  const isAdmin = (p: Someone) => !!p && (admins ? admins.has(p.username.toLowerCase()) : isOwner(p));
-  const caretakers = () => [...(admins ?? [OWNER.username])].map((name) => store.playerByName(name)).filter((p): p is Player => isAdmin(p));
+  const isAdmin = (p: Someone) => !!p && (admins ? goesBy(p, admins) : isOwner(p));
+  const caretakers = () => {
+    const named = [...(admins ?? [OWNER.username])].map((name) => store.playerByAnyName(name)?.player);
+    return [...new Map(named.filter((p): p is Player => isAdmin(p)).map((p) => [p.id, p])).values()];
+  };
   const caretakerEmails = () => caretakers().flatMap((p) => store.emailOf(p.id) ?? []);
   /** Where emails about the game go: to whoever looks after it, or else its address for questions. */
   const ownerAddress = (): Owner => {
@@ -596,9 +611,29 @@ export function createApp(opts: AppOptions) {
     email: store.emailOf(id),
     pendingEmail: store.pendingEmail(id),
     logins: store.loginsOf(id),
+    ...(store.nameLocked(id) && { nameLocked: true as const }),
   });
   /** Tells the player's open devices how they can sign in now. */
   const accountChanged = (id: number) => io.to(`p:${id}`).emit('me', { ...ownStats(id), account: accountOf(id) });
+  /** Why a username can't be had (by the player `by`, or by someone new), if it can't. */
+  const nameRefused = (username: string, by?: Player): { status: number; error: string } | null => {
+    if (!USERNAME_RE.test(username)) return { status: 400, error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' };
+    const unfit = nameProblem(username);
+    if (unfit) return { status: 400, error: unfit };
+    const name = username.toLowerCase();
+    if (store.nameTaken(username, by?.id) || (by && namesWithRights.has(name) && !goesBy(by, new Set([name])))) {
+      return { status: 409, error: 'That name is taken.' };
+    }
+    return null;
+  };
+  /** A player has another username now: their screens and the leaderboards show it. */
+  const renamed = (id: number) => {
+    const { username } = store.playerById(id)!;
+    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === id) s.data.player.username = username;
+    accountChanged(id);
+    boardCache.clear();
+    scheduleLeaderboard();
+  };
 
   /** Ends the live connections of signed-out devices so they stop drawing immediately. */
   const disconnectSessions = (playerId: number, keep?: string) => {
@@ -638,11 +673,9 @@ export function createApp(opts: AppOptions) {
   app.post('/api/register', async (req, res) => {
     const username = String(req.body?.username ?? '').trim();
     const password = req.body?.password;
-    if (!USERNAME_RE.test(username)) {
-      return res.status(400).json({ error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' });
-    }
-    const unfit = nameProblem(username);
-    if (unfit) return res.status(400).json({ error: unfit });
+    const refused = nameRefused(username);
+    // (Whether a name is taken is told last, to those who may sign up.)
+    if (refused?.status === 400) return res.status(400).json({ error: refused.error });
     if (!validPassword(password)) return res.status(400).json({ error: `Use a password of at least ${PASSWORD_MIN} characters.` });
     // An email is optional (and only taken where email is set up): a link is sent to confirm it.
     const rawEmail = emailOn ? String(req.body?.email ?? '').trim() : '';
@@ -655,7 +688,7 @@ export function createApp(opts: AppOptions) {
     const now = Date.now();
     const wait = local ? 0 : signupByIp.retryAfter(ip, now);
     if (wait) return tooMany(res, wait);
-    if (store.playerByName(username)) return res.status(409).json({ error: 'That name is taken.' });
+    if (refused) return res.status(refused.status).json({ error: refused.error });
     const { problem } = inviterNamed(req.body?.friend);
     if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     if (!local) signupByIp.record(ip, now);
@@ -679,13 +712,13 @@ export function createApp(opts: AppOptions) {
   });
 
   app.post('/api/login', async (req, res) => {
-    // A username, or the account's confirmed email.
+    // A username (also one they had before they changed it), or the account's confirmed email.
     const username = String(req.body?.username ?? '').trim();
     const password = String(req.body?.password ?? '');
     const byEmail = username.includes('@');
     const ip = visitor(req);
-    const named = byEmail ? store.playerByEmail(username)?.username : username;
-    const row = named ? store.authRow(named) : undefined;
+    const named = byEmail ? store.playerByEmail(username) : store.playerByAnyName(username)?.player;
+    const row = named && store.authRow(named.username);
     // Limited per account (whichever name or email was typed for it) and per visitor, counting each
     // try before the slow check so that tries sent all at once are limited too.
     const account = row ? String(row.id) : null;
@@ -740,6 +773,34 @@ export function createApp(opts: AppOptions) {
     }
     accountChanged(player.id);
     res.json({ ok: true, signedOutOthers: !!existing });
+  });
+
+  const namesByPlayer = new Throttle(NAME_CHANGES, 24 * 3600_000);
+  /**
+   * Change your username, to one nobody has (or had: those stay their players', and yours stays
+   * yours). Not if whoever looks after the game gave you the one you have.
+   */
+  app.post('/api/account/username', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (store.nameLocked(player.id)) {
+      return res.status(403).json({ error: "The game's owner gave you this username, so you can't change it." });
+    }
+    const username = String(req.body?.username ?? '').trim();
+    const refused = nameRefused(username, player);
+    if (refused) return res.status(refused.status).json({ error: refused.error });
+    if (username !== player.username) {
+      const key = String(player.id);
+      if (namesByPlayer.retryAfter(key)) {
+        return res.status(429).json({ error: `You've changed it ${NAME_CHANGES} times in a day. Try again tomorrow.` });
+      }
+      if (!store.rename(player.id, username)) return res.status(409).json({ error: 'That name is taken.' });
+      namesByPlayer.record(key);
+      store.freeOldNames(player.id, FORMER_NAMES_KEPT, namesWithRights);
+      renamed(player.id);
+      console.log('[account] a player changed their username');
+    }
+    res.json({ username, account: accountOf(player.id) });
   });
 
   /**
@@ -817,7 +878,7 @@ export function createApp(opts: AppOptions) {
   app.post('/api/report', (req, res) => {
     const me = playerOf(req);
     if (!me) return res.status(401).json({ error: 'Log in to report a player.' });
-    const target = store.playerByName(String(req.body?.username ?? '').trim());
+    const target = store.playerByAnyName(String(req.body?.username ?? '').trim())?.player;
     if (!target) return res.status(404).json({ error: 'No such player.' });
     if (target.id === me.id) return res.status(400).json({ error: "You can't report yourself." });
     const reason = REASONS.find((r) => r === req.body?.reason);
@@ -837,9 +898,9 @@ export function createApp(opts: AppOptions) {
     if (!isAdmin(p)) res.status(403).json({ error: "Only the game's owner can do that." });
     return isAdmin(p) ? p! : null;
   };
-  /** The player named in the request. */
+  /** The player named in the request (they may have changed their username since). */
   const namedPlayer = (req: Request, res: Response) => {
-    const p = store.playerByName(String(req.body?.username ?? '').trim());
+    const p = store.playerByAnyName(String(req.body?.username ?? '').trim())?.player;
     if (!p) res.status(404).json({ error: 'No such player.' });
     return p ?? null;
   };
@@ -856,38 +917,65 @@ export function createApp(opts: AppOptions) {
     else return p;
     return null;
   };
+  /** What the owner sees about a player besides their profile: the reports about them, and their names. */
+  const caseOf = (p: Player): ReportedPlayer => {
+    const formerly = store.formerNames(p.id);
+    return {
+      username: p.username, team: p.team, reports: [],
+      ...(formerly.length && { formerly }),
+      ...(store.nameLocked(p.id) && { nameLocked: true as const }),
+    };
+  };
+  const reportOf = (r: ReportRow) => ({ reason: r.reason, note: r.note, at: r.at, by: r.reporter });
   /** Players' reports, by reported player (the most recently reported first). */
   app.get('/api/admin/reports', (req, res) => {
     if (!adminOf(req, res)) return;
-    const players = new Map<string, ReportedPlayer>();
+    const players = new Map<number, ReportedPlayer>();
     for (const r of store.reports()) {
-      let p = players.get(r.player);
-      if (!p) players.set(r.player, (p = { username: r.player, team: r.team, reports: [] }));
-      p.reports.push({ reason: r.reason, note: r.note, at: r.at, by: r.reporter });
+      let p = players.get(r.id);
+      if (!p) players.set(r.id, (p = caseOf({ id: r.id, username: r.player, team: r.team })));
+      p.reports.push(reportOf(r));
     }
     res.json({ players: [...players.values()] });
   });
-  /** Gives a player a plain new name (for an offensive one): `to`, or "player" and 4 digits. */
+  /** One player, by a username they have or had before: the reports about them, if any, and their names. */
+  app.get('/api/admin/players/:username', (req, res) => {
+    if (!adminOf(req, res)) return;
+    const p = store.playerByAnyName(req.params.username.trim())?.player;
+    if (!p) return res.status(404).json({ error: 'No such player.' });
+    const reports = store.reports().filter((r) => r.id === p.id).map(reportOf);
+    res.json({ player: { ...caseOf(p), reports } });
+  });
+  /**
+   * Gives a player a plain new name (for an offensive one): `to`, or "player" and 4 digits. They can't
+   * change it themselves then (see unlock-name), nor can anyone have the old one.
+   */
   app.post('/api/admin/rename', (req, res) => {
     const admin = adminOf(req, res);
     if (!admin) return;
     const target = targetOf(req, res, admin);
     if (!target) return;
     let to = String(req.body?.to ?? '').trim();
-    if (to && !USERNAME_RE.test(to)) return res.status(400).json({ error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' });
+    const refused = to && nameRefused(to, target);
+    if (refused) return res.status(refused.status).json({ error: refused.error });
     for (let i = 0; !to && i < 50; i++) {
       const name = `player${1000 + Math.floor(Math.random() * 9000)}`;
-      if (!store.playerByName(name)) to = name;
+      if (!store.nameTaken(name)) to = name;
     }
-    if (!to || !store.rename(target.id, to)) return res.status(409).json({ error: 'That name is taken.' });
+    if (!to || !store.rename(target.id, to, true)) return res.status(409).json({ error: 'That name is taken.' });
     store.dismissReports(target.id);
-    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === target.id) s.data.player.username = to;
-    io.to(`p:${target.id}`).emit('me', { ...ownStats(target.id), account: accountOf(target.id) });
-    boardCache.clear();
-    teamCache.clear();
-    scheduleLeaderboard();
+    renamed(target.id);
     console.log('[admin] a player was renamed');
     res.json({ ok: true, username: to });
+  });
+  /** Lets a player who was given a plain name pick one of their own again (not the one taken away). */
+  app.post('/api/admin/unlock-name', (req, res) => {
+    if (!adminOf(req, res)) return;
+    const target = namedPlayer(req, res);
+    if (!target) return;
+    store.unlockName(target.id);
+    accountChanged(target.id);
+    res.json({ ok: true });
   });
   /** Removes a player: their account is deleted, as if they had deleted it themselves. */
   app.post('/api/admin/remove', (req, res) => {
@@ -1012,7 +1100,7 @@ export function createApp(opts: AppOptions) {
     if (wait) return tooMany(res, wait);
     mailByIp.record(ip);
     const login = String(req.body?.login ?? '').trim().slice(0, 254);
-    const p = login.includes('@') ? store.playerByEmail(login) : login ? store.playerByName(login) : undefined;
+    const p = login.includes('@') ? store.playerByEmail(login) : login ? store.playerByAnyName(login)?.player : undefined;
     const email = p && store.emailOf(p.id);
     const site = siteUrl(req);
     if (p && email && site && !mailByPlayer.retryAfter(String(p.id))) {
@@ -1054,10 +1142,10 @@ export function createApp(opts: AppOptions) {
     let base = from.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '').slice(0, 15);
     if (base.length < 3) base = `player${base}`.slice(0, 15);
     if (nameProblem(base)) base = 'player';
-    if (!store.playerByName(base)) return base;
+    if (!store.nameTaken(base)) return base;
     for (let i = 0; i < 50; i++) {
       const name = `${base}${1000 + Math.floor(Math.random() * 9000)}`;
-      if (!store.playerByName(name)) return name;
+      if (!store.nameTaken(name)) return name;
     }
     return '';
   };
@@ -1118,10 +1206,8 @@ export function createApp(opts: AppOptions) {
     const pending = newcomers.get(String(req.body?.ticket ?? ''));
     if (!pending || pending.until < Date.now()) return res.status(400).json({ error: 'That took too long. Sign in again.' });
     const username = String(req.body?.username ?? '').trim();
-    if (!USERNAME_RE.test(username)) return res.status(400).json({ error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' });
-    const unfit = nameProblem(username);
-    if (unfit) return res.status(400).json({ error: unfit });
-    if (store.playerByName(username)) return res.status(409).json({ error: 'That name is taken.' });
+    const refused = nameRefused(username);
+    if (refused) return res.status(refused.status).json({ error: refused.error });
     const { inviter, problem } = inviterNamed(req.body?.friend);
     if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     const local = isDirectLocal(req.socket.remoteAddress, req.headers);
@@ -1266,8 +1352,11 @@ export function createApp(opts: AppOptions) {
   /** World, all time: the live ownership counters (also pushed to every player as they change). */
   const worldBoard = (): Leaderboard => ({ scope: 'world', period: 'all', ...store.worldLeaderboard(BOARD_TOP) });
 
-  /** A board from all its rows (most first): the top players, team totals and the asking player's place. */
-  const finishBoard = (rows: LeaderboardEntry[], me: string | undefined) => {
+  /**
+   * A board from all its rows (most first): the top players, team totals and the asking player's
+   * place. `idle`: with players who have nothing on it, as far as there is room.
+   */
+  const finishBoard = (rows: BoardRow[], me: string | undefined, idle = false) => {
     const teams = noTeams();
     for (const r of rows) teams[r.team] = (teams[r.team] ?? 0) + r.value;
     const mine = me ? rows.find((r) => r.username === me) : undefined;
@@ -1276,12 +1365,13 @@ export function createApp(opts: AppOptions) {
         ? { rank: 1 + rows.filter((r) => r.value > mine.value).length, value: mine.value }
         : { rank: null, value: 0 }
       : undefined;
-    return { entries: rows.slice(0, BOARD_TOP), teams, players: rows.length, you };
+    const top = rows.slice(0, BOARD_TOP);
+    return { entries: store.listed(idle ? store.withIdle(top, BOARD_TOP) : top), teams, players: rows.length, you };
   };
 
   /** Counting a big board is work, so its rows are reused for a few seconds. */
-  const boardCache = new Map<string, { at: number; rows: LeaderboardEntry[] }>();
-  const cachedRows = (key: string, count: () => LeaderboardEntry[]) => {
+  const boardCache = new Map<string, { at: number; rows: BoardRow[] }>();
+  const cachedRows = (key: string, count: () => BoardRow[]) => {
     const ttl = opts.boardCacheMs ?? 10_000;
     const hit = boardCache.get(key);
     if (hit && Date.now() - hit.at < ttl) return hit.rows;
@@ -1303,8 +1393,7 @@ export function createApp(opts: AppOptions) {
       return { ...board, you };
     }
     const rows = cachedRows(`world|${period}`, () => store.boardRows(sinceOf(period)));
-    const board = finishBoard(rows, me);
-    return { scope: 'world', period, ...board, entries: store.withIdle(board.entries, BOARD_TOP) };
+    return { scope: 'world', period, ...finishBoard(rows, me, true) };
   }
 
   const countryCode = (key: string) => key.slice('country:'.length);
@@ -1338,7 +1427,7 @@ export function createApp(opts: AppOptions) {
   }
 
   /** Pixels per player inside a neighbourhood, drawn at or after `since`. */
-  function hoodRows(hood: Hood, since: number): LeaderboardEntry[] {
+  function hoodRows(hood: Hood, since: number): BoardRow[] {
     const nw = lngLatToCell(hood.west, hood.north, L);
     const se = lngLatToCell(hood.east, hood.south, L);
     return store.tally(nw.x, nw.y, se.x, se.y, since, (x, y) => {
@@ -1428,7 +1517,7 @@ export function createApp(opts: AppOptions) {
     if (teamCache.size > 2000) teamCache.delete(teamCache.keys().next().value!);
     return value;
   }
-  const teamsOf = (rows: LeaderboardEntry[]) => {
+  const teamsOf = (rows: BoardRow[]) => {
     const t = noTeams();
     for (const r of rows) t[r.team] += r.value;
     return t;
@@ -1568,10 +1657,12 @@ export function createApp(opts: AppOptions) {
   app.get('/terms', (req, res) => sendPage(res, termsPage({ ...siteOf(req), contact: opts.contactEmail })));
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.
   app.get('/support', (req, res) => sendPage(res, supportPage({ ...siteOf(req), contact: opts.contactEmail, email: emailOn })));
-  // A player's own page to invite friends with.
+  // A player's own page to invite friends with. (With the name in the link, if they have changed theirs
+  // since: it's who their friend knows, and it works when signing up.)
   app.get('/join/:username', (req, res) => {
-    const from = store.stats(String(req.params.username));
-    if (!from) return sendPage(res.status(404), noInvitePage(siteOf(req)));
+    const by = store.playerByAnyName(String(req.params.username));
+    if (!by) return sendPage(res.status(404), noInvitePage(siteOf(req)));
+    const from = { ...store.statsById(by.player.id), username: by.name };
     sendPage(res, invitePage({ ...siteOf(req), from, teams: store.worldLeaderboard(1).teams }));
   });
   // A code to scan with a phone, for the app's App Store page (for those who see the map on a computer).

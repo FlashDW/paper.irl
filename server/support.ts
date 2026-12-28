@@ -46,13 +46,14 @@ bubble or a location arrow at the top of the screen). Your trail is drawn as you
 seconds or so, and other players see it as it happens. Where you have no signal, it's drawn once you
 do, or when you open paper.irl again; back in the app, the bar counts what you drew meanwhile. It
 stops by itself after an hour without moving or after 10 hours, and if you swipe paper.irl away in
-the app switcher. Location allowed <strong>While Using the App</strong> is all it needs.</p>
+the app switcher. From version 1.3, a notification tells you when it does: there's a switch for it in
+your profile. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
 <h2>Streaks</h2>
 <p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
 drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
-where you are. In your profile, under Alerts, you can turn on a reminder for the evening your streak is
-about to end.</p>
+where you are. In your profile, you can turn on a reminder for the evening your streak is about to
+end.</p>
 
 <h2>Playing with friends</h2>
 <p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} When they sign up in the
@@ -78,6 +79,11 @@ posting one that starts at your door.</p>
 <h2>My account</h2>
 <ul>
   <li><strong>Forgot your password?</strong> ${forgot}</li>
+  <li><strong>Change your username:</strong> from version 1.3 of the app, open your profile and tap
+    “Change username” under your name. A name that another player has, or had, is taken. Nobody else
+    can take your old one: you can go back to it, still log in with it, and invitations you sent with it
+    still work. If the game's owner gave you a plain name because yours broke the
+    <a href="/terms">rules</a>, you can't change it yourself; get in touch (below).</li>
   <li><strong>Delete your account:</strong> open your profile and tap “Delete account…” at the bottom.
     Your account and everything it drew are removed right away.</li>
 </ul>

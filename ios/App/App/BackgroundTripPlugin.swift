@@ -2,6 +2,7 @@ import Foundation
 import Capacitor
 import CoreLocation
 import UIKit
+import UserNotifications
 
 /**
  * Keeps a walk being drawn going while paper.irl is in the background: the phone locked, or another
@@ -14,7 +15,9 @@ import UIKit
  * It records only between the page's `start` (the player tapped Start drawing) and `stop` (Stop
  * drawing), and only while the app is in the background: on screen, the page has the location
  * itself, and sends it. iOS shows the app is using location (the blue indicator) all the while. It
- * stops by itself once the player hasn't moved for an hour, or after 10 hours.
+ * stops by itself once the player hasn't moved for an hour, or after 10 hours. The player gets a
+ * notification then, and when the app was closed while drawing, unless they turned that off
+ * (`setNotices`): the phone's own, so it comes without a signal too.
  *
  * What it records is kept in a file until it is sent or the page takes it, so a walk survives iOS
  * closing the app. The player's login, for sending, is only kept in memory.
@@ -27,7 +30,8 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "handOver", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "handOver", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setNotices", returnType: CAPPluginReturnPromise)
     ]
 
     /// A fix is kept if it is at least this precise (metres; the server draws with ±40 m)...
@@ -58,10 +62,25 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     /// An upload gives up after this long without an answer (seconds).
     private static let uploadTimeout: TimeInterval = 10
 
+    /// While recording in the background, the notification for "closed" waits this far ahead (seconds),
+    /// and is put off again this often. If the app is closed without a word (iOS needed the memory, or
+    /// it crashed), nothing puts it off any more, and iOS shows it...
+    private static let closedAfter: TimeInterval = 5 * 60
+    private static let putOffEvery: TimeInterval = 60
+    /// ...or this soon after the app is told it is being closed (the player swiped it away).
+    private static let closedSoon: TimeInterval = 1
+
     private enum Keys {
         static let trip = "paperirl.backgroundTrip.trip"
         static let stopped = "paperirl.backgroundTrip.stopped"
         static let sent = "paperirl.backgroundTrip.sent"
+    }
+
+    /// The notifications: drawing stopped by itself, and the app was closed while drawing.
+    private enum Notices {
+        static let stopped = "paperirl.drawing.stopped"
+        static let closed = "paperirl.drawing.closed"
+        static let all = [stopped, closed]
     }
 
     private let defaults = UserDefaults.standard
@@ -80,6 +99,14 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     /// When the app last went into the background.
     private var backgroundSince: Date?
     private var file: URL?
+
+    /// What the notification says when drawing stops, by the reason (`stopped`, or "closed" for the
+    /// app having been closed), from the page. Empty: the player doesn't want any.
+    private var noticeTitle = ""
+    private var noticeTexts: [String: String] = [:]
+    /// Puts off the one for "closed" while recording in the background.
+    private var putOffTimer: Timer?
+    private var nextPutOff = Date.distantPast
 
     // Sending to the server.
     /// Where to send fixes (the server's TRIP_UPLOAD_PATH), and the player's login: from `start`.
@@ -115,13 +142,18 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         stopped = defaults.string(forKey: Keys.stopped)
         sent = Self.fixFrom(defaults.array(forKey: Keys.sent))
         fixes = readFixes()
+        // (Opened again after it was closed: the page says so itself.)
+        takeBackNotices()
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(willTerminate),
+                                               name: UIApplication.willTerminateNotification, object: nil)
     }
 
     deinit {
+        putOffTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -154,6 +186,8 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             self.setStopped(nil)
             self.recording = true
             self.begin()
+            // (The phone locked right after the tap on Start drawing.)
+            if UIApplication.shared.applicationState == .background { self.keepPuttingOff() }
             call.resolve(["background": Self.backgroundModeOn])
         }
     }
@@ -168,6 +202,22 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             self.uploadURL = nil
             self.token = nil
             self.setStopped(nil)
+            self.takeBackNotices()
+            call.resolve()
+        }
+    }
+
+    /**
+     * What the notification says when drawing stops by itself: its `title`, and `texts` by reason
+     * ("still", "time", "full", "denied", or "closed"). No texts: the player doesn't want one.
+     */
+    @objc func setNotices(_ call: CAPPluginCall) {
+        let title = call.getString("title") ?? ""
+        let texts = (call.getObject("texts") ?? [:]).compactMapValues { $0 as? String }
+        DispatchQueue.main.async {
+            self.noticeTitle = title
+            self.noticeTexts = texts
+            if texts.isEmpty { self.takeBackNotices() }
             call.resolve()
         }
     }
@@ -269,9 +319,12 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         }
         lastKept = nil
         stillSince = nil
+        stopPuttingOff()
     }
 
     private func stopBySelf(_ reason: String) {
+        // (On screen, the page has the location itself, and says what is wrong with it.)
+        if UIApplication.shared.applicationState == .background { tellStopped(reason) }
         end()
         setStopped(reason)
         // What is left goes now (the app soon stops running, without location updates).
@@ -293,10 +346,25 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         lastKept = nil
         stillSince = nil
         nextUpload = max(nextUpload, Date().addingTimeInterval(Self.firstUploadAfter))
+        if recording { keepPuttingOff() }
     }
 
     @objc private func willEnterForeground() {
         backgroundSince = nil
+        stopPuttingOff()
+        // (The page says why drawing stopped, if it did.)
+        takeBackNotices()
+    }
+
+    /// The app is being closed while drawing: the notification comes once it is gone.
+    @objc private func willTerminate() {
+        guard recording else { return }
+        let set = DispatchSemaphore(value: 0)
+        notify(Notices.closed, reason: "closed", after: Self.closedSoon) { set.signal() }
+        // (Nothing runs after this, so it waits for iOS to have taken it. The answer comes on another
+        // thread.)
+        _ = set.wait(timeout: .now() + 1)
+        recording = false
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -307,6 +375,10 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             keep(location)
             if !recording { break }
         }
+        if recording, let since = backgroundSince, Date().timeIntervalSince(since) >= Self.longest {
+            stopBySelf("time")
+        }
+        if recording, Date() >= nextPutOff { putOffClosed() }
         uploadIfDue()
     }
 
@@ -344,11 +416,77 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         } else {
             stillSince = location
         }
-        if let since = backgroundSince, Date().timeIntervalSince(since) >= Self.longest {
-            stopBySelf("time")
-        } else if fixes.count >= Self.mostFixes {
-            stopBySelf("full")
+        if fixes.count >= Self.mostFixes { stopBySelf("full") }
+    }
+
+    // MARK: - The notification that drawing stopped
+
+    /// Sets the notification `id` with the text for `reason`: now, or `delay` seconds from now. One
+    /// set before under the same name goes. `done` runs once iOS has taken it, on any thread.
+    private func notify(_ id: String, reason: String, after delay: TimeInterval? = nil, done: (() -> Void)? = nil) {
+        guard let text = noticeTexts[reason], !text.isEmpty else {
+            done?()
+            return
         }
+        let content = UNMutableNotificationContent()
+        content.title = noticeTitle
+        content.body = text
+        content.sound = .default
+        var trigger: UNNotificationTrigger?
+        if let delay = delay { trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false) }
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error { CAPLog.print("BackgroundTrip: couldn't set the notification: \(error)") }
+            done?()
+        }
+    }
+
+    /// Drawing stopped by itself in the background: says so at once.
+    private func tellStopped(_ reason: String) {
+        guard noticeTexts[reason] != nil else { return }
+        // (Without location updates iOS soon stops the app: this gives it the moment it takes to set
+        // this one, and to take back the one for "closed", see `end`.)
+        let time = BackgroundTime()
+        time.start("paper.irl drawing stopped")
+        notify(Notices.stopped, reason: reason)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { time.finish() }
+    }
+
+    /// Recording in the background: the notification for "closed" waits a few minutes ahead from now
+    /// on, for as long as the app is there to put it off.
+    private func keepPuttingOff() {
+        // (Without the background mode iOS stops the app here, which isn't closing it.)
+        guard Self.backgroundModeOn else { return }
+        putOffTimer?.invalidate()
+        putOffTimer = Timer.scheduledTimer(withTimeInterval: Self.putOffEvery, repeats: true) { [weak self] _ in
+            self?.putOffClosed()
+        }
+        putOffClosed()
+    }
+
+    private func putOffClosed() {
+        // (Not once the app is being closed: that has set it for right after, see `willTerminate`.)
+        guard recording else { return }
+        nextPutOff = Date().addingTimeInterval(Self.putOffEvery)
+        notify(Notices.closed, reason: "closed", after: Self.closedAfter) { [weak self] in
+            // (Back on screen, or stopped, just then: taken back once more, now that iOS has it.)
+            DispatchQueue.main.async {
+                if let self = self, self.putOffTimer == nil { self.stopPuttingOff() }
+            }
+        }
+    }
+
+    private func stopPuttingOff() {
+        putOffTimer?.invalidate()
+        putOffTimer = nil
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Notices.closed])
+    }
+
+    /// The ones waiting, and the ones shown, go.
+    private func takeBackNotices() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: Notices.all)
+        center.removeDeliveredNotifications(withIdentifiers: Notices.all)
     }
 
     // MARK: - Sending
@@ -386,17 +524,14 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     /// One request, with time to finish if the app stops getting location updates meanwhile. `done`
     /// runs on the main queue.
     private func send(_ request: URLRequest, done: @escaping (Data?, URLResponse?, Error?) -> Void) {
-        let upload = TripUpload()
+        let time = BackgroundTime()
         let task = session.dataTask(with: request) { data, response, error in
             DispatchQueue.main.async {
                 done(data, response, error)
-                upload.finish()
+                time.finish()
             }
         }
-        upload.background = UIApplication.shared.beginBackgroundTask(withName: "paper.irl trip upload") {
-            task.cancel()
-            upload.finish()
-        }
+        time.start("paper.irl trip upload") { task.cancel() }
         task.resume()
     }
 
@@ -567,13 +702,22 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     }
 }
 
-/// An upload under way: the time iOS gives it to finish in the background, ended once.
-private final class TripUpload {
-    var background: UIBackgroundTaskIdentifier = .invalid
+/// Something under way that should finish even if the app is about to stop running in the background
+/// (an upload, say): the time iOS gives it, ended once.
+private final class BackgroundTime {
+    private var task: UIBackgroundTaskIdentifier = .invalid
+
+    /// `late`: iOS gives it no more time.
+    func start(_ name: String, late: @escaping () -> Void = {}) {
+        task = UIApplication.shared.beginBackgroundTask(withName: name) {
+            late()
+            self.finish()
+        }
+    }
 
     func finish() {
-        guard background != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(background)
-        background = .invalid
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }

@@ -7,6 +7,16 @@ const fmt = (n: number) => n.toLocaleString();
 /** "Level 3", for anyone's profile. */
 export const levelLine = (level: number) => `Level ${level}`;
 
+/** A player's level next to their name on a leaderboard (nothing, from a server that doesn't say). */
+export function LevelTag({ level }: { level: number | undefined }) {
+  if (!level) return null;
+  return (
+    <span className="level-tag" role="img" aria-label={levelLine(level)}>
+      Lvl {level}
+    </span>
+  );
+}
+
 /** Your level, XP, and how far it is to the next level. */
 export function LevelCard({ counts }: { counts: Counts }) {
   const info = levelInfo(counts);

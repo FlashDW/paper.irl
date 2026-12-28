@@ -6,7 +6,7 @@
 import { esc } from './html.js';
 import { articlePage, type Site } from './pages.js';
 
-const UPDATED = 'December 18, 2026';
+const UPDATED = 'December 28, 2026';
 
 export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
   const reach = contact
@@ -43,7 +43,8 @@ don't make an account.</p>
 <p>There is no tolerance for objectionable content or abusive players. You can report a player
 from their profile (tap their name on a leaderboard), and block them so their name is hidden from
 you. Reports are looked at, usually within a day. Players who break these rules can have their
-name changed or their account removed, with what it drew, without warning.</p>
+name changed (to one they can't change themselves) or their account removed, with what it drew,
+without warning.</p>
 
 <h2>Your account</h2>
 <p>Keep your password to yourself; you're responsible for what's done with your account. You can
