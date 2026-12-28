@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, type PermissionState } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { ALERT_KINDS, type AlertKind } from '../../shared/alerts';
+import { ALERT_KINDS, OWNER_ALERTS, type AlertKind } from '../../shared/alerts';
 import { localZone } from '../../shared/streak';
 import { api } from './api';
 import { noticeWhenStopped } from './backgroundTrip';
@@ -9,10 +9,11 @@ import { isApp } from './native';
 
 /**
  * Notifications in the iPhone app, each kind with a switch in your profile. Alerts come from the
- * server (server/alerts.ts): when another team takes your land, and when your streak is about to end.
- * Each is off until you turn it on, there or on the card after drawing; the first time, the iPhone
- * then asks too. The one for drawing that stopped by itself is the phone's own (backgroundTrip.ts):
- * it comes once the iPhone lets the app send notifications, unless you turn it off.
+ * server (server/alerts.ts): when another team takes your land, when your streak is about to end, and
+ * for whoever looks after the game, when someone makes an account. Each is off until you turn it on,
+ * there or on the card after drawing; the first time, the iPhone then asks too. The one for drawing
+ * that stopped by itself is the phone's own (backgroundTrip.ts): it comes once the iPhone lets the app
+ * send notifications, unless you turn it off.
  *
  * What you chose is kept on this phone; the iPhone's own permission can change any time in its
  * Settings. So the two are put together whenever the app opens, and the phone's address for alerts
@@ -23,8 +24,10 @@ const CHOICE_KEY: Record<NoticeKind, string> = {
   land: 'paperirl.alerts',
   streak: 'paperirl.alerts.streak',
   stopped: 'paperirl.alerts.stopped',
+  joined: 'paperirl.alerts.joined',
 };
-const NOTICE_KINDS: NoticeKind[] = [...ALERT_KINDS, 'stopped'];
+/** In the order of their switches. */
+const NOTICE_KINDS: NoticeKind[] = ['land', 'streak', 'stopped', 'joined'];
 type Choice = 'on' | 'no' | null;
 const canAlert = isApp && Capacitor.isPluginAvailable('PushNotifications');
 const choice = (kind: NoticeKind) => (canAlert ? localStorage.getItem(CHOICE_KEY[kind]) : null) as Choice;
@@ -35,7 +38,7 @@ const wanted = () => ALERT_KINDS.filter((k) => choice(k) === 'on');
 /** blocked: you want them, but notifications are off for the app in the iPhone's Settings. */
 export type AlertState = 'off' | 'on' | 'blocked';
 export interface Alerts {
-  /** The kinds this phone and server have, if any. */
+  /** The kinds this phone and server have for you, if any. */
   kinds: NoticeKind[];
   state: (kind: NoticeKind) => AlertState;
   /** Whether to offer a kind on a card: it's off, you haven't said no, and neither has the iPhone. */
@@ -67,12 +70,15 @@ function phoneAddress(): Promise<string> {
   });
 }
 
-/** `offered`: whether the server can send alerts. */
-export function useAlerts(token: string | null, offered: boolean): Alerts {
+/** `offered`: whether the server can send alerts. `owner`: you look after the game. */
+export function useAlerts(token: string | null, offered: boolean, owner: boolean): Alerts {
   const [chosen, setChosen] = useState(choices);
   /** Whether the iPhone lets the app send notifications, as last looked up (null: not yet). */
   const [permission, setPermission] = useState<PermissionState | null>(null);
-  const kinds = useMemo<NoticeKind[]>(() => (!canAlert || !token ? [] : offered ? NOTICE_KINDS : ['stopped']), [token, offered]);
+  const kinds = useMemo(() => {
+    const has = (k: NoticeKind) => k === 'stopped' || (offered && (owner || !OWNER_ALERTS.includes(k)));
+    return canAlert && token ? NOTICE_KINDS.filter(has) : [];
+  }, [token, offered, owner]);
   const who = useRef(token);
   who.current = token;
 
@@ -165,9 +171,10 @@ export function useAlerts(token: string | null, offered: boolean): Alerts {
   return { kinds, state, canOffer, turnOn, turnOff, decline, forget };
 }
 
-/** What an alert says, and what it is about (an AlertKind, or 'test'). */
+/** What an alert says, and what it is about (an AlertKind, or 'test'; and which player, if it's about one). */
 export interface AlertNote {
   kind: string;
+  player?: string;
   title: string;
   body: string;
 }
@@ -177,8 +184,9 @@ export interface AlertNote {
  */
 export function onAlerts(on: { tapped: (a: AlertNote) => void; received: (a: AlertNote) => void }): () => void {
   if (!canAlert) return () => {};
-  const note = (n: { title?: string; body?: string; data?: { kind?: unknown } }): AlertNote => ({
+  const note = (n: { title?: string; body?: string; data?: { kind?: unknown; player?: unknown } }): AlertNote => ({
     kind: String(n.data?.kind ?? ''),
+    player: typeof n.data?.player === 'string' ? n.data.player : undefined,
     title: n.title ?? '',
     body: n.body ?? '',
   });

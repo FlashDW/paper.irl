@@ -229,7 +229,12 @@ stops at the first step below if that one is missing.
 
 The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
 version (step 7), update the app in TestFlight, and try it: profile → **Notifications** → turn a switch
-on → **Test** (only you see that one), then lock your phone. The alert comes about 5 seconds later.
+on → **Send a test notification** (only you see that one), then lock your phone. It comes about 5
+seconds later.
+
+From version 1.3 you also have a switch no other player has, **A new account is made**: a notification
+with the username each time someone signs up. Tapping it opens their profile. (Logging out on your
+iPhone ends your notifications there, so to try it, sign up on another phone.)
 
 Before you submit that version, add **Device ID** to App Privacy (step 9).
 
@@ -396,7 +401,7 @@ for tracking**:
   New in 1.3:
   - Players can change their username, up to twice a day: tap your name at the top, then "Change username" under it. Names another player has are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
   - If drawing stops by itself while the app is in the background (an hour without moving, 10 hours, location access turned off, or the app was closed), the app shows a local notification. It only comes with notifications allowed, and has a switch in the profile.
-  - Notifications in the profile are now on/off switches.
+  - Notifications in the profile are now on/off switches. The game's owner has one more there, for new sign-ups, which no other account sees.
   - The leaderboard shows each player's level.
   - Invite friends now shares a page of our website (paperirl.com/join/ and the player's username), which leads to the App Store.
   ```

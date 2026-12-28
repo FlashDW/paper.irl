@@ -6,16 +6,17 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { io as connect, type Socket } from 'socket.io-client';
-import { LandAlerts, StreakAlerts } from '../server/alerts.js';
+import { JoinAlerts, LandAlerts, StreakAlerts } from '../server/alerts.js';
 import { APP_BUNDLE_ID, readAppleKey } from '../server/apple.js';
-import { createApp } from '../server/app.js';
+import { createApp, OWNER } from '../server/app.js';
 import { Store } from '../server/db.js';
 import { dayBySun, knownZone, timeIn } from '../server/zones.js';
 import { ApplePush, type PushNote, type PushResult } from '../server/push.js';
-import { takenText } from '../shared/alerts.js';
+import { joinedText, takenText } from '../shared/alerts.js';
 import { gridToLngLat, type Cell } from '../shared/grid.js';
-import type { ServerConfig, Team } from '../shared/protocol.js';
+import { TEAM_NAMES, type ServerConfig, type Team } from '../shared/protocol.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-alerts-'));
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -154,6 +155,124 @@ test('a phone that is gone is forgotten, others still get theirs; logging out en
   s.store.close();
 });
 
+// ---------- new players, for whoever looks after the game ----------
+test('the wording: who has joined, a few by name, and how many players there are', () => {
+  const joined = (names: string, team: Team = 'red') => names.split(' ').map((username) => ({ username, team }));
+  assert.deepEqual(joinedText(joined('maple_fox', 'yellow'), 24), { title: 'New player: maple_fox', body: 'On Team Yellow. That makes 24 players.' });
+  assert.deepEqual(joinedText(joined('first'), 1).body, 'On Team Red. That makes 1 player.');
+  assert.deepEqual(joinedText(joined('ann ben'), 1200), { title: '2 new players', body: 'ann and ben. That makes 1,200 players.' });
+  assert.equal(joinedText(joined('ann ben cleo dan eve'), 30).body, 'ann, ben, cleo, dan and eve. That makes 30 players.');
+  assert.deepEqual(joinedText(joined('ann ben cleo dan eve fay gus'), 32), { title: '7 new players', body: 'ann, ben, cleo, dan, eve and 2 more. That makes 32 players.' });
+});
+
+/** A store with a clock, someone who looks after the game with this alert on, and a stand-in for Apple. */
+function owned(name: string) {
+  const store = new Store(join(dir, `${name}.db`), 21);
+  const boss = store.createPlayer('Boss', null);
+  store.createPlayer('Early', null);
+  const sent: { device: string; note: PushNote }[] = [];
+  const o = {
+    store, boss, sent,
+    owners: [boss] as { id: number }[],
+    now: Date.UTC(2027, 0, 5, 8, 0), // 3 at night in New York
+    says: 'sent' as PushResult,
+    alerts: null as unknown as JoinAlerts,
+    start: () =>
+      (o.alerts = new JoinAlerts(store, { ready: true, send: async (device, note) => (sent.push({ device, note }), o.says) }, () => o.owners, {}, () => o.now)),
+    on: () => store.addPushDevice(boss.token, phone(1), boss.id, 'America/New_York', ['joined']),
+    join: (...names: string[]) => names.map((n) => store.createPlayer(n, null)),
+    /** What was sent after this much more time. */
+    async later(ms = 0) {
+      o.now += ms;
+      const before = sent.length;
+      await o.alerts.tick();
+      return sent.slice(before).map((x) => x.note.title);
+    },
+  };
+  o.start();
+  o.on();
+  return o;
+}
+
+test('each new account is told, once, at any hour; also after a restart', async () => {
+  const o = owned('joined');
+  assert.deepEqual(await o.later(), [], 'not the players there were already');
+  const [ann] = o.join('Ann');
+  assert.deepEqual(await o.later(), ['New player: Ann'], 'at 3 at night');
+  assert.deepEqual(o.sent, [{
+    device: phone(1),
+    note: { title: 'New player: Ann', body: `On Team ${TEAM_NAMES[ann.team]}. That makes 3 players.`, kind: 'joined', player: 'Ann', replaces: `joined-${ann.id - 1}`, keep: 24 * 3600 },
+  }]);
+  assert.deepEqual(await o.later(MIN), [], 'only once');
+  o.join('Ben', 'Cleo');
+  assert.deepEqual(await o.later(MIN), ['2 new players']);
+  assert.equal(o.sent.at(-1)!.note.body, 'Ben and Cleo. That makes 5 players.');
+  assert.ok(!('player' in o.sent.at(-1)!.note));
+  // The server starts again, with someone joining just before.
+  o.join('Dan');
+  o.start();
+  assert.deepEqual(await o.later(), ['New player: Dan']);
+  o.start();
+  assert.deepEqual(await o.later(), []);
+  // An account that was deleted at once isn't told, and the next one is.
+  o.store.deletePlayer(o.join('Eve')[0].id);
+  assert.deepEqual(await o.later(), []);
+  o.join('Fay');
+  assert.deepEqual(await o.later(), ['New player: Fay']);
+  o.store.close();
+});
+
+test('turned off, or by someone who no longer looks after the game: nothing, and nothing later either', async () => {
+  const o = owned('joinedoff');
+  o.store.addPushDevice(o.boss.token, phone(1), o.boss.id, 'America/New_York', ['land', 'streak']);
+  o.join('Ann');
+  assert.deepEqual(await o.later(), []);
+  o.on();
+  assert.deepEqual(await o.later(MIN), [], 'only who joins from then on');
+  o.owners = [];
+  o.join('Ben');
+  assert.deepEqual(await o.later(), []);
+  o.owners = [o.boss];
+  o.join('Cleo');
+  assert.deepEqual(await o.later(), ['New player: Cleo']);
+  // A phone that is gone is forgotten.
+  o.says = 'gone';
+  o.join('Dan');
+  assert.deepEqual(await o.later(), ['New player: Dan']);
+  assert.equal(o.store.hasPushDevice(o.boss.id, 'joined'), false);
+  o.store.close();
+});
+
+test("when Apple can't be reached, new players are told later, with who joined since", async () => {
+  const o = owned('joinedlater');
+  o.says = 'later';
+  o.join('Ann');
+  assert.deepEqual(await o.later(), ['New player: Ann']);
+  o.says = 'sent';
+  assert.deepEqual(await o.later(5 * MIN), [], 'not at once');
+  o.join('Ben');
+  assert.deepEqual(await o.later(5 * MIN), ['2 new players']);
+  assert.equal(o.sent[0].note.replaces, o.sent[1].note.replaces, 'in the place of the first one, should that have come after all');
+  o.join('Cleo');
+  assert.deepEqual(await o.later(), ['New player: Cleo']);
+  assert.notEqual(o.sent[2].note.replaces, o.sent[1].note.replaces, 'next to it');
+  o.store.close();
+});
+
+test('many new players in an hour come together', async () => {
+  const o = owned('joinedmany');
+  const told: string[] = [];
+  for (let i = 1; i <= 30; i++) {
+    o.join(`P${i}`);
+    told.push(...(await o.later(MIN)));
+  }
+  assert.deepEqual(told, Array.from({ length: 10 }, (_, i) => `New player: P${i + 1}`));
+  assert.deepEqual(await o.later(30 * MIN), [], 'the first was a minute less than an hour ago');
+  assert.deepEqual(await o.later(MIN), ['20 new players']);
+  assert.match(o.sent.at(-1)!.note.body, /^P11, P12, P13, P14, P15 and 15 more\. /);
+  o.store.close();
+});
+
 // ---------- talking to Apple ----------
 const key = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 const appleKey = readAppleKey('TEAM123456', 'KEY1234567', key.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string)!;
@@ -194,6 +313,8 @@ test('alerts go to Apple signed with the key, for this app', async () => {
   assert.equal(headers['apns-topic'], 'io.github.flashdw.paperirl');
   assert.equal(headers['apns-push-type'], 'alert');
   assert.equal(headers['apns-collapse-id'], 'land');
+  const forSeconds = () => Number(got.at(-1)!.headers['apns-expiration']) - Date.now() / 1000;
+  assert.ok(Math.abs(forSeconds() - 2 * 3600) < 60);
   assert.deepEqual(body, { aps: { alert: { title: note.title, body: note.body }, sound: 'default', 'thread-id': 'land' }, kind: 'land' });
   const [head, claims, signature] = String(headers.authorization).replace(/^bearer /, '').split('.');
   const read = (s: string) => JSON.parse(Buffer.from(s, 'base64url').toString());
@@ -204,6 +325,11 @@ test('alerts go to Apple signed with the key, for this app', async () => {
   await push.send(phone(8), note);
   assert.equal(got.at(-1)!.headers.authorization, headers.authorization, 'the same proof again: Apple refuses new ones all the time');
   assert.equal(connections.length, 1, 'over the same connection');
+  // One about a player, that doesn't take the place of the last.
+  await push.send(phone(8), { title: 'New player: Ann', body: '…', kind: 'joined', player: 'Ann', replaces: 'joined-7', keep: 24 * 3600 });
+  assert.deepEqual(got.at(-1)!.body, { aps: { alert: { title: 'New player: Ann', body: '…' }, sound: 'default', 'thread-id': 'joined' }, kind: 'joined', player: 'Ann' });
+  assert.equal(got.at(-1)!.headers['apns-collapse-id'], 'joined-7');
+  assert.ok(Math.abs(forSeconds() - 24 * 3600) < 60);
 });
 
 test("what Apple's answers mean", async () => {
@@ -318,6 +444,55 @@ test('walking through another player’s land alerts their iPhone, and the app i
     }
   } finally {
     for (const s of sockets) s.close();
+    await app.close();
+  }
+});
+
+test('signing up tells the owner’s iPhone at once, and nobody else can have that', async () => {
+  answer = (device) => (/^0+$/.test(device) ? { status: 400, reason: 'BadDeviceToken' } : { status: 200 });
+  push.ready = true;
+  const dbPath = join(dir, 'owner.db');
+  // (As the live server: the owner is an account from before the game was out.)
+  const app = createApp({
+    port: 0, dbPath, gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
+    devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, push,
+  });
+  const url = `http://localhost:${await app.listen()}`;
+  const post = async (path: string, body: object, token?: string) => {
+    const r = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+    return { status: r.status, body: (await r.json()) as any };
+  };
+  const signUp = async (username: string) => (await post('/api/register', { username, password: 'secret123' })).body.token as string;
+  try {
+    const owner = await signUp(OWNER.username), ann = await signUp('Ann');
+    const db = new DatabaseSync(dbPath);
+    db.prepare('UPDATE players SET created_at = ? WHERE username = ?').run(OWNER.madeBefore - 1, OWNER.username);
+    db.close();
+    const has = (name: string) => app.store.hasPushDevice(app.store.playerByName(name)!.id, 'joined');
+    assert.deepEqual(await post('/api/alerts', { device: phone(4), zone: 'UTC', kinds: ['joined'] }, ann), { status: 400, body: { error: 'Alerts about what?' } });
+    assert.equal((await post('/api/alerts', { device: phone(4), zone: 'UTC', kinds: ['land', 'joined'] }, ann)).status, 200);
+    assert.equal(has('Ann'), false, 'only the ones for everybody');
+    assert.equal((await post('/api/alerts', { device: phone(5), zone: 'UTC', kinds: ['joined'] }, owner)).status, 200);
+    assert.equal(has(OWNER.username), true);
+
+    let before = got.length;
+    await signUp('Ben');
+    for (let i = 0; got.length === before && i < 100; i++) await new Promise((r) => setTimeout(r, 10));
+    const team = TEAM_NAMES[app.store.playerByName('Ben')!.team];
+    assert.deepEqual(got.slice(before).map((g) => [g.headers[':path'], g.body.aps.alert, g.body.kind, g.body.player]), [
+      [`/3/device/${phone(5)}`, { title: 'New player: Ben', body: `On Team ${team}. That makes 3 players.` }, 'joined', 'Ben'],
+    ]);
+    before = got.length;
+    assert.equal((await post('/api/register', { username: 'Ben', password: 'secret123' })).status, 409);
+    await post('/api/login', { username: 'Ben', password: 'secret123' });
+    await app.sendAlerts();
+    assert.equal(got.length, before, 'not for a name that was refused, or for logging in');
+    await post('/api/alerts/off', {}, owner);
+    await signUp('Cleo');
+    await app.sendAlerts();
+    assert.equal(got.length, before, 'turned off');
+    assert.match(await (await fetch(`${url}/privacy`)).text(), /When you make an account, whoever looks after\s+the game may get one too/);
+  } finally {
     await app.close();
   }
 });

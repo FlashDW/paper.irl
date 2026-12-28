@@ -69,6 +69,8 @@ let failMail = false;
 let app: ReturnType<typeof createApp>;
 let url = '';
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-signin-'));
+/** What was sent to iPhones. */
+const alerts: string[] = [];
 
 before(async () => {
   app = createApp({
@@ -94,6 +96,8 @@ before(async () => {
     appleAccess,
     contactEmail: 'help@paperirl.test',
     fetchSignInKeys: fetchKeys,
+    admins: ['bossy'],
+    push: { ready: true, send: async (_device, note) => (alerts.push(note.title), 'sent') },
   });
   url = `http://localhost:${await app.listen()}`;
 });
@@ -174,7 +178,7 @@ test('the server says which ways to sign in are set up', async () => {
   assert.deepEqual(c.signIn, { email: true, google: 'g-client', apple: 'a-services' });
   assert.deepEqual(
     c.app,
-    { minVersion: null, storeUrl: null, google: 'g-ios', apple: APP_BUNDLE_ID, alerts: false },
+    { minVersion: null, storeUrl: null, google: 'g-ios', apple: APP_BUNDLE_ID, alerts: true },
     'unless the server says otherwise, every app version plays',
   );
 });
@@ -333,6 +337,17 @@ test('a Google account with the confirmed email of an existing player opens that
   const s = await post('/api/signin/google', { token: gToken('g-201', { email: 'pro2@example.com', email_verified: false }) });
   assert.equal(s.body.needsName, true);
   assert.equal(s.body.suggestion, 'player');
+});
+
+test('whoever looks after the game hears of an account made that way too', async () => {
+  const boss = await post('/api/register', { username: 'bossy', password: 'secret123' });
+  assert.equal((await post('/api/alerts', { device: 'ab'.repeat(32), zone: 'UTC', kinds: ['joined'] }, boss.body.token)).status, 200);
+  const first = await post('/api/signin/google', { token: gToken('g-250', { name: 'Nia' }) });
+  assert.deepEqual(alerts, [], 'not before they picked a username');
+  await post('/api/signin/finish', { ticket: first.body.ticket, username: 'nia_runs' });
+  await post('/api/signin/google', { token: gToken('g-250') });
+  assert.deepEqual(alerts, ['New player: nia_runs'], 'once, not when they sign in again');
+  await post('/api/alerts/off', {}, boss.body.token);
 });
 
 test('the app signs in with its own client ids, and opens the same accounts as the website', async () => {

@@ -538,6 +538,10 @@ const NOTICE_TEXT: Record<NoticeKind, { when: string; what: string }> = {
     when: 'Drawing stops by itself',
     what: 'If you haven’t moved for an hour with your phone locked, for example, or paper.irl was closed while you were drawing.',
   },
+  joined: {
+    when: 'A new account is made',
+    what: 'With their username, right away, day or night. Only you have this switch.',
+  },
 };
 
 /** The notifications this iPhone gets, each with a switch. `canTest`: may send one to try them out. */
@@ -574,7 +578,7 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
       setTesting(false);
     }
   };
-  // (The test comes from the server, like these two. The phone makes the other one itself.)
+  // (The test comes from the server, like these. The phone makes the other one itself.)
   const testable = canTest && alerts.kinds.some((k) => k !== 'stopped' && alerts.state(k) === 'on');
   return (
     <div className="logins">

@@ -16,10 +16,10 @@ import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
-import { LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import { JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
 import { OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
-import { ALERT_KINDS } from '../shared/alerts.js';
+import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
 import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
 import { existsSync, readFileSync } from 'node:fs';
@@ -370,10 +370,11 @@ export function createApp(opts: AppOptions) {
   const push = opts.push ?? null;
   const landAlerts = push && new LandAlerts(store, push, opts.alertTimings, clock);
   const streakAlerts = push && new StreakAlerts(store, push, opts.alertTimings, clock);
+  const joinAlerts = push && new JoinAlerts(store, push, () => caretakers(), opts.alertTimings, clock);
+  const alertsFailed = (e: unknown) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`);
   /** Sends the alerts that are due. */
   const sendAlerts = async () => {
-    const failed = (e: unknown) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`);
-    await Promise.all([landAlerts?.tick().catch(failed), streakAlerts?.tick().catch(failed)]);
+    await Promise.all([landAlerts, streakAlerts, joinAlerts].map((alerts) => alerts?.tick().catch(alertsFailed)));
   };
   const alertTimer = push && setInterval(() => void sendAlerts(), 30_000).unref();
 
@@ -390,6 +391,12 @@ export function createApp(opts: AppOptions) {
     return inviter ? { inviter } : { problem: `There’s no player called ${name.slice(0, 20)}. Check the spelling.` };
   };
   const tellFriend = (playerId: number, news: FriendNews) => io.to(`p:${playerId}`).emit('friend', news);
+  /** Someone made an account: they are on the leaderboard (at 0), and whoever invited them and the game's owner hear of it. */
+  const hasJoined = (p: Player, inviter?: Player) => {
+    scheduleLeaderboard();
+    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
+    void joinAlerts?.tick().catch(alertsFailed);
+  };
   /** Someone who was invited has now drawn enough: they and their friend both have the XP for it. */
   const inviteCounted = (playerId: number, inviterId: number | null) => {
     const inviter = inviterId === null ? undefined : store.playerById(inviterId);
@@ -435,7 +442,7 @@ export function createApp(opts: AppOptions) {
   /** Where emails about the game go: to whoever looks after it, or else its address for questions. */
   const ownerAddress = (): Owner => {
     const to = caretakerEmails();
-    const phones = caretakers().flatMap((p) => [...store.pushDevices(p.id, 'land'), ...store.pushDevices(p.id, 'streak')]);
+    const phones = caretakers().flatMap((p) => ALERT_KINDS.flatMap((kind) => store.pushDevices(p.id, kind)));
     return { to: to.length ? to : opts.contactEmail ? [opts.contactEmail] : [], zone: phones[0]?.zone };
   };
   const ownerMail = opts.ownerEmails && opts.mailer ? new OwnerMail(store, opts.mailer, ownerAddress, opts.ownerMailTimings, clock) : null;
@@ -704,8 +711,7 @@ export function createApp(opts: AppOptions) {
       console.error(`[register] ${(e as Error).message}`);
       return res.status(500).json({ error: "Couldn't make the account just now. Try again." });
     }
-    scheduleLeaderboard(); // (new players are on it, at 0)
-    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
+    hasJoined(p, inviter);
     if (email) await askToConfirm(req, p, email).catch(() => {});
     res.json({ ...authResult(p, p.token), ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
@@ -842,7 +848,8 @@ export function createApp(opts: AppOptions) {
     const device = String(req.body?.device ?? '').toLowerCase();
     if (!/^[0-9a-f]{32,200}$/.test(device)) return res.status(400).json({ error: "Your iPhone's address for alerts isn't right." });
     const asked: unknown = req.body?.kinds;
-    const kinds = Array.isArray(asked) ? ALERT_KINDS.filter((k) => asked.includes(k)) : undefined;
+    const all = isAdmin(player) ? ALERT_KINDS : ALERT_KINDS.filter((k) => !OWNER_ALERTS.includes(k));
+    const kinds = Array.isArray(asked) ? all.filter((k) => asked.includes(k)) : undefined;
     if (kinds && !kinds.length) return res.status(400).json({ error: 'Alerts about what?' });
     store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone), kinds);
     res.json({ ok: true });
@@ -1240,8 +1247,7 @@ export function createApp(opts: AppOptions) {
     store.addLogin(pending.id.provider, pending.id.subject, p.id);
     keepAppleToken(p.id, pending.id, pending.apple);
     adoptEmail(p.id, pending.id.email);
-    scheduleLeaderboard();
-    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
+    hasJoined(p, inviter);
     res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
 

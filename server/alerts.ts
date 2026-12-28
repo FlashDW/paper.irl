@@ -1,5 +1,6 @@
-import { streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
+import { joinedText, streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
 import type { Team } from '../shared/protocol.js';
+import { Throttle } from './auth.js';
 import type { Painted, Store } from './db.js';
 import type { Pusher } from './push.js';
 import { timeIn } from './zones.js';
@@ -9,7 +10,8 @@ import { timeIn } from './zones.js';
  * - when another team takes their land (LandAlerts). Losses are added up (kept in the database, so a
  *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
  *   too often, and never at night where the player's phone is;
- * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day.
+ * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day;
+ * - for whoever looks after the game, when someone makes an account (JoinAlerts): at once, at any hour.
  */
 export interface AlertTimings {
   /** Fewer pixels than this aren't worth an alert: they count toward the next one. */
@@ -28,6 +30,10 @@ export interface AlertTimings {
   testMs: number;
   /** The hours of the day to say that a streak is about to end: from, and until before. */
   evening: [from: number, until: number];
+  /** At most this many alerts about new players… */
+  joins: number;
+  /** …within this long: who joins after that waits, and they come in one. */
+  joinsMs: number;
 }
 export const ALERT_TIMINGS: AlertTimings = {
   minPixels: 10,
@@ -38,6 +44,8 @@ export const ALERT_TIMINGS: AlertTimings = {
   retryMs: 10 * 60_000,
   testMs: 5000,
   evening: [18, 21],
+  joins: 10,
+  joinsMs: 3600_000,
 };
 
 export class LandAlerts {
@@ -129,7 +137,7 @@ export class LandAlerts {
   /** An alert to try them out, to this phone. */
   async test(device: string) {
     await new Promise((r) => setTimeout(r, this.timings.testMs));
-    return this.deliver(device, { title: 'Alerts are working', body: 'You’ll get one like this when another team takes your land.', kind: 'test' });
+    return this.deliver(device, { title: 'Notifications are working', body: 'This is how they look on your iPhone.', kind: 'test' });
   }
 }
 
@@ -179,6 +187,65 @@ export class StreakAlerts {
       this.store.streakReminded(id, day);
     } finally {
       this.sending.delete(id);
+    }
+  }
+}
+
+/** An alert about a new player still comes when the phone has been off for a day. */
+const KEEP_JOINED_S = 24 * 3600;
+
+export class JoinAlerts {
+  private timings: AlertTimings;
+  private told: Throttle;
+  private retryAt = 0;
+  private busy = false;
+
+  constructor(
+    private store: Store,
+    private push: Pusher,
+    /** Whoever looks after the game. */
+    private owners: () => { id: number }[],
+    timings: Partial<AlertTimings> = {},
+    private now: () => number = Date.now,
+  ) {
+    this.timings = { ...ALERT_TIMINGS, ...timings };
+    this.told = new Throttle(this.timings.joins, this.timings.joinsMs);
+    // The first time: the players there are already are no news.
+    if (store.state('joined_told') === undefined) store.setState('joined_told', store.newestPlayer());
+  }
+
+  /** Tells who has joined since the last one (called when someone does, and every little while). */
+  async tick(): Promise<void> {
+    if (this.busy) return; // (the last one is still on its way: who joined since comes after it)
+    const since = this.store.state('joined_told')!;
+    const joined = this.store.playersAfter(since);
+    if (!joined.length) return;
+    const told = () => this.store.setState('joined_told', joined.at(-1)!.id);
+    const devices = this.owners().flatMap((p) => this.store.pushDevices(p.id, 'joined')).map((d) => d.device);
+    // Turned off: these aren't told later either, once it is on again.
+    if (!devices.length) return told();
+    const now = this.now();
+    if (now < this.retryAt || this.told.retryAfter('', now)) return;
+    this.busy = true;
+    try {
+      const note = {
+        ...joinedText(joined, this.store.playerCount()),
+        kind: 'joined',
+        ...(joined.length === 1 && { player: joined[0].username }),
+        // Each stays there until it's looked at. (One sent again, not knowing whether it came, takes its own place.)
+        replaces: `joined-${since}`,
+        keep: KEEP_JOINED_S,
+      };
+      const results = await Promise.all(devices.map((d) => this.push.send(d, note)));
+      results.forEach((r, i) => r === 'gone' && this.store.dropPushDevice(devices[i]));
+      if (results.includes('later') && !results.includes('sent')) {
+        this.retryAt = now + this.timings.retryMs;
+        return;
+      }
+      this.told.record('', now);
+      told();
+    } finally {
+      this.busy = false;
     }
   }
 }

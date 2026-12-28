@@ -566,6 +566,8 @@ export class Store {
       teamTotals: p(`SELECT pl.team, SUM(o.owned) AS n FROM ownership o JOIN players pl ON pl.id = o.player_id GROUP BY pl.team`),
       firstPlayers: p('SELECT id, username, team, 0 AS value FROM players ORDER BY id LIMIT ?'),
       playerCount: p('SELECT COUNT(*) AS n FROM players'),
+      newestPlayer: p('SELECT MAX(id) AS id FROM players'),
+      playersAfter: p('SELECT id, username, team FROM players WHERE id > ? ORDER BY id'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
       addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at, kinds) VALUES (?, ?, ?, ?, ?, ?)'),
@@ -913,6 +915,20 @@ export class Store {
     const id = Number(res.lastInsertRowid);
     if (inviter) this.q.addInvite.run(id, inviter.id, Date.now());
     return { id, username, team, token: this.createSession(id) };
+  }
+
+  playerCount(): number {
+    return (this.q.playerCount.get() as { n: number }).n;
+  }
+
+  /** The number of the account made last (0: there are none). An account's number is never given again. */
+  newestPlayer(): number {
+    return (this.q.newestPlayer.get() as { id: number | null }).id ?? 0;
+  }
+
+  /** The players who made their accounts after that one, in the order they did. */
+  playersAfter(id: number): Player[] {
+    return this.q.playersAfter.all(id) as unknown as Player[];
   }
 
   // ---------- friends' invitations ----------
@@ -1315,7 +1331,7 @@ export class Store {
     return {
       entries: this.listed(this.withIdle(this.q.top.all(limit) as unknown as BoardRow[], limit)),
       teams,
-      players: (this.q.playerCount.get() as { n: number }).n,
+      players: this.playerCount(),
     };
   }
 

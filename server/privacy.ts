@@ -132,7 +132,8 @@ phone too: nothing is sent to anyone for it. The app sets no tracking cookies.</
 ${
     alerts
       ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
-    "Red took 312 of your pixels"), never where that was.</li>
+    "Red took 312 of your pixels"), never where that was. When you make an account, whoever looks after
+    the game may get one too, with your username and team in it.</li>
 `
       : ''
   }  <li><strong>Resend</strong> sends the game's emails, so it handles your email address and those emails.${

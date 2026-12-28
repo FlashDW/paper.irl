@@ -327,7 +327,9 @@ pixels, once nothing more was taken for 5 minutes (or after half an hour), at mo
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
 alerts are on (`app.alerts`). (The third kind, when drawing stops by itself, is made on the phone and
-needs nothing here.)
+needs nothing here.) Whoever looks after the game has a switch of their own for new accounts: a
+notification with the username as soon as someone makes one, at any hour. After 10 in an hour, the
+next ones come together in one.
 
 **Other hosts:** the `Dockerfile` runs anywhere that keeps a disk (Fly.io, Render with a paid
 instance and a disk, a VPS). Point `DB_PATH` at the disk, run a single instance (the database is

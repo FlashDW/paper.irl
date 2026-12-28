@@ -324,8 +324,8 @@ export function App() {
   const today = useToday();
   const streak = streakOn(me?.streak, today);
 
-  // ---- alerts (see alerts.ts): another team takes your land, or your streak is about to end ----
-  const alerts = useAlerts(token, !!config?.app.alerts);
+  // ---- alerts (see alerts.ts): another team takes your land, your streak is about to end… ----
+  const alerts = useAlerts(token, !!config?.app.alerts, !!me?.isAdmin);
   const [landCard, setLandCard] = useState<LandCard | null>(null);
   /** After drawing, a card offers this. */
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -371,11 +371,11 @@ export function App() {
       say('Couldn’t open the share sheet. Try again.', 'error');
     }
   };
-  /** An alert about land was tapped: the map goes to where it happened, once the game is up. */
-  const [alertTapped, setAlertTapped] = useState(0);
+  /** An alert that was tapped, to show what it is about once the game is up: where your land was taken, or a player. */
+  const [alertTapped, setAlertTapped] = useState<AlertNote | null>(null);
   useEffect(() => {
     // (The others have nothing to show: a reminder's Start drawing is right there.)
-    const tapped = (a: AlertNote) => a.kind === 'land' && setAlertTapped(Date.now());
+    const tapped = (a: AlertNote) => (a.kind === 'land' || a.player) && setAlertTapped(a);
     const received = (a: AlertNote) => (a.kind === 'land' ? setLandCard({ text: a.title, at: null }) : say(`${a.title}.`, 'ok'));
     return onAlerts({ tapped, received });
   }, [say]);
@@ -926,8 +926,10 @@ export function App() {
   };
   useEffect(() => {
     if (!alertTapped || !token || !config || tour) return;
-    setAlertTapped(0);
-    void showLostLand();
+    setAlertTapped(null);
+    if (!alertTapped.player) return void showLostLand();
+    if (live.current.replay) stopReplay();
+    setPanel({ kind: 'profile', username: alertTapped.player });
   }, [alertTapped, token, config, tour]);
 
   // You, on the map: your position, the pixel you are on, and which way you are facing.

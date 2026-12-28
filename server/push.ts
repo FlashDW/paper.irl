@@ -12,8 +12,14 @@ import type { AppleKey } from './apple.js';
 export interface PushNote {
   title: string;
   body: string;
-  /** What it is about, for the app: 'land', or 'test'. */
+  /** What it is about, for the app: an AlertKind, or 'test'. */
   kind: string;
+  /** The player it is about, if it's about one: the app opens their profile when it's tapped. */
+  player?: string;
+  /** A newer alert takes the place of one not looked at yet that has the same (not given: the last of its kind). */
+  replaces?: string;
+  /** Not delivered any more after this many seconds, if the phone is off, say (not given: KEEP_S). */
+  keep?: number;
 }
 /** sent; gone: this phone no longer takes them (forget its address); later: it may work another time. */
 export type PushResult = 'sent' | 'gone' | 'later';
@@ -76,9 +82,8 @@ export class ApplePush implements Pusher {
         'apns-topic': this.topic,
         'apns-push-type': 'alert',
         'apns-priority': '10',
-        'apns-expiration': String(Math.floor(Date.now() / 1000) + KEEP_S),
-        // A newer alert takes the place of one not looked at yet.
-        'apns-collapse-id': note.kind,
+        'apns-expiration': String(Math.floor(Date.now() / 1000) + (note.keep ?? KEEP_S)),
+        'apns-collapse-id': note.replaces ?? note.kind,
         'content-type': 'application/json',
       });
       let status = 0, answer = '';
@@ -95,7 +100,8 @@ export class ApplePush implements Pusher {
         } catch {}
         if (status) resolve({ status, reason });
       });
-      r.end(JSON.stringify({ aps: { alert: { title: note.title, body: note.body }, sound: 'default', 'thread-id': note.kind }, kind: note.kind }));
+      const { title, body, kind, player } = note;
+      r.end(JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': kind }, kind, player }));
     });
   }
 
