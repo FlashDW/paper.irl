@@ -306,7 +306,8 @@ these but the promotional text can only be changed together with a new version.
 - Marketing URL: `https://paperirl.com`
 - Copyright: `2026 ` and your name
 - **App Information**: Category **Games**, subcategories **Adventure** and **Casual** (or Strategy).
-  Privacy Policy URL: `https://paperirl.com/privacy`.
+  Privacy Policy URL (**App Privacy** → Privacy Policy → **Edit**): `https://paperirl.com/privacy`. A
+  change to it goes out with the next version, so make it before you submit one.
 - **Pricing and Availability**: Free. Untick **China mainland**: games there need a government
   license.
 
@@ -399,7 +400,7 @@ for tracking**:
 
   ```
   New in 1.3:
-  - Players can change their username, up to twice a day: tap your name at the top, then "Change username" under it. Names another player has are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
+  - Players can change their username, up to twice a day: tap the button at the top right (your initial and pixel count) to open your profile, then "Change username" under your name. Names another player has are refused, and so are offensive ones. A player whose offensive name we replaced can't change it.
   - If drawing stops by itself while the app is in the background (an hour without moving, 10 hours, location access turned off, or the app was closed), the app shows a local notification. It only comes with notifications allowed, and has a switch in the profile.
   - Notifications in the profile are now on/off switches. The game's owner has one more there, for new sign-ups, which no other account sees.
   - The leaderboard shows each player's level.
