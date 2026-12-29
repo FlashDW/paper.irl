@@ -127,6 +127,11 @@ Blue, a circle for Green and a diamond for Yellow, in the lists and inside the p
 itself if the iPhone is set to Differentiate Without Color, and it's offered in the tour, and on the
 website's leaderboard. The choice stays on the phone; the server isn't told.
 
+**Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
+by the iPhone's language (or the one picked for paper.irl in iOS's settings), and your profile has a choice of its own,
+under **Display**. The website goes by the browser's language and has a link to the other one. What only the owner
+sees (their tools, their emails, the log) is in English.
+
 **Accounts.** Make one with a username and password, or with **Continue with Google** or **Continue
 with Apple** (the first time, you pick the username other players see). Adding an email (when making
 the account, or later in your profile) lets you **reset a forgotten password**: "Forgot password?"
@@ -300,9 +305,11 @@ account's).
 the server sends each one by itself, half a minute after it starts with it (`server/newsMail.ts`). The
 steps:
 
-1. Add it to `server/news.ts` and run the tests (`npm test`). `node scripts/link-pictures.mjs 1.4` draws
+1. Add it to `server/news.ts` and run the tests (`npm test`). Its `es` part is for the players who have the
+   game in Spanish; without one, they get the English. `node scripts/link-pictures.mjs 1.4` draws
    the picture for version 1.4: its number, on the map.
-2. Look at it (`npx tsx scripts/mail-preview.mts > preview.html`) and show it to the owner: once it is
+2. Look at it (`npx tsx scripts/mail-preview.mts > preview.html`, with `es` before the `>` for the Spanish) and show
+   it to the owner: once it is
    out it can't be taken back. With `to: 'owner'` it is sent to whoever looks after the game only, to
    try it out, and with `'everyone'` after that to all.
 3. Put it live once they say so. The log then says to how many players it goes, and when it's done
@@ -544,6 +551,15 @@ listed in `.env.example`.
   up with the pixel grid from zoom 15.5 on. The shades are `CLEAR_COLORS` in `shared/protocol.ts` and
   `:root.color-blind` in `client/src/styles.css`; `tests/colors.test.ts` works out how far apart they
   look with each kind of color blindness.
+- **Languages** (`shared/i18n.ts`, `client/src/lang.ts`, `server/lang.ts`): every text stands in the code in English,
+  and that English is its key in the lists with the Spanish: `client/src/es.ts` for the app and the website's map,
+  `server/es.ts` for what the server says, its emails and small pages, `shared/es.ts` for what both use, and whole pages
+  in `server/privacy.es.ts`, `terms.es.ts` and `support.es.ts`. To change a text, change it in the code and in its list;
+  one that isn't in a list doesn't compile, and `tests/languages.test.ts` checks that both have the same blanks and
+  that the long pages match part by part. The app tells the server its language (`?lang=es` with a request, `lang` when
+  it connects); if it says none, as versions before 1.4 do, the server answers in English. The database keeps a language
+  only with an email address and with a phone that gets notifications. What iOS itself asks (location, photos) is in
+  `ios/App/App/es.lproj/InfoPlist.strings`.
 - **Tour** (`client/src/Tutorial.tsx`, `client/src/tutorialDemo.ts`): the demo is a made-up
   time-lapse plan (trail pixels, then one fill) played with the time-lapse's own layer and flood
   effect, with your dot moved along it; the card's steps play their stretch of it.

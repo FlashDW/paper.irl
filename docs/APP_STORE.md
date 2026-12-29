@@ -296,6 +296,7 @@ these but the promotional text can only be changed together with a new version.
   • Pictures of your drawings to share
   • Alerts when another team takes your land
   • Levels, achievements, and a time-lapse of how the map has changed
+  • In English and Spanish, with a color-blind mode
 
   Nobody sees your name on the map: it only shows which team colored each pixel.
 
@@ -409,15 +410,88 @@ for tracking**:
   - Invite friends now shares a page of our website (paperirl.com/join/ and the player's username), which leads to the App Store.
   ```
 
-- **What's New in This Version** (players see it; for 1.3):
+  For 1.4, instead of that:
 
   ```
-  • Change your username in your profile, up to twice a day.
-  • Get a notification if drawing stops by itself, for example when the app gets closed.
-  • See everyone's level on the leaderboard.
-  • Turn each notification on or off with a switch.
-  • Invite friends with a page of your own, in your team's color.
+  New in 1.4:
+  - Spanish: on an iPhone set to Spanish, the whole app is in Spanish, with its permission questions and notifications. The language can also be picked in the app: tap the button at the top right (your initial and pixel count) to open your profile, then Display > Language. The App Store page is in Spanish too.
+  - Color-blind mode, also under Display: team colors that are easier to tell apart, and a shape for each team, on the map and in the lists. It is on from the start if Differentiate Without Color is on in the iPhone's settings.
+  - The app uses location exactly as before.
   ```
+
+- **What's New in This Version** (players see it; for 1.4):
+
+  ```
+  • paper.irl is now in Spanish too. It goes by your iPhone's language, and you can pick one in your profile.
+  • Color-blind mode: team colors that are easier to tell apart, and a shape for each team. Turn it on in your profile.
+  • Texts and buttons fit better on the smallest iPhones.
+  ```
+
+**The page in Spanish** (from version 1.4). Two Spanish pages are possible: **Spanish (Mexico)** is the one
+people see in most of Latin America, and [in the US](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/)
+if their iPhone is in Spanish (its keywords are said to count in searches there too). **Spanish (Spain)** is
+Spain's. The texts below are for both.
+
+A language [can only be added](https://developer.apple.com/help/app-store-connect/manage-app-information/localize-app-information/)
+while a new version is being prepared, and goes out with it:
+
+1. On the version's page, click the language at the top right, **English (U.S.)**, then the **+** next to
+   **Spanish (Mexico)**. Fill in the texts below, and **Save**.
+2. The same on **App Information**, for the name and the subtitle.
+3. Back on the version's page, with Spanish picked at the top right: under **App Previews and Screenshots**,
+   replace the English pictures it starts with.
+   [**Header and Search Results**](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets/)
+   has the two wide pictures: only the one for search results has words in it.
+4. All of it again for **Spanish (Spain)**, if you like.
+
+- Name (**App Information**): `paper.irl: Conquista tu barrio`
+- Subtitle (**App Information**): `Camina, corre, gana territorio`
+- Privacy Policy URL (**App Privacy**): `https://paperirl.com/privacy?lang=es`
+- Keywords: `conquistar,capturar,mapa,gps,caminar,correr,ciudad,mundo,real,vida,zonas,pasos,explorar,pintar,irl`
+- Promotional text: `El mapa sigue casi vacío. Conquista tu barrio antes que nadie: camina, corre o viaja para colorearlo, y cierra circuitos para quedarte con todo lo de dentro.`
+- Description:
+
+  ```
+  Conquista tu barrio moviéndote por él. Camina, corre o viaja, y tu rastro colorea un mapa en vivo del mundo real para tu equipo.
+
+  Vuelve a tu propio rastro para cerrar un circuito, y todo lo que quede dentro se rellena. Cuanto más grande sea el circuito, más territorio ganas. Pero defiéndelo: los otros equipos pueden quitártelo si dibujan encima.
+
+  CÓMO SE JUEGA
+  1. Entras en uno de cuatro equipos: rojo, azul, verde o amarillo.
+  2. Toca Dibujar y ponte en marcha. El dibujo sigue con el teléfono en el bolsillo.
+  3. Cierra circuitos de cualquier tamaño para quedarte con el territorio de dentro.
+
+  QUÉ TRAE EL JUEGO
+  • Un solo mapa en vivo, el mismo para todo el mundo
+  • Clasificaciones de tu barrio, tu ciudad, tu país y el mundo
+  • Rachas por dibujar día tras día
+  • Los amigos que invitas entran en tu equipo, y los dos ganan XP
+  • Imágenes de tus dibujos para compartir
+  • Avisos cuando otro equipo te quita territorio
+  • Niveles, logros y una cámara rápida de cómo ha cambiado el mapa
+  • En español y en inglés, y con un modo para daltonismo
+
+  Nadie ve tu nombre en el mapa: solo se ve qué equipo coloreó cada píxel.
+
+  Juega con cuidado: mira por dónde vas, quédate en lugares públicos y nunca juegues mientras conduces.
+  ```
+
+- Support URL: `https://paperirl.com/support?lang=es`
+- Marketing URL: `https://paperirl.com/?lang=es`
+- What's New in This Version (for 1.4):
+
+  ```
+  • paper.irl ahora está en español. Usa el idioma de tu iPhone, y puedes elegir otro en tu perfil.
+  • Modo para daltonismo: colores de equipo más fáciles de distinguir y una figura para cada equipo. Actívalo en tu perfil.
+  • Los textos y los botones caben mejor en los iPhone más pequeños.
+  ```
+
+**Accessibility** (optional, from version 1.4, once it is out): the App Store page can say that the game doesn't
+need colors to be told apart. **App Accessibility** → **Get Started** (or **Add iPhone Support**) → **Yes** → tick
+**Differentiate Without Color Alone** only → **Publish**. That is true with color-blind mode: each team has its shape
+in the lists and on the map up close, and tapping a pixel names its team. Apple's own example for it is
+[a game that tells teams apart by symbols](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/differentiate-without-color-alone-evaluation-criteria).
+Leave the others unticked: the game hasn't been checked for them.
 
 Then choose the build (**Build → +**, the one from step 7), pick under **App Store Version Release**
 whether it goes out by itself once approved or when you say so, **Save**, **Add for Review**, and
