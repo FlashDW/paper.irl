@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
-import { phoneSaysLang, startLang } from './lang';
+import { lang, locale, phoneSaysLang, startLang } from './lang';
 import { isApp, watchPhoneSettings } from './native';
 import { keepPageInPlace } from './pageFix';
 import { carryOverOldNames } from './renamed';
@@ -28,6 +28,7 @@ startTeamColors();
 watchPhoneSettings(({ withoutColor, language }) => {
   phoneSaysColorBlind(withoutColor === true);
   phoneSaysLang(language);
+  startupMark(`language: iPhone ${language}, page ${lang()} (${locale()}), browser ${navigator.languages.join()}`);
 });
 
 createRoot(document.getElementById('root')!).render(

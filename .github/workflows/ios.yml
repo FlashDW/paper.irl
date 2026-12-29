@@ -93,6 +93,14 @@ jobs:
           fi
           tail -5 xcodebuild.log
 
+      - name: Check the app's languages
+        if: ${{ !inputs.upload }}
+        run: |
+          swift ios/checks/languages.swift build/Build/Products/Debug-iphonesimulator/App.app || {
+            echo "::error::iOS would show the app in the wrong language, or ask for something in the wrong one (see above; es.lproj/InfoPlist.strings and CFBundleLocalizations)."
+            exit 1
+          }
+
       - name: Open the app in the simulator
         if: ${{ !inputs.upload }}
         timeout-minutes: 40 # GitHub's Macs, the Intel ones above all, are slow to start a simulator
@@ -128,7 +136,7 @@ jobs:
           # black or half drawn. That's GitHub's Mac, not the app: an iPhone has a real GPU.
           drawn() {
             awk '/WebView process terminated|\[startup\] [0-9]+ ms: page script running/ { d = 0 }
-                 /\[startup\] [0-9]+ ms: map drawn/ { d = 1 } END { print d + 0 }' "$out/console.txt"
+                 /\[startup\] [0-9]+ ms: map drawn/ { d = 1 } END { print d + 0 }' "$out/${1:-console}.txt"
           }
           gpu_crashes() {
             find ~/Library/Logs/DiagnosticReports -maxdepth 1 -name 'com.apple.WebKit.GPU*.ips' -newer "$RUNNER_TEMP/launched" 2> /dev/null
@@ -178,7 +186,20 @@ jobs:
             grep -qE "SimMetalHost|GPUProcessCrashedTooManyTimes|GPUProcess with PID [0-9]+ became unresponsive" "$out/webkit-log.txt" && metal=1
           fi
 
-          { grep -E "\[error\]|JS ERROR" "$out/console.txt" || true; } | sort -u | head -20 | while IFS= read -r line; do echo "::warning::$line"; done
+          # Once more, as on an iPhone in Spanish: iOS says so to the app, and the game's pages go by it.
+          xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
+          xcrun simctl launch --console-pty "$udid" "$bundle" -AppleLanguages "(es-MX)" -AppleLocale es_MX > "$out/console-spanish.txt" 2>&1 &
+          launcher=$!
+          for _ in $(seq 1 150); do
+            [ "$(drawn console-spanish)" = 1 ] && break
+            sleep 1
+          done
+          sleep 5
+          xcrun simctl io "$udid" screenshot "$out/in-spanish.png" > /dev/null
+          kill "$launcher" 2> /dev/null || true
+          language() { grep -oE "ms: language: iPhone [a-zA-Z-]+, page [a-z]+" "$out/$1.txt" | tail -1 | sed 's/^ms: language: //'; }
+
+          { grep -hE "\[error\]|JS ERROR" "$out/console.txt" "$out/console-spanish.txt" || true; } | sort -u | head -20 | while IFS= read -r line; do echo "::warning::$line"; done
           if grep -q "WebView process terminated" "$out/console.txt"; then
             echo "::warning::iOS restarted the app's page while it ran (\"WebView process terminated\")."
           fi
@@ -196,6 +217,12 @@ jobs:
             echo "::error::The page doesn't find the app's rating pop-up (RatingPlugin.swift)."; failed=1
           elif grep -q "share sheet: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find the app's share sheet (ShareSheetPlugin.swift)."; failed=1
+          elif grep -q "phone settings: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find the app's phone settings (PhoneSettingsPlugin.swift)."; failed=1
+          elif [ -n "$(language console)" ] && [ "$(language console)" != "iPhone en, page en" ]; then
+            echo "::error::On an iPhone in English the game isn't in English: $(language console)."; failed=1
+          elif [ -n "$(language console-spanish)" ] && [ "$(language console-spanish)" != "iPhone es, page es" ]; then
+            echo "::error::On an iPhone in Spanish the game isn't in Spanish: $(language console-spanish)."; failed=1
           elif [ -n "$metal" ]; then
             echo "::warning::The simulator's graphics gave out on GitHub's Mac (WebKit's GPU process, which draws the map and the page, crashed or stopped answering), so the screen stayed black or half drawn and the screenshots don't show the game. GitHub's Macs are virtual, with no real GPU: this isn't a fault in the app, whose page did start (see its [startup] lines)."
           elif [ -n "$logged" ] && [ "$(drawn)" != 1 ]; then
@@ -204,9 +231,14 @@ jobs:
             echo "::error::The game came up, but its first screen isn't there (see the screenshot)."; failed=1
           fi
           [ "${running:-0}" -gt 0 ] || { echo "::error::The app closed by itself."; failed=1; }
+          [ -n "$(language console)" ] && [ -n "$(language console-spanish)" ] \
+            || echo "::warning::The page didn't say which language it's in (English start: $(language console); Spanish start: $(language console-spanish))."
 
           echo "::group::What the app printed (with the page's console)"
           cat "$out/console.txt"
+          echo "::endgroup::"
+          echo "::group::What it printed as on an iPhone in Spanish"
+          cat "$out/console-spanish.txt"
           echo "::endgroup::"
           if [ -s "$out/crash-reports.txt" ] || [ -s "$out/webkit-log.txt" ]; then
             echo "::group::What WebKit said (its crash reports, and its log about its processes)"
@@ -215,7 +247,7 @@ jobs:
             echo "::endgroup::"
           fi
           # Small copies of the screenshots right in the log, for anyone who can't download artifacts.
-          for shot in first-launch half-a-minute-later; do
+          for shot in first-launch half-a-minute-later in-spanish; do
             if sips -Z 720 "$out/$shot.png" --out "$RUNNER_TEMP/small.png" > /dev/null; then
               echo "::group::Screenshot $shot, small (PNG as base64)"
               base64 -i "$RUNNER_TEMP/small.png"

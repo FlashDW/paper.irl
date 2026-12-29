@@ -207,7 +207,7 @@ button:disabled { cursor: default; }
 }
 .modal-title { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.field-head .link { font-weight: 500; }
+.field-head .link { font-weight: 500; text-align: right; }
 .optional { font-weight: 500; color: var(--ink-3); }
 .field-note { font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--ink-2); }
 .modal-privacy { align-self: center; margin: -6px 0 0; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
@@ -403,6 +403,7 @@ button:disabled { cursor: default; }
   object-fit: contain; image-rendering: pixelated;
 }
 .keep-open.resume > span { flex: 1; }
+@media (max-width: 340px) { .drawing-thumb { display: none; } }
 .keep-open.resume .keep-open-close { margin: -5px -6px -5px 0; }
 
 .sheet-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
@@ -432,6 +433,7 @@ button:disabled { cursor: default; }
 .map-hint { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 .map-status { margin: 6px 0 0; }
 .pw-actions { display: flex; align-items: center; gap: 14px; }
+.pw-actions .secondary { padding: 0 16px; }
 .ok-note { margin: 0; width: 100%; background: #e8f5e9; color: #1b5e20; border-radius: 10px; padding: 10px 12px; }
 .me-chip { position: relative; }
 .nudge-dot {
@@ -473,7 +475,7 @@ button:disabled { cursor: default; }
 }
 .replay-track { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .replay-track input[type=range] { width: 100%; accent-color: var(--ink); }
-.replay-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 980px) {
   .hide-md { display: none; }
@@ -593,11 +595,14 @@ button:disabled { cursor: default; }
   .guest-bar.view-only { gap: 12px; padding: 14px; }
   .guest-bar.view-only .guest-actions { flex-direction: row-reverse; }
   .guest-bar.view-only .team-score-labels { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 28px; }
-  .join-btn.wide-only { display: none; }
+  .pill-btn.wide-only { display: none; }
 }
 @media (max-width: 720px) {
   .guest-bar { flex-direction: column; align-items: stretch; gap: 10px; }
-  .guest-actions > * { flex: 1; }
+  .guest-actions > * { flex: 1; white-space: nowrap; }
+}
+@media (max-width: 340px) {
+  .guest-actions .primary, .guest-actions .secondary, .join-btn { padding: 0 8px; font-size: 13px; white-space: nowrap; }
 }
 /* On a small phone, and on one held sideways, the website says less and leaves more of the map. */
 @media (max-height: 600px) {
@@ -714,6 +719,10 @@ button:disabled { cursor: default; }
 }
 .tour-next:hover { filter: brightness(0.95); }
 .tour-go .tour-next { max-width: none; }
+@media (max-width: 374px) {
+  .tour-go .tour-actions { flex-direction: column-reverse; align-items: stretch; }
+  .tour-go .tour-next { flex: none; margin: 0; }
+}
 .tour-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .tour-list li { display: flex; gap: 12px; align-items: center; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
 .tour-li-icon {

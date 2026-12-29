@@ -107,6 +107,7 @@ export interface PhoneSettings {
   language: string;
 }
 const phoneSettings = isApp && Capacitor.isPluginAvailable('PhoneSettings') ? registerPlugin<{ read(): Promise<PhoneSettings> }>('PhoneSettings') : null;
+export const canReadSettings = phoneSettings !== null;
 /** Tells `then` what they are: now, and each time the app comes back (they can only change outside it). */
 export function watchPhoneSettings(then: (settings: PhoneSettings) => void) {
   if (!phoneSettings) return;

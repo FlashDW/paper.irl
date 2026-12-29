@@ -54,7 +54,7 @@ export const ES = {
   // The drawing bar, and the cards above it.
   'Start drawing': 'Dibujar',
   Stop: 'Detener',
-  '<b>Drawing</b> · Team {team}': '<b>Dibujando</b> · Equipo {team}',
+  '<b>Drawing</b> · Team {team}': '<b>Dibujando</b> · {team}',
   '{n}-day streak': 'Racha de {n} {n|día|días}',
   '{n}-day streak. Draw today to keep it going': 'Racha de {n} {n|día|días}. Dibuja hoy para no perderla',
   '<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.':
@@ -408,7 +408,7 @@ export const ES = {
   'Forgot password?': '¿Olvidaste tu contraseña?',
   'At least 6 characters': 'Al menos 6 caracteres',
   '(optional)': '(opcional)',
-  'For lost passwords and news': 'Recuperar cuenta y novedades',
+  'For lost passwords and news': 'Recuperación y novedades',
   'Enter your username or your account’s email. If the account has a confirmed email, we’ll send it a link to set a new password.':
     'Escribe tu nombre de usuario o el correo de tu cuenta. Si la cuenta tiene un correo confirmado, enviaremos ahí un enlace para restablecer la contraseña.',
   'Check your email': 'Revisa tu correo',

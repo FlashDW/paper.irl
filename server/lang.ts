@@ -26,7 +26,8 @@ export function pageWords(req: Request): { t: Words; asked: boolean } {
 }
 
 /** A link to the website, for someone who has the game in this language. (Without one, a page goes by their browser.) */
-export const inLang = (url: string, lang: Lang = 'en') => (lang === 'en' ? url : `${url}${url.includes('?') ? '&' : '?'}lang=${lang}`);
+export const inLang = (url: string, lang: Lang = 'en') =>
+  lang === 'en' ? url : `${url.replace(/^(https?:\/\/[^/]+)$/, '$1/')}${url.includes('?') ? '&' : '?'}lang=${lang}`;
 
 /** A day such as '2026-12-29', written out. */
 export const dayText = (day: string, t: Words) =>

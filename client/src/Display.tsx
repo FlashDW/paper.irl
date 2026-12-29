@@ -30,10 +30,10 @@ export function DisplaySettings() {
 }
 
 /** On the website: the same page in the other language. */
-export function LanguageLink() {
+export function LanguageLink({ className = '' }: { className?: string }) {
   const other = LANGS.find((l) => l !== lang())!;
   return (
-    <a className="pill-btn lang-btn" href={`/?lang=${other}`} hrefLang={other} lang={other} aria-label={LANGUAGES[other]} title={LANGUAGES[other]}>
+    <a className={`pill-btn lang-btn${className}`} href={`/?lang=${other}`} hrefLang={other} lang={other} aria-label={LANGUAGES[other]} title={LANGUAGES[other]}>
       {other.toUpperCase()}
     </a>
   );

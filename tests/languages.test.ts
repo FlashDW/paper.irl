@@ -56,6 +56,23 @@ for (const [name, catalog] of Object.entries(CATALOGS)) {
   });
 }
 
+test('what iOS itself asks the player is in Spanish too', () => {
+  const ios = (file: string) => readFileSync(join(root, 'ios/App', file), 'utf8');
+  const plist = ios('App/Info.plist');
+  const asks = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)].map((m) => [m[1], m[2]]);
+  assert.equal(asks.length, 3);
+  const es = new Map([...ios('App/es.lproj/InfoPlist.strings').matchAll(/^"(\w+)" = "([^"]+)";$/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual([...es.keys()].sort(), asks.map(([key]) => key).sort());
+  for (const [key, english] of asks) {
+    const spanish = es.get(key)!;
+    assert.ok(spanish !== english && /^paper\.irl .+\.$/s.test(spanish), key);
+  }
+  // (iOS picks the app's language from these, and the App Store lists them.)
+  const said = plist.match(/<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/)![1];
+  assert.deepEqual([...said.matchAll(/<string>(\w+)<\/string>/g)].map((m) => m[1]), LANGS);
+  assert.match(ios('App.xcodeproj/project.pbxproj'), /path = es\.lproj\/InfoPlist\.strings;/);
+});
+
 test('every text in Spanish is still used', () => {
   const uses = { shared: code('shared', 'server', 'client/src'), app: code('shared', 'client/src'), server: code('shared', 'server') };
   const written = (text: string) => [`'${text.replaceAll("'", "\\'")}'`, `"${text}"`, `\`${text}\``];
@@ -335,7 +352,7 @@ Dejar de recibir estos correos: https://paperirl.test/stop-emails/k?lang=es`,
   );
   assert.equal(es.subject, 'Nueva');
   assert.match(es.html, /<html lang="es">[^]*alt="Un número\."/);
-  assert.match(es.html, /href="https:\/\/paperirl\.test\?lang=es"/);
+  assert.match(es.html, /href="https:\/\/paperirl\.test\/\?lang=es"/);
   assert.equal(es.headers!['List-Unsubscribe'], '<https://paperirl.test/stop-emails/k?lang=es>');
   assert.match(en.text, /^What’s new[^]*Hi Eva, it is out\.[^]*Not yet for all\. You get news[^]*\/stop-emails\/k$/);
   assert.deepEqual([none.text, none.html, none.subject], [en.text, en.html, en.subject], 'not half of it');

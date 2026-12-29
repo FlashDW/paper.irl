@@ -62,7 +62,7 @@ import {
   type Walk,
 } from './trip';
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
-import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
+import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
 import { ratingAsked, ratingDue } from './rating';
 import { lang, locale, pageLink, t, useLang } from './lang';
@@ -503,6 +503,7 @@ export function App() {
           startupMark(`the app's Google and Apple sign-in: ${canSignInInApp ? 'there' : 'missing'}`);
           startupMark(`the app's rating pop-up: ${canAskForRating ? 'there' : 'missing'}`);
           startupMark(`the app's share sheet: ${canShare ? 'there' : 'missing'}`);
+          startupMark(`the app's phone settings: ${canReadSettings ? 'there' : 'missing'}`);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
           const old = updateNeeded(c);
@@ -1558,9 +1559,9 @@ export function App() {
             <IconBoard />
             <span className="hide-md">{t('Leaderboard')}</span>
           </button>
-          {viewOnly && <LanguageLink />}
+          {viewOnly && <LanguageLink className={panel ? ' wide-only' : ''} />}
           {viewOnly ? (
-            // (On a phone there's one at the bottom, unless a panel covers it.)
+            // (On a phone there's one at the bottom, unless a panel covers it: it then takes the language's place.)
             <GetAppButton className={`pill-btn join-btn${panel ? '' : ' wide-only'}`} storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
           ) : (
             !token && (
