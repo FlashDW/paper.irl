@@ -2,7 +2,7 @@
 <meta charset="utf-8" />
 <!-- The picture that links to the website show: an invented town where a loop has just been closed, and
      is filling in. Made into site/*.jpg by link-pictures.mjs; ?team=red is an invitation to that team, and
-     ?version=1.3 the picture of an email about that version: its number, drawn on the map, and no words. -->
+     ?draw=1.3 the picture of an email: that number (or ✓ or 🔑: see DRAWINGS) drawn on the map, and no words. -->
 <style>
   @font-face { font-family: Inter; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2); font-weight: 100 900; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -29,8 +29,15 @@
   import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
   const params = new URLSearchParams(location.search);
-  const invite = params.get('team'), version = params.get('version');
-  const ours = version ? 'red' : invite ?? 'blue';
+  const invite = params.get('team'), drawing = params.get('draw');
+  /** Whose trail goes round what is drawn, how much of it is filled in, and where it is seen from (and what is in the middle). */
+  const DRAWINGS = {
+    '✓': { team: 'green', filled: 1.02, from: [-6, 54, 39], at: [0, 0, 1] },
+    '🔑': { team: 'yellow', filled: 0.98, from: [-6, 58, 42], at: [1, 0, 0.5] },
+    version: { team: 'red', filled: 0.86, from: [-6, 60, 43], at: [1, 0, 0] },
+  };
+  const look = drawing && (DRAWINGS[drawing] ?? DRAWINGS.version);
+  const ours = look ? look.team : invite ?? 'blue';
   const COLORS = { blue: '#1e6fe5', red: '#e53935', green: '#2e9d48', yellow: '#f2c200' };
   const LIGHT = { blue: '#6cc4ff', red: '#ffb0a3', green: '#9be8a8', yellow: '#fff0a0' }[ours];
   // The scene is laid out for blue closing the loop: for another team, the two change places.
@@ -43,7 +50,7 @@
   document.getElementById('shade').style.background =
     `linear-gradient(96deg, rgba(${shade},${solid[0]}) 0%, rgba(${shade},${solid[1]}) 30%, rgba(${shade},${solid[2]}) 46%, rgba(${shade},0) 64%)`;
   document.getElementById('words').style.color = !invite ? '#141414' : ours === 'yellow' ? '#3a2e00' : '#fff';
-  if (version) for (const id of ['shade', 'words']) document.getElementById(id).remove();
+  if (drawing) for (const id of ['shade', 'words']) document.getElementById(id).remove();
   else document.querySelector('h1').textContent = invite ? `Join me on\nTeam ${ours[0].toUpperCase()}${ours.slice(1)}` : 'Color in the\nreal world';
 
   // ---- who holds what: cells, x to the right and z toward us, (0, 0) in the middle ----
@@ -69,13 +76,13 @@
     const jx = jitter(n), jz = jitter(n + 9);
     for (let x = -X; x <= X; x++) for (let z = Z0; z <= Z1; z++) if (within(shape, x + 0.5 + jx(z), z + 0.5 + jz(x))) land.set(key(x, z), team);
   };
-  if (!invite && !version) {
+  if (!invite && !drawing) {
     // (An invitation's words go on its team's color alone.)
     area(1, 'yellow', [[-100, -95], [-26, -95], [-22, -50], [-34, -27], [-62, -21], [-100, -27]]);
     area(6, 'green', [[-62, -62], [-30, -58], [-27, -40], [-44, -34]]);
     area(5, 'red', [[-100, 2], [-72, 0], [-60, 20], [-64, 62], [-100, 62]]);
   }
-  if (version) {
+  if (drawing) {
     // At the corners, as in the logo.
     area(2, as('red'), [[-100, -95], [-12, -95], [-17, -40], [-31, -27], [-40, -15], [-100, -6]]);
     area(3, as('yellow'), [[14, -95], [100, -95], [100, -2], [46, -7], [40, -17], [30, -25], [20, -33]]);
@@ -88,38 +95,40 @@
     area(7, 'blue', [[-50, -8], [-25, -13], [-20, 2], [-13, 14], [-13, 30], [-22, 46], [-42, 46], [-54, 22]]);
   }
 
-  // What the trail goes round, where it was closed, and the cells of a version's number.
-  const enclosed = [], number = new Set();
+  // What the trail goes round, where it was closed, and the cells of what is drawn.
+  const enclosed = [], drawn = new Set();
   let you = [-12, 17];
-  const DIGITS = {
+  const SHAPES = {
     0: '.####. ##..## ##..## ##..## ##..## ##..## ##..## .####.', 1: '..## .### #### ..## ..## ..## ..## ..##',
     2: '.####. ##..## ....## ...##. ..##.. .##... ##.... ######', 3: '.####. ##..## ....## ..###. ....## ....## ##..## .####.',
     4: '...##. ..###. .####. ##.##. ###### ...##. ...##. ...##.', 5: '###### ##.... ##.... #####. ....## ....## ##..## .####.',
     6: '.####. ##..## ##.... #####. ##..## ##..## ##..## .####.', 7: '###### ....## ....## ...##. ..##.. ..##.. ..##.. ..##..',
     8: '.####. ##..## ##..## .####. ##..## ##..## ##..## .####.', 9: '.####. ##..## ##..## ##..## .##### ....## ##..## .####.',
     '.': '.. .. .. .. .. .. ## ##',
+    '✓': '........## .......### ......###. ##...###.. ###.###... .#####.... ..###..... ...#......',
+    '🔑': '.####........ ##..##....... ##..######### ##..######### ##..##..##.## .####...##.##',
   };
 
-  // The trail that leaves our land and comes back to it (or goes round the last digit).
+  // The trail that leaves our land and comes back to it (or goes round the last thing drawn).
   const trail = [];
-  if (version) {
-    const S = 4, digits = [...version].map((c) => DIGITS[c].split(' '));
-    const top = -4 * S;
-    let left = -Math.round(digits.reduce((n, rows) => n + (rows[0].length + 1) * S, -S) / 2);
-    digits.forEach((rows, i) => {
+  if (drawing) {
+    const S = 4, shapes = [...drawing].map((c) => SHAPES[c].split(' '));
+    const top = -Math.round((shapes[0].length * S) / 2);
+    let left = -Math.round(shapes.reduce((n, rows) => n + (rows[0].length + 1) * S, -S) / 2);
+    shapes.forEach((rows, i) => {
       const cells = new Set();
       rows.forEach((row, r) => [...row].forEach((c, n) => {
         if (c === '#') for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) cells.add(key(left + n * S + x, top + r * S + z));
       }));
-      const last = i === digits.length - 1;
+      const last = i === shapes.length - 1;
       for (const k of cells) {
-        number.add(k);
+        drawn.add(k);
         const [x, z] = k.split(',').map(Number);
         const edge = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => !cells.has(key(x + a, z + b))));
         if (last) (edge ? trail : enclosed).push([x, z]);
         else land.set(k, as(['blue', 'yellow', 'green'][i % 3]));
       }
-      if (last) you = [left + 2, top + 2 * S + 1];
+      if (last) you = { '✓': [left + 9 * S + 1, top + 2], '🔑': [left + 12 * S + 1, top + 6 * S - 2] }[drawing] ?? [left + 2, top + 2 * S + 1];
       left += (rows[0].length + 1) * S;
     });
   } else {
@@ -135,7 +144,7 @@
     }
   }
   const onTrail = new Set(trail.map(([x, z]) => key(x, z)));
-  if (!version) {
+  if (!drawing) {
     // It encloses whatever can't be reached from a corner of the town.
     const open = (x, z) => !onTrail.has(key(x, z)) && land.get(key(x, z)) !== 'blue';
     const seen = new Set([key(-X, Z0)]), next = [[-X, Z0]];
@@ -161,8 +170,8 @@
   scene.background = new THREE.Color('#eef0f2');
   scene.fog = new THREE.Fog(scene.background, 190, 420);
   const camera = new THREE.PerspectiveCamera(33, innerWidth / innerHeight, 1, 600);
-  camera.position.set(...(version ? [-6, 60, 43] : [-24.5, 62, 84]));
-  camera.lookAt(...(version ? [1, 0, 0] : [-22, 0, 1]));
+  camera.position.set(...(look ? look.from : [-24.5, 62, 84]));
+  camera.lookAt(...(look ? look.at : [-22, 0, 1]));
   scene.add(new THREE.HemisphereLight('#ffffff', '#cfd6e4', 2.15));
   const sun = new THREE.DirectionalLight('#fff6e6', 1.75);
   sun.position.set(-70, 95, 34);
@@ -220,7 +229,7 @@
   }
 
   // ---- the pixels, as blocks ----
-  const HEIGHT = 1.5, TALL = version ? 1.75 : 1; // (a number stands out)
+  const HEIGHT = 1.5, TALL = drawing ? 1.75 : 1; // (a drawing stands out)
   const shades = (hex, by) => {
     const c = new THREE.Color(hex), hsl = {};
     c.getHSL(hsl);
@@ -228,12 +237,12 @@
   };
   const blocks = [];
   const block = (x, z, color, more = {}) => blocks.push({ x, z, color, up: 0, size: 1, tilt: 0, tall: 1, ...more });
-  for (const [k, team] of land) if (!onTrail.has(k)) block(...k.split(',').map(Number), shades(COLORS[team], (rand() - 0.5) * 0.022), { tall: number.has(k) ? TALL : 1 });
-  for (const [x, z] of trail) block(x, z, shades(COLORS.blue, version ? 0 : 0.02), { tall: TALL });
+  for (const [k, team] of land) if (!onTrail.has(k)) block(...k.split(',').map(Number), shades(COLORS[team], (rand() - 0.5) * 0.022), { tall: drawn.has(k) ? TALL : 1 });
+  for (const [x, z] of trail) block(x, z, shades(COLORS.blue, drawing ? 0 : 0.02), { tall: TALL });
   // The loop filling in, from where it was closed: its front is still in the air, with sparks.
   const sparks = [];
   const away = ([x, z]) => Math.hypot(x - you[0], z - you[1]);
-  /** How far it is to each cell inside a digit, going along that. */
+  /** How far it is to each cell inside it, going along that. */
   const along = () => {
     const steps = new Map(), inside = new Set(enclosed.map(([x, z]) => key(x, z)));
     const next = enclosed.filter((c) => away(c) < 4);
@@ -247,8 +256,8 @@
     }
     return ([x, z]) => steps.get(key(x, z)) ?? 0;
   };
-  const far = version ? along() : away;
-  const front = Math.max(...enclosed.map(far)) * (version ? 0.86 : 0.6);
+  const far = drawing ? along() : away;
+  const front = Math.max(...enclosed.map(far)) * (look ? look.filled : 0.6);
   for (const [x, z] of enclosed) {
     const t = (front - far([x, z])) / 11 + (rand() - 0.5) * 0.32;
     if (t <= 0) continue;
@@ -259,7 +268,7 @@
     const jump = Math.sin(Math.PI * t);
     const color = new THREE.Color(COLORS.blue).lerp(new THREE.Color(LIGHT), 0.1 + 0.85 * (1 - t));
     block(x, z, color, { up: jump * (2.4 + rand() * 3.6), size: Math.min(1, 0.35 + t * 0.9), tilt: (rand() - 0.5) * jump * 0.9 });
-    if (rand() < (version ? 0.3 : 0.16)) sparks.push([x, 3.5 + jump * 5 + rand() * 4, z, 0.13 + rand() * 0.26]);
+    if (rand() < (drawing ? 0.3 : 0.16)) sparks.push([x, 3.5 + jump * 5 + rand() * 4, z, 0.13 + rand() * 0.26]);
   }
   const place = new THREE.Object3D();
   const instances = (geometry, list, each) => {
@@ -309,7 +318,7 @@
     scene.add(dot);
   }
   renderer.render(scene, camera);
-  if (!version) await document.fonts.load('800 104px Inter');
+  if (!drawing) await document.fonts.load('800 104px Inter');
   await document.fonts.ready;
   window.done = true;
 </script>

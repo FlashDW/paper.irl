@@ -1,9 +1,7 @@
-import { colorToHex } from '../shared/grid.js';
-import { TEAM_COLORS, type Team } from '../shared/protocol.js';
 import type { Store } from './db.js';
-import { esc } from './html.js';
-import { unlinked, type Mail, type Mailer } from './mail.js';
-import type { News, NewThing } from './news.js';
+import { unlinked, type Mail, type Mailer, type Reader } from './mail.js';
+import { card, mailPage, paragraph } from './mailLook.js';
+import type { News } from './news.js';
 
 /**
  * Sends the news in news.ts by email, one player after the other: to everyone with a confirmed address
@@ -141,56 +139,17 @@ const wasRefused = (e: unknown) => {
   return status >= 400 && status < 500 && ![401, 403, 429].includes(status);
 };
 
-/** The squares next to what's new (site/email/, by scripts/link-pictures.mjs): their color, and the tint of the card around them. */
-export const SQUARES = {
-  name: ['#e53935', '#fdecec'],
-  level: ['#ffb300', '#fff8e1'],
-  bell: ['#141414', '#f4f4f3'],
-  switch: ['#2e9d48', '#e6f4ea'],
-  friends: ['#1e6fe5', '#eaf2fd'],
-} as const;
-export type Square = keyof typeof SQUARES;
-/** Where the pictures of these emails are on the website. */
-export const PICTURES = '/email';
-
-const FONT = "font-family:Inter,-apple-system,system-ui,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
-const INK = '#141414';
-const INK_2 = '#5c5c5c';
-// (Long names break where they have to.)
-const BREAK = 'word-break:break-word;overflow-wrap:anywhere';
-const P = `margin:6px 4px 14px;font-size:16px;line-height:1.5;color:${INK_2};${BREAK}`;
-const SMALL = `font-size:13px;line-height:1.5;color:${INK_2};${BREAK}`;
-const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
-
-/**
- * What a player gets: the news, which account it came for, and a link that stops these (`stop`). It looks
- * like the app: its top bar (with their own square), the map, cards with a square each, the black button.
- * Mail apps know less than browsers: hence the tables, and the styles on everything. Nothing that matters
- * is in a picture alone, as some don't show those.
- */
-export function newsMail(n: News, to: { username: string; team: Team; email: string }, site: string, stop: string): Mail {
-  const name = unlinked(to.username);
-  const small = `${n.note ? `${n.note} ` : ''}You get news about paper.irl because this address is on your account, ${name}.`;
-  const picture = (file: string, more: string) => `<img src="${esc(`${site}${PICTURES}/${file}`)}" ${more}>`;
-  const paragraph = (text: string) => `<p style="${P}">${esc(text)}</p>`;
-  const thing = (t: NewThing) => {
-    const [color, tint] = SQUARES[t.square];
-    return `<table ${TABLE} width="100%" style="margin:0 0 8px;background:${tint};border-radius:14px"><tr>
-<td width="44" valign="top" style="padding:12px 0 12px 12px">${picture(`${t.square}.png`, `width="44" height="44" alt="" style="display:block;border-radius:12px;background:${color}"`)}</td>
-<td style="padding:11px 14px 12px 13px"><p style="margin:0;font-size:16px;line-height:1.35;font-weight:600;color:${INK}">${esc(t.title)}</p>
-<p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:${INK_2}">${esc(t.text)}</p></td>
-</tr></table>`;
-  };
-  const top = n.picture
-    ? picture(n.picture.file, `width="520" alt="${esc(n.picture.shows)}" style="display:block;width:100%;height:auto;border-radius:22px 22px 0 0;font-size:14px;line-height:1.5;color:${INK_2}"`)
-    : '';
+/** What a player gets: the news, which account it came for, and a link that stops these (`stop`). */
+export function newsMail(n: News, to: Reader, site: string, stop: string): Mail {
+  const hello = `Hi ${unlinked(to.username)}, ${n.intro}`;
+  const small = `${n.note ? `${n.note} ` : ''}You get news about paper.irl because this address is on your account, ${unlinked(to.username)}.`;
   return {
     to: to.email,
     subject: n.subject,
     text: [
       n.title,
-      `Hi ${name}, ${n.intro}`,
-      ...n.body.map((part) => (typeof part === 'string' ? part : part.map((t) => `• ${t.title}: ${t.text}`).join('\n'))),
+      hello,
+      ...n.body.map((part) => (typeof part === 'string' ? part : part.map((c) => `• ${c.title}: ${c.text}`).join('\n'))),
       n.button && `${n.button.text}: ${n.button.url}`,
       n.after,
       '— paper.irl',
@@ -198,42 +157,14 @@ export function newsMail(n: News, to: { username: string; team: Team; email: str
     ]
       .filter(Boolean)
       .join('\n\n'),
-    html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
-<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
-<meta name="x-apple-disable-message-reformatting">
-<title>${esc(n.subject)}</title>
-</head>
-<body style="margin:0;padding:0;background:#eceae6;${FONT};color:${INK};-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(n.preview)}${'&#847;&zwnj;&nbsp;'.repeat(80)}</div>
-<table ${TABLE} width="100%" style="background:#eceae6"><tr><td align="center" style="padding:20px 12px 32px;${FONT}">
-<!--[if mso]><table ${TABLE} width="520"><tr><td><![endif]-->
-<table ${TABLE} width="100%" style="max-width:520px;text-align:left">
-<tr><td style="padding:0 4px 14px"><table ${TABLE} width="100%"><tr>
-<td><a href="${esc(site)}" style="color:${INK};text-decoration:none">${picture('logo.png', 'width="42" height="42" alt="" style="vertical-align:middle;border-radius:10px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.18)"')}<span style="padding-left:11px;font-size:22px;font-weight:700;letter-spacing:-.02em;vertical-align:middle">paper.irl</span></a></td>
-<td width="36"><table ${TABLE} width="36"><tr><td width="36" height="36" align="center" aria-hidden="true" style="background:${colorToHex(TEAM_COLORS[to.team])};border-radius:10px;font-size:17px;line-height:36px;font-weight:700;color:${to.team === 'yellow' ? '#3a2e00' : '#fff'}">${esc(to.username[0].toUpperCase())}</td></tr></table></td>
-</tr></table></td></tr>
-<tr><td style="background:#fff;border-radius:22px">
-${top && n.button ? `<a href="${esc(n.button.url)}" style="color:${INK_2};text-decoration:none">${top}</a>` : top}
-<table ${TABLE} width="100%"><tr><td style="padding:24px 18px 22px">
-<h1 style="margin:0 4px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;color:${INK}">${esc(n.title)}</h1>
-${paragraph(`Hi ${name}, ${n.intro}`)}
-${n.body.map((part) => (typeof part === 'string' ? paragraph(part) : part.map(thing).join('\n'))).join('\n')}
-${n.button ? `<table ${TABLE} width="100%" style="margin:16px 0 0"><tr><td align="center" style="background:${INK};border-radius:14px;mso-padding-alt:15px 18px"><a href="${esc(n.button.url)}" style="display:block;padding:15px 18px;font-size:17px;line-height:1.2;font-weight:600;color:#fff;text-decoration:none">${esc(n.button.text)}</a></td></tr></table>` : ''}
-${n.after ? `<p style="margin:12px 4px 0;text-align:center;${SMALL}">${esc(n.after)}</p>` : ''}
-</td></tr></table>
-</td></tr>
-<tr><td style="padding:18px 14px 0"><p style="margin:0;${SMALL}">${esc(small)}<br><a href="${esc(stop)}" style="color:${INK_2};font-weight:600">Stop these emails</a></p></td></tr>
-</table>
-<!--[if mso]></td></tr></table><![endif]-->
-</td></tr></table>
-</body>
-</html>`,
+    html: mailPage({
+      ...n,
+      site,
+      reader: to,
+      body: [paragraph(hello), ...n.body.map((part) => (typeof part === 'string' ? paragraph(part) : part.map((c) => card(site, c)).join('\n')))].join('\n'),
+      small,
+      link: { text: 'Stop these emails', url: stop },
+    }),
     // The Unsubscribe button mail apps show next to the sender: tapping it sends what the page's button does.
     headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   };

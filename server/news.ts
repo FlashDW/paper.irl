@@ -1,4 +1,4 @@
-import type { Square } from './newsMail.js';
+import type { Card } from './mailLook.js';
 
 /**
  * News for all players, by email, such as about a new version.
@@ -7,7 +7,7 @@ import type { Square } from './newsMail.js';
  * player with a confirmed email who hasn't stopped these (see newsMail.ts), and its log says to how many.
  * Show it to the game's owner first, as an email can't be taken back:
  *
- *   npx tsx scripts/news-preview.mts > preview.html
+ *   npx tsx scripts/mail-preview.mts > preview.html
  *
  * They are for news about the game, as the privacy policy says, and never for ads.
  */
@@ -29,20 +29,13 @@ export interface News {
   title: string;
   /** What comes after “Hi <name>,” on the same line, so it begins with a small letter. */
   intro: string;
-  /** The rest: paragraphs, and what's new (each thing with its square). */
-  body: readonly (string | readonly NewThing[])[];
+  /** The rest: paragraphs, and what's new (a card for each thing). */
+  body: readonly (string | readonly Card[])[];
   button?: { text: string; url: string };
   /** A line under the button. */
   after?: string;
   /** Goes before the small print, which says why they get it and has the link to stop these. */
   note?: string;
-}
-
-export interface NewThing {
-  /** Its square: a picture in site/email/, by name (see SQUARES in newsMail.ts). */
-  square: Square;
-  title: string;
-  text: string;
 }
 
 export const NEWS: readonly News[] = [

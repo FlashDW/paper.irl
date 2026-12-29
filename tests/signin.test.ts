@@ -120,6 +120,7 @@ const lastLink = (kind: 'confirm' | 'reset') => {
   const m = mails[mails.length - 1];
   const found = m.text.match(new RegExp(`https://paperirl\\.test/\\?${kind}=([\\w-]+)`));
   assert.ok(found, m.text);
+  assert.ok(m.html.includes(`href="${found[0]}"`), 'its button goes there too');
   return found[1];
 };
 
@@ -211,7 +212,7 @@ test('an email given at sign-up is confirmed by a link, then logs in and resets 
   assert.equal(mails.length, 1);
   assert.equal(mails[0].to, 'mailer1@example.com');
   assert.match(mails[0].text, /already belongs to your account/);
-  assert.doesNotMatch(mails[0].text, /confirm=/);
+  assert.doesNotMatch(mails[0].text + mails[0].html, /confirm=/);
   assert.equal(((await me(taken.body.token)) as PlayerStats).account?.pendingEmail, 'mailer1@example.com');
   assert.equal(app.store.playerByEmail('mailer1@example.com')?.username, 'mailer1');
   assert.equal((await post('/api/register', { username: 'mailer3', password: 'secret123', email: 'not-an-email' })).status, 400);

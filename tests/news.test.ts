@@ -7,7 +7,8 @@ import { createApp, type AppOptions } from '../server/app.js';
 import { Store } from '../server/db.js';
 import { resendMailer, type Mail } from '../server/mail.js';
 import { NEWS, type News } from '../server/news.js';
-import { newsMail, NewsMail, PICTURES, SQUARES, type NewsTimings, type Square } from '../server/newsMail.js';
+import { PICTURES } from '../server/mailLook.js';
+import { newsMail, NewsMail, type NewsTimings } from '../server/newsMail.js';
 import { SITE_FILES } from '../server/site.js';
 
 // News for all players, by email: who gets it, once each, and how they stop it.
@@ -356,7 +357,7 @@ test('the link in the email stops it, only when its button is used', async () =>
     app.store.deletePlayer(ann.id);
     assert.equal((await visit(path)).status, 404, 'their account is gone');
     // Whoever adds an email is told that news comes too.
-    assert.match((await signUp(url, 'Bob')).text, /to reset your password if you forget it\.\n\nNow and then we also email news about the game/);
+    assert.match((await signUp(url, 'Bob')).text, /\n\nNews about the game: Now and then we also email you what’s new\. Each of those emails has a link to stop them\.\n\n/);
     assert.match(await (await fetch(`${url}/privacy`)).text(), /Now and then we also email you news/);
   } finally {
     await app.close();
@@ -369,7 +370,7 @@ test('the link in the email stops it, only when its button is used', async () =>
       assert.equal(off.newsReaders(), null);
       await off.sendNews();
       assert.doesNotMatch(await (await fetch(`${at}/privacy`)).text(), /Now and then we also email you news/);
-      if ('news' in more) assert.doesNotMatch((await signUp(at, 'Bob')).text, /news/);
+      if ('news' in more) assert.doesNotMatch((await signUp(at, 'Bob')).text, /news/i);
     } finally {
       await off.close();
     }
@@ -417,5 +418,4 @@ test('the news in news.ts can be sent as it is', () => {
     // (Gmail cuts off emails of more than about 100 KB.)
     assert.ok(html.length < 60_000);
   }
-  for (const square of Object.keys(SQUARES) as Square[]) assert.ok(statSync(`${SITE_FILES}${PICTURES}/${square}.png`).size > 0);
 });

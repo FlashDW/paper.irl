@@ -8,10 +8,12 @@
  *
  * Then put PICTURES_VERSION in server/site.ts up by one, so apps that show links fetch the new ones.
  *
- * With a version, it makes those of the email about that instead (site/email/, see server/news.ts): its
- * number drawn on the map, and the logo and the squares next to what's new.
+ * It makes those of our emails too (site/email/). For one about a new version (see server/news.ts), its
+ * number drawn on the map; and what they all use: the logo, the squares on their cards, and the pictures
+ * of those about an account.
  *
  *   node scripts/link-pictures.mjs 1.3
+ *   node scripts/link-pictures.mjs emails
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -67,10 +69,13 @@ async function squares() {
   }
 }
 
-const version = process.argv[2];
-if (version) {
-  await picture(`?version=${version}`, `email/${version}.jpg`, 1200, 640);
+const which = process.argv[2];
+if (which === 'emails') {
+  await picture('?draw=✓', 'email/confirm.jpg', 1200, 480);
+  await picture('?draw=🔑', 'email/password.jpg', 1200, 480);
   await squares();
+} else if (which) {
+  await picture(`?draw=${which}`, `email/${which}.jpg`, 1200, 640);
 } else {
   await picture('', 'preview.jpg', 1200, 630);
   for (const team of ['red', 'blue', 'green', 'yellow']) await picture(`?team=${team}`, `invite-${team}.jpg`, 1200, 630);

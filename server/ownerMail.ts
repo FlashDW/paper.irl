@@ -3,7 +3,8 @@ import { colorToHex } from '../shared/grid.js';
 import { Throttle } from './auth.js';
 import type { ReportRow, Store } from './db.js';
 import { esc } from './html.js';
-import { mailCard, unlinked, type Mail, type Mailer } from './mail.js';
+import { unlinked, type Mail, type Mailer } from './mail.js';
+import { INK_2, mailPage, SMALL, TABLE } from './mailLook.js';
 import { knownZone, timeIn } from './zones.js';
 
 /**
@@ -32,10 +33,11 @@ export const OWNER_MAIL_TIMINGS: OwnerMailTimings = {
   retryMs: 10 * 60_000,
 };
 
-/** Where these emails go, and the time zone there (if it's known). */
+/** Where these emails go, the time zone there (if it's known), and the website's address (for their look). */
 export interface Owner {
   to: string[];
   zone?: string;
+  site?: string;
 }
 
 type Written = Omit<Mail, 'to'>;
@@ -89,9 +91,9 @@ export class OwnerMail {
     if (now < this.retryAt.reports || this.told.retryAfter('', now)) return;
     const reports = this.store.reportsAfter(this.store.state('reports_told') ?? 0);
     if (!reports.length) return;
-    const { to, zone } = this.owner();
+    const { to, zone, site } = this.owner();
     if (!to.length) return;
-    if (!(await this.send(to, 'an email about reports', reportsMail(reports, zone)))) {
+    if (!(await this.send(to, 'an email about reports', reportsMail(reports, zone, site)))) {
       this.retryAt.reports = now + this.timings.retryMs;
       return;
     }
@@ -102,7 +104,7 @@ export class OwnerMail {
   private async tellWeek() {
     const now = this.now();
     if (now < this.retryAt.week) return;
-    const { to, zone } = this.owner();
+    const { to, zone, site } = this.owner();
     const began = this.store.state('week_began')!;
     if (!to.length || this.weekOf(now, zone) <= this.weekOf(began + SHORTEST, zone)) return;
     const painted = this.store.painted();
@@ -114,6 +116,7 @@ export class OwnerMail {
       from: began,
       to: now,
       zone,
+      site,
       joined: this.store.joinedAfter(began),
       players,
       drew,
@@ -176,7 +179,6 @@ const dateTime = (at: number, zone = 'UTC') =>
     .replace(/\s/g, ' ');
 
 const P = 'margin:0 0 14px;font-size:15px;line-height:1.5';
-const SMALL = 'margin:0;font-size:13px;line-height:1.5;color:#666';
 const H = 'margin:24px 0 8px;font-size:15px;font-weight:700';
 
 /** At most this many are named in an email. */
@@ -189,31 +191,36 @@ const HOW_TO =
   'To look into it, open paper.irl on your phone. Your profile lists the reports: there you can rename or remove a player, or dismiss a report when there’s nothing to do.';
 
 /** Players were reported (the oldest report first). */
-export function reportsMail(reports: ReportRow[], zone?: string): Written {
+export function reportsMail(reports: ReportRow[], zone?: string, site?: string): Written {
   const why = (r: ReportRow) => (REASON[r.reason] ? ` for ${REASON[r.reason]}` : '');
   const shown = reports.slice(0, REPORTS_SHOWN);
   const more = reports.length > shown.length ? `And ${count(reports.length - shown.length, 'more report')}.` : '';
   const by = (r: ReportRow) => `Reported by ${unlinked(r.reporter)}, ${dateTime(r.at, zone)}`;
+  const subject = reports.length === 1 ? `${reports[0].player} was reported on paper.irl${why(reports[0])}` : `${reports.length} new reports on paper.irl`;
   return {
-    subject:
-      reports.length === 1 ? `${reports[0].player} was reported on paper.irl${why(reports[0])}` : `${reports.length} new reports on paper.irl`,
+    subject,
     text:
       shown
         .map((r) => `${unlinked(r.player)} (${team(r.team)}) was reported${why(r)}.\n${r.note ? `“${unlinked(r.note)}”\n` : ''}${by(r)}`)
         .join('\n\n') + `\n\n${more ? `${more}\n\n` : ''}${HOW_TO}\n\n— paper.irl`,
-    html: mailCard(
-      shown
-        .map(
-          (r) => `<div style="margin:0 0 18px;padding:0 0 0 14px;border-left:4px solid ${colorToHex(TEAM_COLORS[r.team])}">
+    html: mailPage({
+      site,
+      subject,
+      title: reports.length === 1 ? 'A player was reported' : `${reports.length} new reports`,
+      body: `<div style="margin:14px 4px 0">
+${shown
+  .map(
+    (r) => `<div style="margin:0 0 18px;padding:0 0 0 14px;border-left:4px solid ${colorToHex(TEAM_COLORS[r.team])}">
 <p style="margin:0;font-size:15px;line-height:1.5"><b>${esc(unlinked(r.player))}</b> (${team(r.team)}) was reported${why(r)}.</p>
 ${r.note ? `<p style="margin:4px 0 0;font-size:15px;line-height:1.5">“${esc(unlinked(r.note))}”</p>` : ''}
-<p style="${SMALL}">${esc(by(r))}</p>
+<p style="margin:0;${SMALL}">${esc(by(r))}</p>
 </div>`,
-        )
-        .join('\n') +
-        (more ? `<p style="${P}">${more}</p>` : '') +
-        `<p style="${SMALL}">${HOW_TO}</p>`,
-    ),
+  )
+  .join('\n')}
+${more ? `<p style="${P}">${more}</p>` : ''}
+<p style="margin:0;${SMALL}">${HOW_TO}</p>
+</div>`,
+    }),
   };
 }
 
@@ -222,6 +229,8 @@ export interface Week {
   from: number;
   to: number;
   zone?: string;
+  /** The website's address. */
+  site?: string;
   /** Who joined in it, and how many players there are now. */
   joined: { username: string; team: Team }[];
   players: number;
@@ -249,14 +258,16 @@ export function weekMail(w: Week): Written {
     : '';
   const why = 'You get this on Mondays because your account looks after paper.irl.';
   const tile = (n: number, what: string, note: string) => `<td width="33%" style="padding:0 12px 0 0;vertical-align:top">
-<div style="font-size:13px;color:#666;white-space:nowrap">${what}</div>
+<div style="font-size:13px;color:${INK_2};white-space:nowrap">${what}</div>
 <div style="font-size:26px;font-weight:700;line-height:1.3">${n.toLocaleString('en-US')}</div>
-<div style="font-size:12px;color:#666">${note}</div></td>`;
+<div style="font-size:12px;color:${INK_2}">${note}</div></td>`;
   const before = w.before === null ? '' : `${w.before.toLocaleString('en-US')} the week before`;
+  const subject = `paper.irl ${w.to - w.from < 9 * DAY ? 'this week' : `since ${from}`}: ${joined}, ${drawn}`;
+  const title = `${from} to ${date(w.to, w.zone)}`;
   return {
-    subject: `paper.irl ${w.to - w.from < 9 * DAY ? 'this week' : `since ${from}`}: ${joined}, ${drawn}`,
+    subject,
     text: [
-      `${from} to ${date(w.to, w.zone)}`,
+      title,
       `New players: ${w.joined.length.toLocaleString('en-US')} (${w.players.toLocaleString('en-US')} in all)\n` +
         `Players who drew: ${w.drew.length.toLocaleString('en-US')}\n` +
         `Pixels drawn: ${w.drawn.toLocaleString('en-US')}${before && ` (${before})`}`,
@@ -269,8 +280,13 @@ export function weekMail(w: Week): Written {
     ]
       .filter(Boolean)
       .join('\n\n'),
-    html: mailCard(`<p style="margin:0 0 16px;font-size:20px;font-weight:700">${from} to ${date(w.to, w.zone)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    html: mailPage({
+      site: w.site,
+      subject,
+      title,
+      small: why,
+      body: `<div style="margin:16px 4px 0">
+<table ${TABLE} width="100%"><tr>
 ${tile(w.joined.length, 'Joined', `${w.players.toLocaleString('en-US')} in all`)}
 ${tile(w.drew.length, 'Drew', `of ${count(w.players, 'player')}`)}
 ${tile(w.drawn, 'Pixels drawn', before)}
@@ -279,16 +295,16 @@ ${names.length ? `<p style="${H}">Who joined</p><p style="${P}">${names.map(esc)
 ${
   top.length
     ? `<p style="${H}">Who drew the most</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.6">${top
+<table ${TABLE} width="100%" style="font-size:15px;line-height:1.6">${top
         .map(
           (p, i) =>
-            `<tr><td width="24" style="color:#666">${i + 1}</td><td><span style="display:inline-block;width:10px;height:10px;background:${colorToHex(TEAM_COLORS[p.team])}"></span> ${esc(unlinked(p.username))} <span style="color:#666">(${TEAM_NAMES[p.team]})</span></td><td align="right">${p.n.toLocaleString('en-US')}</td></tr>`,
+            `<tr><td width="24" style="color:${INK_2}">${i + 1}</td><td><span style="display:inline-block;width:10px;height:10px;background:${colorToHex(TEAM_COLORS[p.team])}"></span> ${esc(unlinked(p.username))} <span style="color:${INK_2}">(${TEAM_NAMES[p.team]})</span></td><td align="right">${p.n.toLocaleString('en-US')}</td></tr>`,
         )
         .join('')}</table>`
     : ''
 }
 <p style="${H}">Pixels each team holds now</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.7">${TEAMS.map(
+<table ${TABLE} width="100%" style="font-size:15px;line-height:1.7">${TEAMS.map(
       (t) =>
         `<tr><td width="58">${TEAM_NAMES[t]}</td><td>${
           w.teams[t]
@@ -297,6 +313,7 @@ ${
         }</td><td align="right" width="80">${w.teams[t].toLocaleString('en-US')}</td></tr>`,
     ).join('')}</table>
 ${reports ? `<p style="margin:20px 0 0;font-size:15px;line-height:1.5">${reports}</p>` : ''}
-<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#666">${why}</p>`),
+</div>`,
+    }),
   };
 }

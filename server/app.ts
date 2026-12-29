@@ -449,7 +449,7 @@ export function createApp(opts: AppOptions) {
   const ownerAddress = (): Owner => {
     const to = caretakerEmails();
     const phones = caretakers().flatMap((p) => ALERT_KINDS.flatMap((kind) => store.pushDevices(p.id, kind)));
-    return { to: to.length ? to : opts.contactEmail ? [opts.contactEmail] : [], zone: phones[0]?.zone };
+    return { to: to.length ? to : opts.contactEmail ? [opts.contactEmail] : [], zone: phones[0]?.zone, site: opts.publicUrl };
   };
   const ownerMail = opts.ownerEmails && opts.mailer ? new OwnerMail(store, opts.mailer, ownerAddress, opts.ownerMailTimings, clock) : null;
   /** Sends the emails about the game that are due. */
@@ -1051,9 +1051,8 @@ export function createApp(opts: AppOptions) {
     if (mailTo.retryAfter(to, now)) return;
     mailTo.record(to, now);
     try {
-      await mailer(
-        store.playerByEmail(email) ? takenMail(email, site) : confirmMail(email, p.username, `${site}/?confirm=${token}`, !!newsMail),
-      );
+      const has = store.playerByEmail(email);
+      await mailer(has ? takenMail({ ...has, email }, site) : confirmMail({ ...p, email }, site, `${site}/?confirm=${token}`, !!newsMail));
     } catch (e) {
       console.warn(`[mail] could not send a confirmation link: ${(e as Error).message}`);
       store.cancelPendingEmail(p.id);
@@ -1130,7 +1129,7 @@ export function createApp(opts: AppOptions) {
       mailByPlayer.record(String(p.id));
       const token = store.createEmailLink(p.id, 'reset', email, 3600_000);
       // Not waited for, so the answer takes as long whether or not the account exists.
-      void mailer!(resetMail(email, p.username, `${site}/?reset=${token}`)).catch((e: Error) =>
+      void mailer!(resetMail({ ...p, email }, site, `${site}/?reset=${token}`)).catch((e: Error) =>
         console.warn(`[mail] could not send a password reset link: ${e.message}`),
       );
     }

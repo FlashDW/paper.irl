@@ -1,10 +1,11 @@
-import { esc } from './html.js';
+import type { Team } from '../shared/protocol.js';
+import { card, mailPage, paragraph, type Card, type MailPage } from './mailLook.js';
 
 /**
  * Sending email: links to confirm an address and to reset a forgotten password (and news to all players:
  * see newsMail.ts; and to whoever looks after the game, how it's going: see ownerMail.ts). On the live
  * site it goes through Resend (resend.com; RESEND_API_KEY and MAIL_FROM); in development emails are
- * written to the server's log instead.
+ * written to the server's log instead. How they look: see mailLook.ts.
  */
 export interface Mail {
   to: string;
@@ -41,67 +42,70 @@ export const logMailer: Mailer = async (m) => {
   console.log(`[mail] to ${m.to}: ${m.subject}\n${m.text}\n`);
 };
 
-/** How our emails look: a white card with what they say (HTML) in it. */
-export const mailCard = (body: string) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f3f0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
-<div style="max-width:460px;margin:0 auto;background:#fff;border-radius:14px;padding:28px">
-<p style="margin:0 0 18px;font-weight:700;font-size:18px">paper.irl</p>
-${body}
-</div></body></html>`;
-
-/** A link that looks like a button. */
-export const mailButton = (text: string, url: string) =>
-  `<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(text)}</a></p>`;
-
 /** What players typed: mail apps make links of anything like an address, and these shouldn't be tapped. */
 export const unlinked = (s: string) => s.replace(/\s+/g, ' ').replace(/[.:/@](?=\S)/g, '$&\u200b');
 
-/** An email with one button: a few lines of text, then the link. */
-function linkMail(to: string, subject: string, lines: string[], button: string, url: string, after: string): Mail {
-  const text = `${lines.join('\n\n')}\n\n${button}: ${url}\n\n${after}\n\n— paper.irl`;
-  const html = mailCard(`${lines.map((l) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(l)}</p>`).join('')}
-${mailButton(button, url)}
-<p style="margin:0;font-size:13px;line-height:1.5;color:#666">${esc(after)}</p>`);
-  return { to, subject, text, html };
+/** Who an email is for. */
+export interface Reader {
+  email: string;
+  username: string;
+  team: Team;
+}
+
+/** An email about their account, with one button. `site` is the website's address. */
+function linkMail(
+  to: Reader,
+  site: string,
+  m: Pick<MailPage, 'subject' | 'preview' | 'picture' | 'title' | 'after'> & { lines: string[]; button: { text: string; url: string }; more?: Card; small: string },
+): Mail {
+  return {
+    to: to.email,
+    subject: m.subject,
+    text: [...m.lines, `${m.button.text}: ${m.button.url}`, m.after, m.more && `${m.more.title}: ${m.more.text}`, m.small, '— paper.irl'].filter(Boolean).join('\n\n'),
+    html: mailPage({ ...m, site, reader: to, body: m.lines.map(paragraph).join('\n'), more: m.more && card(site, m.more) }),
+  };
 }
 
 /** `news`: whoever confirms their address gets news about the game too (newsMail.ts). */
-export const confirmMail = (to: string, username: string, url: string, news = false) =>
-  linkMail(
-    to,
-    'Confirm your email for paper.irl',
-    [
-      `Hi ${username}, confirm this address to log in with it and to reset your password if you forget it.`,
-      ...(news ? ["Now and then we also email news about the game, such as what's in a new version. Each of those emails has a link to stop them."] : []),
-    ],
-    'Confirm my email',
-    url,
-    "The link works for a day. If you didn't ask for this, ignore this email.",
-  );
+export const confirmMail = (to: Reader, site: string, url: string, news = false) =>
+  linkMail(to, site, {
+    subject: 'Confirm your email for paper.irl',
+    preview: 'Then you can log in with it, and reset your password if you forget it.',
+    picture: { file: 'confirm.jpg', shows: 'A map where a check mark has just been drawn.' },
+    title: 'Confirm your email',
+    lines: [`Hi ${unlinked(to.username)}, confirm this address to log in with it and to reset your password if you forget it.`],
+    button: { text: 'Confirm my email', url },
+    after: 'The link works for a day.',
+    more: news ? { square: 'bell', title: 'News about the game', text: 'Now and then we also email you what’s new. Each of those emails has a link to stop them.' } : undefined,
+    small: 'If you didn’t ask for this, ignore this email.',
+  });
 
 /**
  * Someone asked to use this address for an account when it is already another account's: the
  * owner hears about it (the person asking is told the same as for any address, so nobody can
  * find out who plays by trying addresses).
  */
-export const takenMail = (to: string, url: string) =>
-  linkMail(
-    to,
-    'Your email and paper.irl',
-    [
+export const takenMail = (to: Reader, site: string) =>
+  linkMail(to, site, {
+    subject: 'Your email and paper.irl',
+    preview: 'This address already belongs to your account.',
+    title: 'You already have an account',
+    lines: [
       'Someone asked to use this email address for a paper.irl account, but it already belongs to your account, so nothing changed.',
-      "If that was you, log in to your account instead. Forgot your password? Use \"Forgot password?\" on the Log in tab.",
+      'If that was you, log in to your account instead. Forgot your password? Use “Forgot password?” on the Log in tab.',
     ],
-    'Go to paper.irl',
-    url,
-    "If it wasn't you, you can ignore this email.",
-  );
+    button: { text: 'Go to paper.irl', url: site },
+    small: 'If it wasn’t you, you can ignore this email.',
+  });
 
-export const resetMail = (to: string, username: string, url: string) =>
-  linkMail(
-    to,
-    'Reset your paper.irl password',
-    [`Hi ${username}, someone (hopefully you) asked to reset the password of your paper.irl account.`],
-    'Choose a new password',
-    url,
-    "The link works for an hour. If you didn't ask for this, ignore this email: your password stays as it is.",
-  );
+export const resetMail = (to: Reader, site: string, url: string) =>
+  linkMail(to, site, {
+    subject: 'Reset your paper.irl password',
+    preview: 'Choose a new one. The link works for an hour.',
+    picture: { file: 'password.jpg', shows: 'A map where a key has just been drawn.' },
+    title: 'Reset your password',
+    lines: [`Hi ${unlinked(to.username)}, someone (hopefully you) asked to reset the password of your paper.irl account.`],
+    button: { text: 'Choose a new password', url },
+    after: 'The link works for an hour.',
+    small: 'If you didn’t ask for this, ignore this email: your password stays as it is.',
+  });
