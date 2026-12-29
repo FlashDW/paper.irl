@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { holesAt, inSpans, spanIndex } from '../server/enclose.js';
+import { holesAlong, holesAt, inSpans, spanIndex } from '../server/enclose.js';
 import type { Span } from '../shared/grid.js';
 
 /** A map of one team's pixels, drawn as text: '#' is the team's, anything else is open ground. */
@@ -117,6 +117,52 @@ test('a huge ring closes and fills, its edge followed rather than its inside', (
   assert.equal(holes[0].size, (S - 2) ** 2);
   assert.equal(holes[0].spans.length, S - 2);
   assert.ok(ms < 2000, `${ms} ms`);
+});
+
+test('many pixels becoming a team’s at once: everything they surround is found, and nothing else', () => {
+  // Checked against flooding the open ground from the outside, on random maps.
+  let seed = 7;
+  const random = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) / 2 ** 31);
+  const W = 26, OFF = 50;
+  let found = 0;
+  for (let round = 0; round < 1500; round++) {
+    const density = 0.15 + random() * 0.5;
+    const land = Array.from({ length: W * W }, () => random() < density);
+    const isTeam = (x: number, y: number) => x >= OFF && y >= OFF && x < OFF + W && y < OFF + W && land[(y - OFF) * W + x - OFF];
+    const cells = land.flatMap((l, i) => (l ? [{ x: OFF + (i % W), y: OFF + Math.floor(i / W) }] : []));
+    // The ground that can be reached from outside, side by side.
+    const open = new Set<number>();
+    const todo = [[OFF - 1, OFF - 1]];
+    while (todo.length) {
+      const [x, y] = todo.pop()!;
+      const key = y * 1000 + x;
+      if (x < OFF - 1 || y < OFF - 1 || x > OFF + W || y > OFF + W || open.has(key) || isTeam(x, y)) continue;
+      open.add(key);
+      todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    const surrounded = new Set<number>();
+    for (let y = OFF; y < OFF + W; y++) for (let x = OFF; x < OFF + W; x++) if (!isTeam(x, y) && !open.has(y * 1000 + x)) surrounded.add(y * 1000 + x);
+    const holes = holesAlong(cells, isTeam);
+    const ground = holes.flatMap(({ spans, size, at }) => {
+      const inside = spans.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y]));
+      assert.equal(inside.length, size);
+      assert.ok(isTeam(at.x, at.y));
+      return inside.filter(([x, y]) => !isTeam(x, y)).map(([x, y]) => y * 1000 + x);
+    });
+    assert.deepEqual([...new Set(ground)].sort(), [...surrounded].sort(), `round ${round}`);
+    found += holes.length;
+  }
+  assert.ok(found > 5000, `${found} areas`);
+
+  // Beside only some of the land: the ground next to those cells, wherever its edge goes.
+  const two = grid([
+    '#####.#####',
+    '#...#.#...#',
+    '#...#.#...#',
+    '#####.#####',
+  ]);
+  const one = holesAlong([{ x: 102, y: 100 }, { x: 103, y: 100 }], two.isTeam);
+  assert.deepEqual(one.map((h) => [h.size, h.at]), [[6, { x: 102, y: 100 }]], 'the ring they are on, once');
 });
 
 test('span look-ups', () => {

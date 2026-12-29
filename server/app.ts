@@ -15,12 +15,12 @@ import { privacyPage } from './privacy.js';
 import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
-import { nameProblem } from './names.js';
+import { madeUpName, nameProblem } from './names.js';
 import { pageWords, wordsFor, WORDS, type PlainKey, type Words } from './lang.js';
 import { JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
 import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
-import { OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
+import { OPENED, OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
 import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
 import { isLang, type Lang } from '../shared/i18n.js';
@@ -66,6 +66,7 @@ import {
   type LocationPayload,
   type LocationStatus,
   type Account,
+  type OtherAccount,
   type Period,
   type PlayerStats,
   type ReportedPlayer,
@@ -76,7 +77,7 @@ import {
   type TripUploadReply,
 } from '../shared/protocol.js';
 import { runsOf, spansOf } from '../shared/runs.js';
-import { holesAt, inSpans, spanIndex, type SpanIndex } from './enclose.js';
+import { holesAlong, holesAt, inSpans, spanIndex, type SpanIndex } from './enclose.js';
 
 export interface AppOptions {
   port: number;
@@ -733,6 +734,48 @@ export function createApp(opts: AppOptions) {
     res.json({ ...authResult(p, p.token), ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
 
+  /**
+   * Playing without signing up: an account with a made-up name, for someone who has tapped Start drawing
+   * (`friend`: whose invitation they have). The login on their phone is the only way into it until they
+   * add another (see Store.unsaved).
+   */
+  app.post('/api/start', (req, res) => {
+    const t = say(req);
+    const { inviter, problem } = inviterNamed(req.body?.friend, t);
+    if (problem) return res.status(400).json({ error: problem, field: 'friend' });
+    const local = isDirectLocal(req.socket.remoteAddress, req.headers);
+    const ip = visitor(req);
+    const wait = local ? 0 : signupByIp.retryAfter(ip);
+    if (wait) return tooMany(res, wait);
+    if (!local) signupByIp.record(ip);
+    const p = store.createPlayer(madeUpName(t.lang, (name) => !nameRefused(name)), null, inviter);
+    hasJoined(p, inviter);
+    res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
+  });
+
+  /**
+   * The app was opened on a phone for the first time: only counted, for the owner's weekly summary (see
+   * ownerMail.ts). Nothing about the phone or who has it is sent or kept.
+   */
+  const opensByIp = new Throttle(20, 3600_000);
+  app.post('/api/opened', (req, res) => {
+    const ip = visitor(req);
+    if (!opensByIp.retryAfter(ip)) {
+      opensByIp.record(ip);
+      store.setState(OPENED, (store.state(OPENED) ?? 0) + 1);
+    }
+    res.json({ ok: true });
+  });
+
+  /**
+   * Logged in on a phone that was playing without an account anyone can log in to (`from` in the
+   * request: its login): what it drew comes along.
+   */
+  const bringAlong = (req: Request, into: Player) => {
+    const from = store.playerByToken(String(req.body?.from ?? ''));
+    if (from && from.id !== into.id && store.unsaved(from.id)) moveInto(from, into);
+  };
+
   app.post('/api/login', async (req, res) => {
     // A username (also one they had before, while nobody else has it), or the account's confirmed email.
     const username = String(req.body?.username ?? '').trim();
@@ -755,7 +798,9 @@ export function createApp(opts: AppOptions) {
     }
     loginByName.reset(account!);
     loginByIp.forgive(ip, now);
-    res.json(authResult(row, store.createSession(row.id)));
+    const token = store.createSession(row.id);
+    bringAlong(req, row);
+    res.json(authResult(row, token));
   });
 
   app.post('/api/logout', (req, res) => {
@@ -1280,7 +1325,9 @@ export function createApp(opts: AppOptions) {
     const apple = appleToken(id, req.body?.code);
     if (p) {
       keepAppleToken(p.id, id, apple);
-      return res.json(authResult(p, store.createSession(p.id)) satisfies SignInReply);
+      const token = store.createSession(p.id);
+      bringAlong(req, p);
+      return res.json(authResult(p, token) satisfies SignInReply);
     }
     const now = Date.now();
     for (const [k, v] of newcomers) if (v.until < now) newcomers.delete(k);
@@ -1296,9 +1343,15 @@ export function createApp(opts: AppOptions) {
     if (!player) return unknown(res);
     const id = await verifyIdentity(req, res, providerOf(req.params.provider));
     if (!id) return;
-    if (!store.addLogin(id.provider, id.subject, player.id)) {
-      return res.status(409).json({ error: say(req)('That {provider} account already opens another paper.irl account.', { provider: id.provider === 'google' ? 'Google' : 'Apple' }) });
+    // The account it opens already, if any: for someone playing without one, also by its confirmed email
+    // (they have played before, on another phone, say). `opens`: which, as signing in with it would tell.
+    const other =
+      store.playerByLogin(id.provider, id.subject) ?? (id.email && store.unsaved(player.id) ? store.playerByEmail(id.email) : undefined);
+    if (other && other.id !== player.id) {
+      const error = say(req)('That {provider} account already opens another paper.irl account.', { provider: id.provider === 'google' ? 'Google' : 'Apple' });
+      return res.status(409).json({ error, opens: { username: other.username, team: other.team } satisfies OtherAccount });
     }
+    store.addLogin(id.provider, id.subject, player.id);
     keepAppleToken(player.id, id, appleToken(id, req.body?.code));
     adoptEmail(player.id, id.email, say(req).lang);
     accountChanged(player.id);
@@ -1758,13 +1811,10 @@ export function createApp(opts: AppOptions) {
     }, 3000);
   };
 
-  /**
-   * After pixels changed hands: live updates (as runs, to whoever watches each chunk), tiles,
-   * boards, and the counters of the players who lost pixels (other than `actorId`, who drew them).
-   */
-  const announce = (painted: Painted[], actorId: number) => {
+  /** Pixels changed color: tells the maps that show them (as runs, to whoever watches each chunk), and the tiles. */
+  const showPixels = (changed: Pick<Painted, 'pixel'>[]) => {
     const rooms = new Map<string, { cx: number; cy: number; pixels: { i: number; team: number }[] | null }>();
-    for (const { pixel } of painted) {
+    for (const { pixel } of changed) {
       const { cx, cy } = chunkOf(pixel);
       const room = `c:${chunkKey(cx, cy)}`;
       let r = rooms.get(room);
@@ -1779,6 +1829,13 @@ export function createApp(opts: AppOptions) {
     for (const [room, { cx, cy, pixels }] of rooms) {
       if (pixels) io.to(room).emit('runs', { cx, cy, runs: runsOf(pixels) } satisfies ChunkRuns);
     }
+  };
+  /**
+   * After pixels changed hands: the maps, the boards, and the counters of the players who lost pixels
+   * (other than `actorId`, who drew them).
+   */
+  const announce = (painted: Painted[], actorId: number) => {
+    showPixels(painted);
     scheduleLeaderboard();
     scheduleOverview();
     if (painted.length) landAlerts?.taken(painted, painted[0].pixel.team, actorId);
@@ -1940,6 +1997,99 @@ export function createApp(opts: AppOptions) {
     fillTimer ??= setImmediate(fillTurn);
   };
 
+  // ---- closing loops ----
+  /**
+   * Which cells are a team's during one move: the map, the pixels this move has colored so far
+   * (not saved yet), and big loops still filling in.
+   */
+  const teamView = (team: Team) => {
+    const code = TEAM_CODE[team];
+    const read = store.teamReader();
+    const added = new Set<number>();
+    const waiting = fills.filter((j) => j.team === team).map((j) => j.rows);
+    const isTeam = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= n || y >= n) return false;
+      if (added.has(x * n + y)) return true;
+      for (const rows of waiting) if (inSpans(rows, x, y)) return true;
+      return read(x, y) === code;
+    };
+    return { isTeam, added, waiting };
+  };
+  type TeamView = ReturnType<typeof teamView>;
+
+  /**
+   * Cell `c` has just turned the team's color: fills in whatever it cuts off from the rest of the
+   * map (at once if small, otherwise in the background). Whether it closed anything.
+   */
+  const closeLoops = (c: Cell, view: TeamView, out: Loops) => {
+    const holes = holesAt(c.x, c.y, view.isTeam);
+    for (const hole of holes) fillHole({ ...hole, at: c }, view, out);
+    return holes.length > 0;
+  };
+  /** The ground a loop surrounds, closed by the cell `at`, is to be filled in. */
+  const fillHole = ({ spans, size, at }: { spans: Span[]; size: number; at: Cell }, view: TeamView, out: Loops) => {
+    out.count++;
+    const id = ++fillSeq;
+    // Big loops, and anything past FILL_NOW pixels in all for this move, fill in the background.
+    if (size > FILL_NOW || out.inside.length + size > FILL_NOW) {
+      out.later.push({ spans, id });
+      out.shapes.push({ id, spans, at, count: size, big: true });
+      view.waiting.push(spanIndex(spans));
+      return;
+    }
+    // (The runs include any of the team's pixels inside: those stay as they are.)
+    let count = 0;
+    for (const [y, x0, x1] of spans) {
+      for (let x = x0; x <= x1; x++) {
+        if (view.isTeam(x, y)) continue;
+        out.inside.push({ x, y });
+        view.added.add(x * n + y);
+        count++;
+      }
+    }
+    if (count) out.shapes.push({ id, spans, at, count, big: false });
+  };
+
+  /** Whether a cell is on the map's grid at all. */
+  const onGrid = (c: Cell) => isCellInt(c.x) && isCellInt(c.y);
+  /**
+   * Fills in what the small loops a move closed surround: the pixels that changed. (It goes into the
+   * history whole, as a fill: the time-lapse floods it in.)
+   */
+  const fillSmall = (player: Player, loops: Loops): Painted[] => {
+    if (!loops.inside.length) return [];
+    const inside = store.paintCells(loops.inside.filter(onGrid), player.team, player.id, { history: false });
+    const at = Date.now();
+    for (const shape of loops.shapes) if (!shape.big) store.recordFill(player.id, player.team, shape.spans, at);
+    return inside;
+  };
+  /**
+   * An account nobody can log in to (see Store.unsaved) turns out to be a player's who has another:
+   * what it drew becomes that one's, in its team's color, and it is gone. That color may close loops with
+   * what the team had there: they fill in, as always.
+   */
+  const moveInto = (from: Player, into: Player) => {
+    const pixels = store.mergePlayer(from.id, into);
+    for (const job of fills) if (job.playerId === from.id) Object.assign(job, { playerId: into.id, team: into.team });
+    const last = trips.get(from.id) ?? finished.get(from.id);
+    if (last) finished.set(into.id, { ...last, at: clock() }); // (still there to share)
+    for (const kept of [trips, finished, phones, zones]) kept.delete(from.id);
+    disconnectSessions(from.id);
+    showPixels(pixels.map(({ x, y }) => ({ pixel: { x, y, team: into.team, t: Date.now() } })));
+    const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
+    const view = teamView(into.team);
+    for (const hole of holesAlong(pixels, view.isTeam)) fillHole(hole, view, loops);
+    const inside = fillSmall(into, loops);
+    recordDrawing(into.id, into.team, inside, 0, inside.length ? loops.count - loops.later.length : 0);
+    for (const shape of loops.shapes) sendFill(into.id, into.team, shape);
+    announce(inside, into.id);
+    for (const { spans, id } of loops.later) fillLater(into.id, into.team, spans, id);
+    boardCache.clear();
+    teamCache.clear();
+    io.to(`p:${into.id}`).emit('me', ownStats(into.id));
+    console.log(`[account] what a player drew before logging in moved to their account (${pixels.length} pixels changed color)`);
+  };
+
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token;
     // No token: a visitor without an account, who may watch the map but not draw.
@@ -2023,56 +2173,6 @@ export function createApp(opts: AppOptions) {
     };
 
     /**
-     * Which cells are the player's team's during one move: the map, the pixels this move has
-     * colored so far (not saved yet), and big loops still filling in.
-     */
-    const teamView = (team: Team) => {
-      const code = TEAM_CODE[team];
-      const read = store.teamReader();
-      const added = new Set<number>();
-      const waiting = fills.filter((j) => j.team === team).map((j) => j.rows);
-      const isTeam = (x: number, y: number) => {
-        if (x < 0 || y < 0 || x >= n || y >= n) return false;
-        if (added.has(x * n + y)) return true;
-        for (const rows of waiting) if (inSpans(rows, x, y)) return true;
-        return read(x, y) === code;
-      };
-      return { isTeam, added, waiting };
-    };
-    type TeamView = ReturnType<typeof teamView>;
-
-    /**
-     * Cell `c` has just turned the team's color: fills in whatever it cuts off from the rest of the
-     * map (at once if small, otherwise in the background). Whether it closed anything.
-     */
-    const closeLoops = (c: Cell, view: TeamView, out: Loops) => {
-      const holes = holesAt(c.x, c.y, view.isTeam);
-      for (const { spans, size } of holes) {
-        out.count++;
-        const id = ++fillSeq;
-        // Big loops, and anything past FILL_NOW pixels in all for this move, fill in the background.
-        if (size > FILL_NOW || out.inside.length + size > FILL_NOW) {
-          out.later.push({ spans, id });
-          out.shapes.push({ id, spans, at: c, count: size, big: true });
-          view.waiting.push(spanIndex(spans));
-          continue;
-        }
-        // (The runs include any of the team's pixels inside: those stay as they are.)
-        let count = 0;
-        for (const [y, x0, x1] of spans) {
-          for (let x = x0; x <= x1; x++) {
-            if (view.isTeam(x, y)) continue;
-            out.inside.push({ x, y });
-            view.added.add(x * n + y);
-            count++;
-          }
-        }
-        if (count) out.shapes.push({ id, spans, at: c, count, big: false });
-      }
-      return holes.length > 0;
-    };
-
-    /**
      * The trail moves on to pixel `c` (next to the last one), which turns the team's color. If that
      * closes a ring of the team's pixels (this trail, earlier ones, teammates' or filled land: touching,
      * corner to corner too), what it surrounds is filled in. (Only a ring that is really closed: getting
@@ -2118,22 +2218,15 @@ export function createApp(opts: AppOptions) {
       const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
       const view = teamView(player.team);
       for (const c of walked) stepOnto(c, view, loops);
-      const onGrid = (c: Cell) => isCellInt(c.x) && isCellInt(c.y);
       const painted = store.paintCells(walked.filter(onGrid), player.team, player.id);
       if (kept) {
         kept.shape.addTrail(walked.filter(onGrid));
         for (const { spans } of loops.shapes) kept.shape.addInside(spans);
         kept.meters += Math.round(meters);
       }
-      let filled = 0;
-      if (loops.inside.length) {
-        // The inside of each loop goes into the history whole, as a fill (the time-lapse floods it in).
-        const inside = store.paintCells(loops.inside.filter(onGrid), player.team, player.id, { history: false });
-        const at = Date.now();
-        for (const shape of loops.shapes) if (!shape.big) store.recordFill(player.id, player.team, shape.spans, at);
-        filled = inside.length;
-        for (const p of inside) painted.push(p);
-      }
+      const inside = fillSmall(player, loops);
+      const filled = inside.length;
+      for (const p of inside) painted.push(p);
       // Loops count toward achievements when they took something (not walks round your own land);
       // big ones when they are done.
       const small = loops.count - loops.later.length;

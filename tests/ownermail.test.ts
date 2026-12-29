@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createApp, type AppOptions } from '../server/app.js';
 import { Store } from '../server/db.js';
-import { OwnerMail, reportsMail, weekMail, type OwnerMailTimings } from '../server/ownerMail.js';
+import { OPENED, OwnerMail, reportsMail, weekMail, type OwnerMailTimings } from '../server/ownerMail.js';
 import type { Mail } from '../server/mail.js';
 import type { ReportReason, Team } from '../shared/protocol.js';
 
@@ -106,6 +106,13 @@ test('the week is summed up on Monday morning, where the owner is', async () => 
 New players: 3 (4 in all)
 Players who drew: 3
 Pixels drawn: 4,700
+
+How far new players got
+Got a team: 3
+Drew 10 pixels or more: 2
+Closed a loop: 0
+Signed in: 0
+Came back on another day: 0
 
 Who joined
 sam.park (Yellow), Ann (Green), Idle (Red)
@@ -310,9 +317,61 @@ test('without an address, it waits for one', async () => {
   assert.match(mails[2].subject, /2 new players/);
 });
 
+test('how far new players got: each step counted, next to the week before', async () => {
+  const g = game({ zone: NEW_YORK });
+  g.join('Early', 'red');
+  g.now += 1000;
+  g.start();
+  g.now += HOUR;
+  const { store } = g;
+  store.setState(OPENED, 9);
+  const today = 20_815;
+  const [ann, ben, cat, dan] = ['Ann', 'Ben', 'Cat', 'Dan'].map((name) => g.join(name));
+  g.join('Eve');
+  for (const [id, painted, loops, days] of [[ann, 300, 2, 3], [ben, 10, 1, 1], [cat, 9, 0, 1], [dan, 50, 0, 2]]) {
+    store.recordProgress(id, { painted, loops });
+    for (let d = 0; d < days; d++) store.recordProgress(id, {}, today + d);
+  }
+  store.setPasswordHash(ann, 'x');
+  store.addLogin('google', 'g1', ben);
+  store.setEmail(dan, 'dan@example.com');
+  // Two more open it while the email is on its way: they count for the next week.
+  g.meanwhile = () => {
+    store.setState(OPENED, store.state(OPENED)! + 2);
+    g.meanwhile = () => {};
+  };
+  const [{ mail }] = await g.run(6.9 * DAY);
+  const steps = (m: Mail) => plain(m).match(/How far new players got\n([^]*?)\n\n/)?.[1].split('\n');
+  assert.deepEqual(steps(mail), [
+    'Opened the app: 9',
+    'Got a team: 5',
+    'Drew 10 pixels or more: 3',
+    'Closed a loop: 2',
+    'Signed in: 3',
+    'Came back on another day: 2',
+    'The first line counts phones with version 1.5 of the app or newer.',
+  ]);
+  assert.ok(seen(mail).includes('Opened the app 9 Got a team 5 Drew 10 pixels or more 3 Closed a loop 2 Signed in 3 Came back on another day 2'), seen(mail));
+  assert.equal(store.state(OPENED), 2);
+
+  g.draw(g.join('Fay'), 12);
+  const [{ mail: next }] = await g.run(7 * DAY);
+  assert.deepEqual(steps(next)!.slice(0, 5), [
+    'Opened the app: 2 (9 the week before)',
+    'Got a team: 1 (5 the week before)',
+    'Drew 10 pixels or more: 1 (3 the week before)',
+    'Closed a loop: 0 (2 the week before)',
+    'Signed in: 0 (3 the week before)',
+  ]);
+  assert.ok(seen(next).includes('this week before Opened the app 2 9 Got a team 1 5'), seen(next));
+  // Nobody new at all: nothing about it.
+  const [{ mail: quiet }] = await g.run(7 * DAY);
+  assert.doesNotMatch(plain(quiet), /How far/);
+});
+
 test('long lists are cut short', () => {
   const people = Array.from({ length: 100 }, (_, i) => ({ username: `p${i}`, team: 'blue' as const, n: 200 - i }));
-  const mail = weekMail({ from: MONDAY, to: MONDAY + 7 * DAY, joined: people, players: 1000, drew: people, drawn: 15_050, before: 1, teams: { red: 0, blue: 12_345, green: 1, yellow: 0 }, reported: 2 });
+  const mail = weekMail({ from: MONDAY, to: MONDAY + 7 * DAY, joined: people, steps: { opened: 0, joined: 100, drew: 40, looped: 1, saved: 90, back: 0 }, stepsBefore: null, players: 1000, drew: people, drawn: 15_050, before: 1, teams: { red: 0, blue: 12_345, green: 1, yellow: 0 }, reported: 2 });
   assert.match(plain(mail), /p39 \(Blue\), and 60 more\n/);
   assert.match(plain(mail), /5\. p4 \(Blue\): 196 pixels\n\nPixels each/);
   assert.match(mail.html, /width:100%;[^>]*#1e6fe5/i);

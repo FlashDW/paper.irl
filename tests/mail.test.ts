@@ -13,7 +13,7 @@ const sam = { username: 'sam.park', team: 'yellow', email: 'sam@example.com' } a
 const AT = Date.UTC(2027, 0, 4, 14);
 const report = { id: 1, player: 'B4d.name', team: 'red', reporter: 'sam.park', reason: 'name', note: 'See <b>evil.example/x</b>', at: AT } as const;
 const week = (site?: string) =>
-  weekMail({ from: AT - 7 * 86_400_000, to: AT, site, joined: [sam], players: 9, drew: [{ ...sam, n: 12 }], drawn: 12, before: null, teams: { red: 1, blue: 0, green: 0, yellow: 12 }, reported: 0 });
+  weekMail({ from: AT - 7 * 86_400_000, to: AT, site, joined: [sam], steps: { opened: 3, joined: 1, drew: 1, looped: 0, saved: 1, back: 0 }, stepsBefore: null, players: 9, drew: [{ ...sam, n: 12 }], drawn: 12, before: null, teams: { red: 1, blue: 0, green: 0, yellow: 12 }, reported: 0 });
 
 const mails: Record<string, Omit<Mail, 'to'>> = {
   confirm: confirmMail(sam, SITE, `${SITE}/?confirm=x`, true),

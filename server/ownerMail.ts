@@ -9,7 +9,8 @@ import { knownZone, timeIn } from './zones.js';
 
 /**
  * Emails to whoever looks after the game, so they needn't open it to know how it's going:
- * - a summary of the week, on Monday morning: who joined, how much was drawn and by whom;
+ * - a summary of the week, on Monday morning: who joined and how far they got, how much was drawn and by
+ *   whom;
  * - when a player is reported. A few at a time come in one email.
  * What they have told so far is kept in the database, so a restart repeats or skips nothing.
  */
@@ -50,6 +51,23 @@ const DAY = 24 * 3600_000;
 const SHORTEST = 2 * DAY;
 /** Monday 5 January 1970, as a day number (see shared/streak.ts). */
 const FIRST_MONDAY = 4;
+
+/**
+ * What new players do one after the other, as far as they get: how many of the week's did each. (`opened`:
+ * phones the app was opened on for the first time, which it tells since version 1.5. See /api/opened.)
+ */
+export const STEPS = {
+  opened: 'Opened the app',
+  joined: 'Got a team',
+  drew: 'Drew 10 pixels or more',
+  looped: 'Closed a loop',
+  saved: 'Signed in',
+  back: 'Came back on another day',
+};
+export type Steps = Record<keyof typeof STEPS, number>;
+const STEP_KEYS = Object.keys(STEPS) as (keyof Steps)[];
+/** The counter of phones it was opened on for the first time since the last summary (see game_state). */
+export const OPENED = 'week_opened';
 
 export class OwnerMail {
   private timings: OwnerMailTimings;
@@ -111,6 +129,8 @@ export class OwnerMail {
     const drew = painted.filter((p) => p.n > 0);
     const drawn = drew.reduce((n, p) => n + p.n, 0);
     const before = this.store.state('week_drawn') ?? -1;
+    const steps: Steps = { opened: this.store.state(OPENED) ?? 0, ...this.store.newcomers(began) };
+    const stepsBefore = Object.fromEntries(STEP_KEYS.map((k) => [k, this.store.state(`steps_${k}`) ?? -1])) as Steps;
     const { teams, players } = this.store.worldLeaderboard(1);
     const mail = weekMail({
       from: began,
@@ -118,6 +138,8 @@ export class OwnerMail {
       zone,
       site,
       joined: this.store.joinedAfter(began),
+      steps,
+      stepsBefore: stepsBefore.joined < 0 ? null : stepsBefore,
       players,
       drew,
       drawn,
@@ -131,8 +153,12 @@ export class OwnerMail {
     }
     this.store.startWeek(painted);
     this.store.setState('week_began', now);
+    // (Some may have opened it while the email was on its way.)
+    this.store.setState(OPENED, (this.store.state(OPENED) ?? 0) - steps.opened);
     // (To compare the next one with, if this was about a week: the first one may be shorter.)
-    this.store.setState('week_drawn', Math.abs(now - began - 7 * DAY) < 1.5 * DAY ? drawn : -1);
+    const whole = Math.abs(now - began - 7 * DAY) < 1.5 * DAY;
+    this.store.setState('week_drawn', whole ? drawn : -1);
+    for (const k of STEP_KEYS) this.store.setState(`steps_${k}`, whole ? steps[k] : -1);
   }
 
   /** The number of the week a moment is in: they begin when the summary of the last one is due. */
@@ -234,6 +260,9 @@ export interface Week {
   /** Who joined in it, and how many players there are now. */
   joined: { username: string; team: Team }[];
   players: number;
+  /** How far those who joined got, and the ones of the week before by its end (null: not known). */
+  steps: Steps;
+  stepsBefore: Steps | null;
   /** Who drew in it, the most first, and the pixels they drew together. */
   drew: { username: string; team: Team; n: number }[];
   drawn: number;
@@ -261,6 +290,10 @@ export function weekMail(w: Week): Written {
 <div style="font-size:13px;color:${INK_2};white-space:nowrap">${what}</div>
 <div style="font-size:26px;font-weight:700;line-height:1.3">${n.toLocaleString('en-US')}</div>
 <div style="font-size:12px;color:${INK_2}">${note}</div></td>`;
+  // (Nobody's phone has told that it was opened: no line for it.)
+  const steps = w.steps.opened || w.steps.joined ? STEP_KEYS.filter((k) => k !== 'opened' || w.steps.opened) : [];
+  const mostSteps = Math.max(1, ...steps.map((k) => w.steps[k]));
+  const stepsNote = steps.includes('opened') ? 'The first line counts phones with version 1.5 of the app or newer.' : '';
   const before = w.before === null ? '' : `${w.before.toLocaleString('en-US')} the week before`;
   const subject = `paper.irl ${w.to - w.from < 9 * DAY ? 'this week' : `since ${from}`}: ${joined}, ${drawn}`;
   const title = `${from} to ${date(w.to, w.zone)}`;
@@ -271,6 +304,9 @@ export function weekMail(w: Week): Written {
       `New players: ${w.joined.length.toLocaleString('en-US')} (${w.players.toLocaleString('en-US')} in all)\n` +
         `Players who drew: ${w.drew.length.toLocaleString('en-US')}\n` +
         `Pixels drawn: ${w.drawn.toLocaleString('en-US')}${before && ` (${before})`}`,
+      steps.length
+        ? `How far new players got\n${steps.map((k) => `${STEPS[k]}: ${w.steps[k].toLocaleString('en-US')}${w.stepsBefore ? ` (${w.stepsBefore[k].toLocaleString('en-US')} the week before)` : ''}`).join('\n')}${stepsNote && `\n${stepsNote}`}`
+        : '',
       names.length ? `Who joined\n${names.join(', ')}` : '',
       top.length ? `Who drew the most\n${top.map((p, i) => `${i + 1}. ${unlinked(p.username)} (${TEAM_NAMES[p.team]}): ${count(p.n, 'pixel')}`).join('\n')}` : '',
       `Pixels each team holds now\n${TEAMS.map((t) => `${TEAM_NAMES[t]}: ${w.teams[t].toLocaleString('en-US')}`).join('\n')}`,
@@ -291,6 +327,22 @@ ${tile(w.joined.length, 'Joined', `${w.players.toLocaleString('en-US')} in all`)
 ${tile(w.drew.length, 'Drew', `of ${count(w.players, 'player')}`)}
 ${tile(w.drawn, 'Pixels drawn', before)}
 </tr></table>
+${
+  steps.length
+    ? `<p style="${H}">How far new players got</p>
+<table ${TABLE} width="100%" style="font-size:15px;line-height:1.5">${
+        w.stepsBefore
+          ? `<tr style="font-size:12px;color:${INK_2}"><td></td><td align="right">this week</td><td align="right">before</td></tr>`
+          : ''
+      }${steps
+        .map(
+          (k) => `<tr><td>${STEPS[k]}</td><td align="right" width="66">${w.steps[k].toLocaleString('en-US')}</td>${
+            w.stepsBefore ? `<td align="right" width="56" style="color:${INK_2}">${w.stepsBefore[k].toLocaleString('en-US')}</td>` : ''
+          }</tr><tr><td colspan="3" style="padding:1px 0 8px;font-size:0;line-height:0"><div style="width:${w.steps[k] ? Math.max(1, Math.round((w.steps[k] / mostSteps) * 100)) : 0}%;height:5px;background:${INK_2};border-radius:0 3px 3px 0"></div></td></tr>`,
+        )
+        .join('')}</table>${stepsNote && `<p style="margin:4px 0 0;font-size:12px;color:${INK_2}">${stepsNote}</p>`}`
+    : ''
+}
 ${names.length ? `<p style="${H}">Who joined</p><p style="${P}">${names.map(esc).join(', ')}</p>` : ''}
 ${
   top.length

@@ -11,7 +11,7 @@
 // area it surrounds, so a ring of any size is found as soon as it closes. The way an edge goes round
 // says whether the ground beside it is surrounded (a hole in the team's land: filled) or outside.
 
-import type { Span } from '../shared/grid.js';
+import type { Cell, Span } from '../shared/grid.js';
 
 /**
  * Edge steps followed per check, at most: a safety limit for the server. A loop's edge is followed
@@ -174,20 +174,61 @@ export function holesAt(cx: number, cy: number, isTeam: (x: number, y: number) =
       edges.set(traces[i].edges.subarray(0, traces[i].count), at);
       at += traces[i].count;
     }
-    edges.sort();
-    const spans: Span[] = [];
-    let size = 0;
-    // Along each row the edges come in pairs: the cells from one to the next are inside.
-    for (let k = 0; k + 1 < edges.length; k += 2) {
-      const y = Math.floor(edges[k] / ROW);
-      const x0 = edges[k] - y * ROW;
-      const x1 = edges[k + 1] - y * ROW - 1;
-      if (x1 >= x0) {
-        spans.push([y, x0, x1]);
-        size += x1 - x0 + 1;
-      }
+    holes.push(inside(edges));
+  }
+  return holes;
+}
+
+/** The cells inside an edge, row by row, from its vertical edges (all of them, in any order). */
+function inside(edges: Float64Array): { spans: Span[]; size: number } {
+  edges.sort();
+  const spans: Span[] = [];
+  let size = 0;
+  // Along each row the edges come in pairs: the cells from one to the next are inside.
+  for (let k = 0; k + 1 < edges.length; k += 2) {
+    const y = Math.floor(edges[k] / ROW);
+    const x0 = edges[k] - y * ROW;
+    const x1 = edges[k + 1] - y * ROW - 1;
+    if (x1 >= x0) {
+      spans.push([y, x0, x1]);
+      size += x1 - x0 + 1;
     }
-    holes.push({ spans, size });
+  }
+  return { spans, size };
+}
+
+/**
+ * The same for many cells that have become the team's at once: all the ground beside them that is
+ * surrounded (`at`: one of the cells beside it). Each edge is followed a single time, from start to end,
+ * however many of the cells lie on it.
+ */
+export function holesAlong(cells: Cell[], isTeam: (x: number, y: number) => boolean): { spans: Span[]; size: number; at: Cell }[] {
+  const holes: { spans: Span[]; size: number; at: Cell }[] = [];
+  const among = new Set(cells.map((c) => c.y * ROW + c.x));
+  /** The cells' sides that have been passed: 4 × the cell's key + the side (N, E, S, W). */
+  const passed = new Set<number>();
+  let total = 0;
+  for (const at of cells) {
+    for (let k = 0; k < 4 && total < TRACE_MAX; k++) {
+      if (passed.has((at.y * ROW + at.x) * 4 + k) || isTeam(at.x + DX[(k + 3) & 3], at.y + DY[(k + 3) & 3])) continue;
+      // From the start of that side (see holesAt) all the way round, with the open ground on the left.
+      const [sx, sy] = [at.x + (k === 1 || k === 2 ? 1 : 0), at.y + (k >= 2 ? 1 : 0)];
+      const edges: number[] = [];
+      let vx = sx, vy = sy, d = k, area = 0;
+      do {
+        const land = (vy + RY[d]) * ROW + vx + RX[d];
+        if (among.has(land)) passed.add(land * 4 + d);
+        if (d & 1) {
+          edges.push((d === 1 ? vy : vy - 1) * ROW + vx);
+          area += vx * DY[d];
+        }
+        vx += DX[d];
+        vy += DY[d];
+        if (isTeam(vx + LX[d], vy + LY[d])) d = (d + 3) & 3;
+        else if (!isTeam(vx + RX[d], vy + RY[d])) d = (d + 1) & 3;
+      } while ((vx !== sx || vy !== sy || d !== k) && ++total < TRACE_MAX);
+      if (area < 0 && total < TRACE_MAX) holes.push({ ...inside(Float64Array.from(edges)), at });
+    }
   }
   return holes;
 }

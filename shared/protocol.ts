@@ -200,7 +200,7 @@ export interface AuthResult {
   token: string;
   username: string;
   team: Team;
-  /** A new account was made (signing in with Google or Apple for the first time). */
+  /** A new account was made (signing in with Google or Apple for the first time, or starting without). */
   created?: boolean;
   /** The new player was invited by this friend (their username), and joined their team. */
   friend?: string;
@@ -248,6 +248,21 @@ export interface Account {
   /** The username can't be changed: whoever looks after the game gave them this one. */
   nameLocked?: true;
 }
+
+/**
+ * The account a Google or Apple account opens already, when it can't be added to the one you have
+ * (`opens` in that answer).
+ */
+export interface OtherAccount {
+  username: string;
+  team: Team;
+}
+
+/**
+ * Whether nobody could get back into an account without the login on this phone: a player who has started
+ * without signing in (the server's Store.unsaved goes by the same).
+ */
+export const isUnsaved = (a: Account) => !a.hasPassword && !a.logins.length && !a.email;
 
 /**
  * Answer to signing in with Google or Apple: signed in, or (the first time) a username to pick:

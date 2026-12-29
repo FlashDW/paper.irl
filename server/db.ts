@@ -544,6 +544,14 @@ export class Store {
       state: p('SELECT value FROM game_state WHERE key = ?'),
       setState: p('INSERT INTO game_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
       joinedAfter: p('SELECT username, team FROM players WHERE created_at > ? ORDER BY id'),
+      newcomers: p(`SELECT COUNT(*) AS joined, COALESCE(SUM(painted >= 10), 0) AS drew, COALESCE(SUM(loops > 0), 0) AS looped,
+                      COALESCE(SUM(days > 1), 0) AS back, COALESCE(SUM(saved), 0) AS saved FROM (
+                      SELECT (SELECT value FROM progress WHERE player_id = pl.id AND stat = 'painted') AS painted,
+                        (SELECT value FROM progress WHERE player_id = pl.id AND stat = 'loops') AS loops,
+                        (SELECT value FROM progress WHERE player_id = pl.id AND stat = 'days') AS days,
+                        password_hash IS NOT NULL OR EXISTS (SELECT 1 FROM logins WHERE player_id = pl.id)
+                          OR EXISTS (SELECT 1 FROM emails WHERE player_id = pl.id) AS saved
+                      FROM players pl WHERE created_at > ?)`),
       painted: p(`SELECT g.player_id AS id, pl.username, pl.team, g.value AS ever, MAX(0, g.value - COALESCE(w.painted, 0)) AS n
                   FROM progress g JOIN players pl ON pl.id = g.player_id LEFT JOIN week_start w ON w.player_id = g.player_id
                   WHERE g.stat = 'painted' ORDER BY n DESC, pl.username`),
@@ -1007,6 +1015,14 @@ export class Store {
     return (this.q.passwordById.get(playerId) as { password_hash: string | null }).password_hash;
   }
 
+  /**
+   * Whether the login on their phone is the only way into a player's account: they have started playing
+   * without signing in (see /api/start), so once that's gone, so is the account.
+   */
+  unsaved(playerId: number): boolean {
+    return !this.hasPassword(playerId) && !this.loginsOf(playerId).length && !this.emailOf(playerId);
+  }
+
   setPasswordHash(playerId: number, passwordHash: string) {
     this.q.setPassword.run(passwordHash, playerId);
   }
@@ -1142,6 +1158,11 @@ export class Store {
   /** The players who joined after a moment (ms), in the order they did. */
   joinedAfter(at: number) {
     return this.q.joinedAfter.all(at) as { username: string; team: Team }[];
+  }
+
+  /** How far the players who joined after a moment (ms) have got: how many of them did each of these. */
+  newcomers(at: number) {
+    return this.q.newcomers.get(at) as { joined: number; drew: number; looped: number; back: number; saved: number };
   }
 
   /** The pixels everyone has drawn, `ever` and since startWeek (`n`), the most of those first. */
@@ -1490,46 +1511,126 @@ export class Store {
    * sign-ins, email, counts and achievements go. Returns the pixels that came off the map.
    */
   deletePlayer(playerId: number): Cell[] {
-    const erased: Cell[] = [];
-    const tiles = this.q.heldTilesOf.all(playerId) as { tile: string }[];
-    const side = 2 ** this.placeShift;
+    let erased: Cell[] = [];
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      // Where they hold pixels: the tiles of their held counts.
-      for (const { tile } of tiles) {
-        const [, tx, ty] = tile.split(':').map(Number);
-        for (const r of this.blocks(tx * side, ty * side, tx * side + side - 1, ty * side + side - 1, true)) {
-          const b = decodeBlock(r.data!);
-          const { bx, by } = blockXY(r.id);
-          let left = 0, changed = false;
-          for (let i = 0; i < BLOCK_PIXELS; i++) {
-            if (!b.team[i]) continue;
-            if (b.owner[i] !== playerId) {
-              left++;
-              continue;
-            }
-            b.team[i] = 0;
-            b.owner[i] = 0;
-            b.minute[i] = 0;
-            erased.push({ x: bx * BLOCK + (i & (BLOCK - 1)), y: by * BLOCK + (i >> BLOCK_SHIFT) });
-            changed = true;
-          }
-          if (!changed) continue;
-          if (left) this.putBlock(r.id, b);
-          else this.q.dropBlock.run(r.id);
-        }
-      }
-      for (const table of PLAYER_TABLES) this.db.prepare(`DELETE FROM ${table} WHERE player_id = ?`).run(playerId);
-      this.db.prepare('DELETE FROM reports WHERE reporter_id = ?').run(playerId);
-      this.db.prepare('UPDATE invites SET inviter_id = NULL WHERE inviter_id = ?').run(playerId);
-      this.db.prepare('DELETE FROM players WHERE id = ?').run(playerId);
+      erased = this.eachHeld(playerId, (b, i) => {
+        b.team[i] = 0;
+        b.owner[i] = 0;
+        b.minute[i] = 0;
+        return true;
+      });
+      this.dropPlayer(playerId);
       this.db.exec('COMMIT');
     } catch (e) {
       this.db.exec('ROLLBACK');
       throw e;
     }
-    for (const key of this.openStrokes.keys()) if (key.startsWith(`${playerId}:`)) this.openStrokes.delete(key);
+    this.closeStrokes(playerId);
     return erased;
+  }
+
+  /**
+   * Changes the pixels a player holds, block by block (in a transaction): `change` is given each one's
+   * place in its block, and says whether to list it. Returns the listed ones.
+   */
+  private eachHeld(playerId: number, change: (b: BlockPixels, i: number) => boolean): Cell[] {
+    const listed: Cell[] = [];
+    const side = 2 ** this.placeShift;
+    // Where they hold pixels: the tiles of their held counts.
+    for (const { tile } of this.q.heldTilesOf.all(playerId) as { tile: string }[]) {
+      const [, tx, ty] = tile.split(':').map(Number);
+      for (const r of this.blocks(tx * side, ty * side, tx * side + side - 1, ty * side + side - 1, true)) {
+        const b = decodeBlock(r.data!);
+        const { bx, by } = blockXY(r.id);
+        let left = 0, changed = false;
+        for (let i = 0; i < BLOCK_PIXELS; i++) {
+          if (b.team[i] && b.owner[i] === playerId) {
+            if (change(b, i)) listed.push({ x: bx * BLOCK + (i & (BLOCK - 1)), y: by * BLOCK + (i >> BLOCK_SHIFT) });
+            changed = true;
+          }
+          if (b.team[i]) left++;
+        }
+        if (!changed) continue;
+        if (left) this.putBlock(r.id, b);
+        else this.q.dropBlock.run(r.id);
+      }
+    }
+    return listed;
+  }
+
+  /** What a player draws from now on goes into new strokes. */
+  private closeStrokes(playerId: number) {
+    for (const key of this.openStrokes.keys()) if (key.startsWith(`${playerId}:`)) this.openStrokes.delete(key);
+  }
+
+  /**
+   * Two accounts turn out to be one player's: everything `from` drew and did becomes `into`'s, its
+   * pixels and their history in that one's team's color, and `from` is deleted. Returns the pixels
+   * whose color that changed.
+   */
+  mergePlayer(from: number, into: Player): Cell[] {
+    const code = TEAM_CODE[into.team];
+    let recolored: Cell[] = [];
+    const run = (sql: string, ...values: (string | number)[]) => this.db.prepare(sql).run(...values);
+    const streaks = [from, into.id].map((id) => this.q.streak.get(id) as { first: number; last: number } | undefined);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      recolored = this.eachHeld(from, (b, i) => {
+        const other = b.team[i] !== code;
+        b.team[i] = code;
+        b.owner[i] = into.id;
+        return other;
+      });
+      run(`INSERT INTO held (tile, player_id, hour, n) SELECT tile, ?, hour, n FROM held WHERE player_id = ?
+           ON CONFLICT (tile, player_id, hour) DO UPDATE SET n = n + excluded.n`, into.id, from);
+      run(`INSERT INTO ownership (player_id, owned) SELECT ?, owned FROM ownership WHERE player_id = ?
+           ON CONFLICT (player_id) DO UPDATE SET owned = owned + excluded.owned`, into.id, from);
+      run('UPDATE strokes SET player_id = ?, team = ? WHERE player_id = ?', into.id, code, from);
+      // What they have done adds up; the days and streaks are put together.
+      run(`INSERT INTO progress (player_id, stat, value)
+             SELECT ?, stat, value FROM progress WHERE player_id = ? AND stat IN ('painted', 'distance', 'captured', 'loops')
+           ON CONFLICT (player_id, stat) DO UPDATE SET value = value + excluded.value`, into.id, from);
+      run(`INSERT INTO progress (player_id, stat, value)
+             SELECT ?, stat, value FROM progress WHERE player_id = ? AND stat IN ('owned', 'streak')
+           ON CONFLICT (player_id, stat) DO UPDATE SET value = MAX(value, excluded.value)`, into.id, from);
+      const days = run(`INSERT OR IGNORE INTO progress_marks (player_id, kind, mark)
+                          SELECT ?, kind, mark FROM progress_marks WHERE player_id = ? AND kind = 'days'`, into.id, from).changes;
+      if (days) this.q.addStat.run(into.id, 'days', days);
+      const [a, b] = streaks;
+      if (a) {
+        const together = b && a.first <= b.last + 1 && b.first <= a.last + 1;
+        const s = together ? { first: Math.min(a.first, b.first), last: Math.max(a.last, b.last) } : b && b.last > a.last ? b : a;
+        this.q.setStreak.run(into.id, s.first, s.last);
+        this.q.bestStreak.run(into.id, s.last - s.first + 1);
+      }
+      this.q.bestOwned.run(into.id, into.id);
+      // (What they drew before this week doesn't count for it.)
+      run(`INSERT INTO week_start (player_id, painted) SELECT ?, painted FROM week_start WHERE player_id = ?
+           ON CONFLICT (player_id) DO UPDATE SET painted = painted + excluded.painted`, into.id, from);
+      // The friends they invited, and reports.
+      const friends = (this.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE inviter_id = ? AND player_id <> ? AND counted = 1')
+        .get(from, into.id) as { n: number }).n;
+      if (friends) this.q.addStat.run(into.id, 'friends', friends);
+      run('UPDATE invites SET inviter_id = ? WHERE inviter_id = ? AND player_id <> ?', into.id, from, into.id);
+      run('UPDATE OR IGNORE reports SET player_id = ? WHERE player_id = ? AND reporter_id <> ?', into.id, from, into.id);
+      run('UPDATE OR IGNORE reports SET reporter_id = ? WHERE reporter_id = ? AND player_id <> ?', into.id, from, into.id);
+      this.dropPlayer(from);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+    this.closeStrokes(from);
+    return recolored;
+  }
+
+  /** Deletes the rows an account has left (in a transaction). */
+  private dropPlayer(playerId: number) {
+    for (const table of PLAYER_TABLES) this.db.prepare(`DELETE FROM ${table} WHERE player_id = ?`).run(playerId);
+    this.db.prepare('DELETE FROM reports WHERE reporter_id = ?').run(playerId);
+    this.db.prepare('UPDATE invites SET inviter_id = NULL WHERE inviter_id = ?').run(playerId);
+    this.db.prepare('DELETE FROM players WHERE id = ?').run(playerId);
   }
 
   /**
