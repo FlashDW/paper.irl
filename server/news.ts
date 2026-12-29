@@ -48,7 +48,7 @@ export interface NewThing {
 export const NEWS: readonly News[] = [
   {
     id: 'version-1.3',
-    to: 'owner',
+    to: 'everyone',
     until: '2027-01-10',
     subject: 'paper.irl 1.3 is out',
     preview: 'Change your username, see everyone’s level, and invite friends with a page of your own.',
