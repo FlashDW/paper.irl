@@ -99,6 +99,22 @@ export async function share(what: Share): Promise<boolean> {
   return (await shareSheet.share(what)).shared === true;
 }
 
+/** The iPhone's own settings the game goes by (ios/App/App/PhoneSettingsPlugin.swift). */
+export interface PhoneSettings {
+  /** Differentiate Without Color is on, in its accessibility settings. */
+  withoutColor: boolean;
+  /** The language iOS shows the app in ("en", "es"…). */
+  language: string;
+}
+const phoneSettings = isApp && Capacitor.isPluginAvailable('PhoneSettings') ? registerPlugin<{ read(): Promise<PhoneSettings> }>('PhoneSettings') : null;
+/** Tells `then` what they are: now, and each time the app comes back (they can only change outside it). */
+export function watchPhoneSettings(then: (settings: PhoneSettings) => void) {
+  if (!phoneSettings) return;
+  const read = () => void phoneSettings.read().then(then, () => {});
+  read();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && read());
+}
+
 /** Apple's rating pop-up (ios/App/App/RatingPlugin.swift); see rating.ts for when. */
 const rating = isApp && Capacitor.isPluginAvailable('Rating') ? registerPlugin<{ ask(): Promise<void> }>('Rating') : null;
 export const canAskForRating = rating !== null;

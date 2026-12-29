@@ -4,10 +4,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
-import { isApp } from './native';
+import { isApp, watchPhoneSettings } from './native';
 import { keepPageInPlace } from './pageFix';
 import { carryOverOldNames } from './renamed';
 import { startupMark, startupWatch } from './startupLog';
+import { phoneSaysColorBlind, startTeamColors } from './teamColors';
 
 // Before anything reads what was saved on this device.
 try {
@@ -21,6 +22,8 @@ startupWatch();
 keepPageInPlace();
 // The iPhone app behaves like an app, not a page (see .native-app in styles.css).
 if (isApp) document.documentElement.classList.add('native-app');
+startTeamColors();
+watchPhoneSettings(({ withoutColor }) => phoneSaysColorBlind(withoutColor === true));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

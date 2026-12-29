@@ -121,6 +121,12 @@ of time wherever players have been or drawn, and after that they are kept and ap
 **time-lapse** button replays how the area on screen was colored: trails pixel by pixel, and each
 filled-in loop as one flood from where it closed.
 
+**Color-blind mode** (your profile, under **Display**) swaps the teams' colors for shades that every
+kind of color blindness can tell apart, and gives each team a shape: a triangle for Red, a square for
+Blue, a circle for Green and a diamond for Yellow, in the lists and inside the pixels on the map. It's on by
+itself if the iPhone is set to Differentiate Without Color, and it's offered in the tour, and on the
+website's leaderboard. The choice stays on the phone; the server isn't told.
+
 **Accounts.** Make one with a username and password, or with **Continue with Google** or **Continue
 with Apple** (the first time, you pick the username other players see). Adding an email (when making
 the account, or later in your profile) lets you **reset a forgotten password**: "Forgot password?"
@@ -532,6 +538,12 @@ listed in `.env.example`.
   own position is a dot in your team's color with the pixel you're on outlined (dashed while drawing
   is off) and a dark beam turned to the compass heading (`client/src/useHeading.ts`), shown once the
   globe has flattened into the flat map (from zoom 12).
+- **Color-blind mode** (`client/src/teamColors.ts`, `client/src/teamMarks.ts`): the server only knows
+  the usual colors, so the phone recolors its zoomed-out tiles itself (a `recolor://` address in
+  MapLibre), and live pixels carry their team rather than a color. The shapes are fill patterns, lined
+  up with the pixel grid from zoom 15.5 on. The shades are `CLEAR_COLORS` in `shared/protocol.ts` and
+  `:root.color-blind` in `client/src/styles.css`; `tests/colors.test.ts` works out how far apart they
+  look with each kind of color blindness.
 - **Tour** (`client/src/Tutorial.tsx`, `client/src/tutorialDemo.ts`): the demo is a made-up
   time-lapse plan (trail pixels, then one fill) played with the time-lapse's own layer and flood
   effect, with your dot moved along it; the card's steps play their stretch of it.

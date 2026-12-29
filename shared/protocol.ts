@@ -6,6 +6,12 @@ export type Team = 'red' | 'blue' | 'green' | 'yellow';
 export const TEAMS: Team[] = ['red', 'blue', 'green', 'yellow'];
 export const isTeam = (v: unknown): v is Team => TEAMS.includes(v as Team);
 export const TEAM_COLORS: Record<Team, number> = { red: 0xe53935, blue: 0x1e6fe5, green: 0x2e9d48, yellow: 0xf2c200 };
+/**
+ * The same four teams in color-blind mode (client/src/teamColors.ts): shades that still go by their
+ * names, and that are far apart with every kind of color blindness, by hue and by lightness
+ * (tests/colors.test.ts). Change one, and change it in client/src/styles.css too.
+ */
+export const CLEAR_COLORS: Record<Team, number> = { red: 0xc92a20, blue: 0x1450b4, green: 0x46bd82, yellow: 0xffd633 };
 export const TEAM_NAMES: Record<Team, string> = { red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow' };
 /** Teams as stored and sent compactly: 1–4 (0: not drawn). */
 export const TEAM_CODE: Record<Team, number> = { red: 1, blue: 2, green: 3, yellow: 4 };

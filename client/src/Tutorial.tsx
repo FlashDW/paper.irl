@@ -3,6 +3,7 @@ import { lngLatToCell, type Cell } from '../../shared/grid';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { TEAMS, TEAM_NAMES, type Team } from '../../shared/protocol';
 import type { CanvasMap, Pad } from './canvasMap';
+import { ColorHelp } from './Display';
 import { IconAlert, IconReplay, IconWalk } from './icons';
 import { demoScene, type DemoScene } from './tutorialDemo';
 import { buzz } from './native';
@@ -219,8 +220,8 @@ export function Tutorial({
 
   const teamStyle = {
     '--team': `var(--${team})`,
-    '--team-ink': team === 'yellow' ? '#3a2e00' : '#ffffff',
-    '--team-text': team === 'yellow' ? '#8a6d00' : `var(--${team})`,
+    '--team-ink': `var(--on-${team})`,
+    '--team-text': `var(--${team}-text)`,
   } as CSSProperties;
   const mosaic = useMemo(() => mosaicSquares(), []);
 
@@ -385,6 +386,7 @@ function StepContent({
             Cross Team {TEAM_NAMES[rival]}'s pixels, or anyone else's, and they turn <b className="tour-team">{T}</b>. They can
             win them back the same way, so keep an eye on your turf.
           </p>
+          <ColorHelp />
         </>
       );
     case 'loop':

@@ -15,8 +15,8 @@ import {
   type RasterTileSource,
   type StyleSpecification,
 } from 'maplibre-gl';
-import { CHUNK_SIZE, MAX_LAT, cellRing, chunkKey, colorToHex, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
-import { TEAMS, TEAM_CODE, TEAM_COLORS, teamOfCode, type ChunkRuns, type FillEvent, type ServerConfig, type Team } from '../../shared/protocol';
+import { CHUNK_SIZE, MAX_LAT, cellRing, chunkKey, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
+import { TEAM_CODE, teamOfCode, type ChunkRuns, type FillEvent, type ServerConfig, type Team } from '../../shared/protocol';
 import { FILL_SETTLE_MS, type ReplayFill, type ReplayPlan } from '../../shared/replay';
 import { CHUNK_PIXELS, applyRuns as writeRuns, chunkRects, clearRuns } from '../../shared/runs';
 import { api } from './api';
@@ -26,6 +26,8 @@ import { FX_FADE, FX_HOLD, FillFx, type FxRegion, type ReplayFx } from './fillFx
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { SERVER } from './native';
 import { startupMark } from './startupLog';
+import { colorBlind, teamHex, teamOfColor } from './teamColors';
+import { addMarks, areaMarks, marksMinZoom, pixelMarks, recolored, teamFill } from './teamMarks';
 
 setWorkerUrl(workerUrl);
 
@@ -58,8 +60,6 @@ const MAX_LIVE_CHUNKS = 64;
 /** While flying in from far away, the live pixels (loaded up front) are drawn from this zoom on. */
 const FLY_PIXELS_MIN_ZOOM = 12; // a cell is one screen pixel here
 
-const TEAM_HEX = Object.fromEntries(TEAMS.map((t) => [t, colorToHex(TEAM_COLORS[t])])) as Record<Team, string>;
-
 const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const BLANK_STYLE: StyleSpecification = {
   version: 8,
@@ -87,8 +87,8 @@ export interface CanvasMapEvents {
 export interface AreaProps {
   id: string;
   name: string;
-  /** Team color to fill it with ('' for none). */
-  fill: string;
+  /** The team holding the most pixels there, whose color fills it ('' for none, or a tie). */
+  t: Team | '';
   /** Your own area / the one whose leaderboard is showing. */
   mine: boolean;
   selected: boolean;
@@ -308,6 +308,7 @@ export class CanvasMap {
     this.fx = new FillFx(this.map, this.level);
     this.fx.onTop = (g) => this.clearDot(g);
     this.ready = true;
+    this.showMarks();
     this.map.on('moveend', () => {
       this.updateViewport();
       this.ev.onMoveEnd?.();
@@ -460,10 +461,19 @@ export class CanvasMap {
       source: 'areas',
       layout: { 'fill-sort-key': ['-', 0, ['get', 'size']] }, // smaller areas on top of bigger ones
       paint: {
-        'fill-color': ['case', ['!=', ['get', 'fill'], ''], ['get', 'fill'], '#111111'],
-        'fill-opacity': ['case', ['!=', ['get', 'fill'], ''], ['case', ['get', 'selected'], 0.42, 0.26], ['get', 'selected'], 0.06, 0.01],
+        'fill-color': ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111'],
+        'fill-opacity': ['case', ['!=', ['get', 't'], ''], ['case', ['get', 'selected'], 0.42, 0.26], ['get', 'selected'], 0.06, 0.01],
         'fill-antialias': false,
       },
+    });
+    addMarks(m, this.level);
+    m.addLayer({
+      id: 'areas-marks',
+      type: 'fill',
+      source: 'areas',
+      filter: ['!=', ['get', 't'], ''],
+      layout: { visibility: 'none' }, // (see setColors)
+      paint: { 'fill-pattern': areaMarks, 'fill-opacity': ['case', ['get', 'selected'], 0.8, 0.55], 'fill-antialias': false },
     });
     m.addSource('overview', {
       type: 'raster',
@@ -484,8 +494,10 @@ export class CanvasMap {
       type: 'fill',
       source: 'pixels',
       minzoom: LIVE_MIN_ZOOM,
-      paint: { 'fill-color': ['get', 'c'], 'fill-antialias': false },
+      paint: { 'fill-color': teamFill(), 'fill-antialias': false },
     });
+    const marks = { minzoom: marksMinZoom(this.level), layout: { visibility: 'none' }, paint: { 'fill-pattern': pixelMarks(this.level), 'fill-antialias': false } } as const;
+    m.addLayer({ id: 'pixels-marks', type: 'fill', source: 'pixels', ...marks });
     m.addSource('grid', { type: 'geojson', data: fc() });
     m.addLayer({
       id: 'grid',
@@ -516,8 +528,9 @@ export class CanvasMap {
       type: 'fill',
       source: 'replay',
       layout: { visibility: 'none' },
-      paint: { 'fill-color': ['get', 'c'], 'fill-antialias': false },
+      paint: { 'fill-color': teamFill(), 'fill-antialias': false },
     });
+    m.addLayer({ id: 'replay-marks', type: 'fill', source: 'replay', ...marks });
     // This trip's trail since the last loop closed, through the middle of its pixels: a white line
     // with a dark edge, so the loop you are making shows on your team's own color too.
     m.addSource('trail', { type: 'geojson', data: fc() });
@@ -545,7 +558,7 @@ export class CanvasMap {
       type: 'fill',
       source: 'me',
       filter: ['==', ['get', 'k'], 'accuracy'],
-      paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.12 },
+      paint: { 'fill-color': teamFill(), 'fill-opacity': 0.12 },
     });
     m.addLayer({
       id: 'me-brush-halo',
@@ -594,15 +607,37 @@ export class CanvasMap {
       filter: ['==', ['get', 'k'], 'dot'],
       paint: {
         'circle-radius': ['case', ['get', 'drawing'], 9, 7],
-        'circle-color': ['get', 'c'],
+        'circle-color': teamFill(),
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 3,
       },
     });
   }
 
+  /** The colors or the shapes of the teams changed (color-blind mode was switched on or off). */
+  setColors() {
+    if (!this.ready) return;
+    const m = this.map;
+    for (const id of ['pixels', 'replay', 'me-accuracy']) m.setPaintProperty(id, 'fill-color', teamFill());
+    m.setPaintProperty('areas-fill', 'fill-color', ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111']);
+    m.setPaintProperty('me-dot', 'circle-color', teamFill());
+    if (this.worldTint) m.setPaintProperty('world-tint', 'fill-color', teamHex(this.worldTint));
+    for (const [f, region] of this.replayRegions) region.color = this.fillHex(f);
+    this.showMarks();
+    (m.getSource('overview') as RasterTileSource).setTiles([this.tileUrl()]);
+  }
+
+  /** In color-blind mode, the teams' shapes show with their pixels: the live ones, or the time-lapse's. */
+  private showMarks() {
+    const on = (id: string, yes: boolean) => this.map.setLayoutProperty(id, 'visibility', yes && colorBlind() ? 'visible' : 'none');
+    on('areas-marks', true);
+    on('pixels-marks', !this.replayPlan);
+    on('replay-marks', !!this.replayPlan);
+  }
+
   private tileUrl() {
-    return `${SERVER || location.origin}/tiles/{z}/{x}/{y}.png?v=${this.overviewVersion}`;
+    const url = `${SERVER || location.origin}/tiles/{z}/{x}/{y}.png?v=${this.overviewVersion}`;
+    return colorBlind() ? recolored(url) : url;
   }
 
   /** A fresh cache-busting value: never reused, even across server restarts or page loads. */
@@ -785,7 +820,7 @@ export class CanvasMap {
     };
     f.held = this.hold(f, 'old');
     const played = fx.play(
-      { spans: ev.spans, step: ev.step, origin: [ev.at[0] + 0.5, ev.at[1] + 0.5], color: TEAM_HEX[ev.team] },
+      { spans: ev.spans, step: ev.step, origin: [ev.at[0] + 0.5, ev.at[1] + 0.5], color: teamHex(ev.team) },
       ev.mine && ev.count ? `+${ev.count.toLocaleString()}` : undefined,
       f.held ? FX_WAIT_PIXELS : ev.big ? FX_WAIT_BIG_TILES : FX_WAIT_TILES,
     );
@@ -939,7 +974,7 @@ export class CanvasMap {
     const [cx, cy] = key.split(':').map(Number);
     return chunkRects(teams).map(([x, y, w, h, code]) => ({
       type: 'Feature',
-      properties: { c: TEAM_HEX[teamOfCode(code)!] ?? '#888888' },
+      properties: { t: teamOfCode(code) },
       geometry: { type: 'Polygon', coordinates: [cellRing(cx * CHUNK_SIZE + x, cy * CHUNK_SIZE + y, this.level, w, h)] },
     }));
   }
@@ -1009,8 +1044,7 @@ export class CanvasMap {
     if (!this.ready) return;
     const features: GeoJSON.Feature[] = [];
     if (me) {
-      const c = TEAM_HEX[me.team];
-      const props = { c, drawing: me.drawing };
+      const props = { t: me.team, drawing: me.drawing };
       if (me.accuracy > 8) features.push({ type: 'Feature', properties: { ...props, k: 'accuracy' }, geometry: circle(me.lng, me.lat, me.accuracy) });
       const cell = lngLatToCell(me.lng, me.lat, this.level);
       features.push({ type: 'Feature', properties: { ...props, k: 'brush' }, geometry: { type: 'Polygon', coordinates: [cellRing(cell.x, cell.y, this.level)] } });
@@ -1201,15 +1235,15 @@ export class CanvasMap {
     else this.map.easeTo({ padding: NO_PAD, duration: 450 });
   }
 
-  private worldTint: string | null = null;
+  private worldTint: Team | null = null;
 
   /** Tints the whole world in a team's color (null: none), fading in and out. */
-  setWorldTint(color: string | null) {
-    if (!this.ready || color === this.worldTint) return;
+  setWorldTint(team: Team | null) {
+    if (!this.ready || team === this.worldTint) return;
     const m = this.map;
-    if (color) m.setPaintProperty('world-tint', 'fill-color', color);
-    m.setPaintProperty('world-tint', 'fill-opacity', color ? 0.32 : 0);
-    this.worldTint = color;
+    if (team) m.setPaintProperty('world-tint', 'fill-color', teamHex(team));
+    m.setPaintProperty('world-tint', 'fill-opacity', team ? 0.32 : 0);
+    this.worldTint = team;
   }
 
   /** Cell rectangle currently on screen (for time-lapse requests). */
@@ -1227,11 +1261,8 @@ export class CanvasMap {
 
   // ---------- time-lapse replay ----------
   private replayPlan: ReplayPlan | null = null;
-  /** Each replay chunk's pixels as palette codes (see replayColors), and its rectangles. */
+  /** Each replay chunk's pixels as team codes, and its rectangles. */
   private replayChunks = new Map<string, { codes: Uint8Array; features: GeoJSON.Feature[] | null }>();
-  /** Colors in the replay: palette code - 1 → hex (up to 7, which chunkRects can tell apart). */
-  private replayColors: string[] = [];
-  private replayCodes = new Map<number, number>();
   private replayRegions = new Map<ReplayFill, FxRegion>();
   private replayShown = 0;
   private replayTarget = 0;
@@ -1247,18 +1278,23 @@ export class CanvasMap {
     this.fx?.clear();
     this.replayPlan = plan;
     this.replayChunks.clear();
-    this.replayColors = [];
-    this.replayCodes.clear();
     this.replayRegions.clear();
     for (const f of plan.fills) {
-      this.replayRegions.set(f, { spans: f.spans.flat(), step: 1, origin: f.origin, color: colorToHex(f.color) });
+      this.replayRegions.set(f, { spans: f.spans.flat(), step: 1, origin: f.origin, color: this.fillHex(f) });
     }
     this.replayShown = 0;
     this.replayClock = 0;
     this.replayDrawn.clear();
     for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.map.setLayoutProperty(id, 'visibility', 'none');
     this.map.setLayoutProperty('replay', 'visibility', 'visible');
+    this.showMarks();
     this.drawReplay(0);
+  }
+
+  /** The color a fill floods in with. */
+  private fillHex(f: ReplayFill) {
+    const team = teamOfColor(f.color);
+    return team ? teamHex(team) : '#888888';
   }
 
   /**
@@ -1306,16 +1342,6 @@ export class CanvasMap {
     }, wait);
   }
 
-  private replayCode(color: number) {
-    let code = this.replayCodes.get(color);
-    if (code === undefined) {
-      code = Math.min(7, this.replayColors.length + 1);
-      if (code > this.replayColors.length) this.replayColors.push(colorToHex(color));
-      this.replayCodes.set(color, code);
-    }
-    return code;
-  }
-
   private drawReplay(count: number) {
     const plan = this.replayPlan;
     const edits = plan?.edits ?? [];
@@ -1329,7 +1355,8 @@ export class CanvasMap {
       const key = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE));
       let chunk = this.replayChunks.get(key);
       if (!chunk) this.replayChunks.set(key, (chunk = { codes: new Uint8Array(CHUNK_PIXELS), features: null }));
-      chunk.codes[this.localIndex(x, y)] = this.replayCode(color);
+      const team = teamOfColor(color);
+      chunk.codes[this.localIndex(x, y)] = team ? TEAM_CODE[team] : 0;
       chunk.features = null;
     }
     this.replayShown = count;
@@ -1340,7 +1367,7 @@ export class CanvasMap {
         const [cx, cy] = key.split(':').map(Number);
         chunk.features = chunkRects(chunk.codes).map(([x, y, w, h, code]) => ({
           type: 'Feature',
-          properties: { c: this.replayColors[code - 1] ?? '#888888' },
+          properties: { t: teamOfCode(code) },
           geometry: { type: 'Polygon', coordinates: [cellRing(cx * CHUNK_SIZE + x, cy * CHUNK_SIZE + y, this.level, w, h)] },
         }));
       }
@@ -1368,6 +1395,7 @@ export class CanvasMap {
     this.map.setLayoutProperty('replay', 'visibility', 'none');
     (this.map.getSource('replay') as GeoJSONSource).setData(fc());
     this.replayPlan = null;
+    this.showMarks();
     this.replayChunks.clear();
     this.replayRegions.clear();
     this.replayDrawn.clear();

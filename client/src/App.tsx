@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { cellSizeMeters, colorToHex, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
+import { cellSizeMeters, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
 import {
   BOARD_SCOPES,
   PERIODS,
   TEAMS,
-  TEAM_COLORS,
   TEAM_NAMES,
   type AreaMap,
   type AreaScope,
@@ -35,7 +34,7 @@ import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText } from './Levels';
 import { invite, inviteOffer } from './Friends';
-import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo } from './icons';
+import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo, TeamChip } from './icons';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { Tutorial, type SavedView } from './Tutorial';
@@ -66,6 +65,7 @@ import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, i
 import { GetApp, GetAppButton } from './GetApp';
 import { ratingAsked, ratingDue } from './rating';
 import { startupMark } from './startupLog';
+import { useColorBlind } from './teamColors';
 import { howFar, plural } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
@@ -161,13 +161,12 @@ function countryBox(countries: Country[], id: string, near: [number, number] | n
   return parts.map((p) => bboxOf([p])).sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
 }
 const FIT_MAX_ZOOM: Record<AreaScope, number> = { hood: 16, city: 13, country: 9 };
-const TEAM_FILL = Object.fromEntries(TEAMS.map((t) => [t, colorToHex(TEAM_COLORS[t])])) as Record<Team, string>;
-/** The color of the team holding the most pixels in an area ('' for none, or a tie at the top). */
-function leaderFill(scores: Record<Team, number> | undefined): string {
+/** The team holding the most pixels in an area ('' for none, or a tie at the top). */
+function leaderOf(scores: Record<Team, number> | undefined): Team | '' {
   if (!scores) return '';
   const top = Math.max(...TEAMS.map((t) => scores[t]));
   const leaders = TEAMS.filter((t) => scores[t] === top);
-  return top > 0 && leaders.length === 1 ? TEAM_FILL[leaders[0]] : '';
+  return top > 0 && leaders.length === 1 ? leaders[0] : '';
 }
 /** What the app drew while it was in the background (`more`: and the rest is being drawn in now). */
 const lockedWalkText = (w: Walk, more: boolean) =>
@@ -617,6 +616,10 @@ export function App() {
       cm.current = null;
     };
   }, [config]);
+
+  // Color-blind mode, switched on or off: the map shows its colors and shapes (see teamColors.ts).
+  const colorBlind = useColorBlind();
+  useEffect(() => cm.current?.setColors(), [colorBlind]);
 
   // ---- realtime ----
   useEffect(() => {
@@ -1334,7 +1337,7 @@ export function App() {
     const props = (id: string, name: string, size: number): AreaProps => ({
       id,
       name,
-      fill: leaderFill(scores[id]),
+      t: leaderOf(scores[id]),
       mine: id === mine,
       selected: id === selected,
       size,
@@ -1373,7 +1376,7 @@ export function App() {
   const shownState: BoardState = liveWorld ? (world ? 'ready' : 'loading') : boardState;
   // The world tab: the map shows the whole world, in the color of the team winning it.
   const worldOpen = boardOpen && scope === 'world';
-  const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderFill(shownBoard.teams) || null : null;
+  const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderOf(shownBoard.teams) || null : null;
   const wasWorld = useRef(false);
   useEffect(() => {
     const m = cm.current;
@@ -1825,7 +1828,7 @@ export function App() {
               <div className="draw-info">
                 {me ? (
                   <span className="draw-team">
-                    <span className={`team-chip ${me.team}`} aria-hidden />
+                    <TeamChip team={me.team} />
                     {drawing ? (
                       <span>
                         <b>Drawing</b> · Team {TEAM_NAMES[me.team]}

@@ -284,15 +284,33 @@ button:disabled { cursor: default; }
 .dev-cell { font-size: 8px; white-space: pre; text-align: center; color: var(--ink-3); align-self: center; font-family: ui-monospace, monospace; }
 
 /* ---------- teams ---------- */
-:root { --red: #e53935; --blue: #1e6fe5; --green: #2e9d48; --yellow: #f2c200; }
+/* Each team's color, what is written on it, and text in it on white (yellow is too light for that). */
+:root {
+  --red: #e53935; --blue: #1e6fe5; --green: #2e9d48; --yellow: #f2c200;
+  --on-red: #fff; --on-blue: #fff; --on-green: #fff; --on-yellow: #3a2e00;
+  --red-text: var(--red); --blue-text: var(--blue); --green-text: var(--green); --yellow-text: #8a6d00;
+}
+/* Color-blind mode: shades that everyone can tell apart (CLEAR_COLORS in shared/protocol.ts). */
+:root.color-blind {
+  --red: #c92a20; --blue: #1450b4; --green: #46bd82; --yellow: #ffd633;
+  --on-green: #06301b; --green-text: #1d7a4c; --yellow-text: #7d6200;
+}
 .team-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; flex: none; vertical-align: middle; }
+/* …and a shape for each team, edged so the light ones show on white too (TeamDot in icons.tsx). */
+.team-shape { width: 12px; height: 12px; flex: none; vertical-align: middle; overflow: visible; stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.7; }
+.team-shape.big { width: 17px; height: 17px; }
+.color-blind .team-score-bar { gap: 2px; }
+.color-blind .team-score-labels { column-gap: 9px; }
+.color-blind .team-score-labels span { gap: 4px; }
 .team-dot.red, .me-avatar.red, .avatar.red, .team-chip.red, .team-score-bar .red { background: var(--red); }
 .team-dot.blue, .me-avatar.blue, .avatar.blue, .team-chip.blue, .team-score-bar .blue { background: var(--blue); }
 .team-dot.green, .me-avatar.green, .avatar.green, .team-chip.green, .team-score-bar .green { background: var(--green); }
 .team-dot.yellow, .me-avatar.yellow, .avatar.yellow, .team-chip.yellow, .team-score-bar .yellow { background: var(--yellow); }
 /* White on yellow is hard to read. */
-.me-avatar.yellow, .avatar.yellow { color: #3a2e00; }
+.me-avatar.yellow, .avatar.yellow { color: var(--on-yellow); }
+.me-avatar.green, .avatar.green { color: var(--on-green); }
 .team-badge { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin: -8px 0 16px; }
+.team-badge .team-shape { margin: -2px 3px 0 0; }
 .team-badge.red { background: #fdecec; color: #b71c1c; }
 .team-badge.blue { background: #e8f0fd; color: #0d47a1; }
 .team-badge.green { background: #e6f4ea; color: #1b5e20; }
@@ -327,7 +345,7 @@ button:disabled { cursor: default; }
 .streak-chip.on { background: #fff1e0; color: #a34700; }
 .streak-chip::before { content: ''; position: absolute; inset: -8px -6px; } /* easier to tap */
 .team-chip { width: 14px; height: 14px; border-radius: 4px; flex: none; }
-.draw-bar.on .team-chip { animation: drawing-pulse 1.4s ease-in-out infinite; }
+.draw-bar.on .team-chip, .draw-bar.on .team-shape { animation: drawing-pulse 1.4s ease-in-out infinite; }
 @keyframes drawing-pulse { 50% { transform: scale(0.7); opacity: 0.6; } }
 .draw-stats { font-size: 13px; font-variant-numeric: tabular-nums; }
 .draw-stats b { font-weight: 650; }
@@ -337,8 +355,8 @@ button:disabled { cursor: default; }
 }
 .draw-btn.start.red { background: var(--red); }
 .draw-btn.start.blue { background: var(--blue); }
-.draw-btn.start.green { background: var(--green); }
-.draw-btn.start.yellow { background: var(--yellow); color: #3a2e00; }
+.draw-btn.start.green { background: var(--green); color: var(--on-green); }
+.draw-btn.start.yellow { background: var(--yellow); color: var(--on-yellow); }
 .draw-btn.start:hover:not(:disabled) { filter: brightness(0.94); }
 .draw-btn:disabled { opacity: 0.5; }
 .draw-btn.stop { background: var(--ink); }
@@ -665,6 +683,7 @@ button:disabled { cursor: default; }
 @keyframes tour-step-in { from { opacity: 0; transform: translateX(16px); } }
 .tour-body h2 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.015em; }
 .tour-body p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.tour-body .color-help { margin-top: 8px; font-size: 13px; }
 .tour-body b { color: var(--ink); }
 .tour-body b.tour-team { color: var(--team-text); }
 .tour-gain {

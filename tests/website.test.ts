@@ -285,7 +285,7 @@ test("the owner's password reset link opens a page that saves the new password, 
   const boss = (await post('/api/register', { username: 'Boss', password: 'secret123' })).body.token;
   const player = (await post('/api/register', { username: 'Forgetful', password: 'secret123' })).body;
   const link = (await post('/api/admin/reset-link', { username: 'Forgetful' }, boss)).body.url as string;
-  assert.match(link, /^https:\/\/paperirl\.test\/\?reset=\w+/);
+  assert.match(link, /^https:\/\/paperirl\.test\/\?reset=[\w-]{20,}$/);
   const { pathname, search, searchParams } = new URL(link);
   const { text } = await page(pathname + search);
   assert.match(text, /Set a new password/);

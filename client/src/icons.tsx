@@ -1,4 +1,5 @@
 import { TEAM_NAMES, type Team } from '../../shared/protocol';
+import { useColorBlind } from './teamColors';
 
 const base = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -14,7 +15,26 @@ export const IconHelp = () => (
 export const IconClose = () => (
   <svg {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
-export const TeamDot = ({ team }: { team: Team }) => <span className={`team-dot ${team}`} aria-label={`Team ${TEAM_NAMES[team]}`} />;
+/** Each team's shape in color-blind mode, the same as inside its pixels on the map (teamMarks.ts). */
+const SHAPES: Record<Team, React.ReactElement> = {
+  red: <path d="M6 1.2 11 10.4H1z" />,
+  blue: <rect x="1.7" y="1.7" width="8.6" height="8.6" />,
+  green: <circle cx="6" cy="6" r="4.8" />,
+  yellow: <path d="M6 .4 11.6 6 6 11.6 .4 6z" />,
+};
+const TeamShape = ({ team, big, label }: { team: Team; big?: boolean; label?: string }) => (
+  <svg className={`team-shape${big ? ' big' : ''}`} viewBox="0 0 12 12" style={{ fill: `var(--${team})` }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label}>
+    {SHAPES[team]}
+  </svg>
+);
+/** A team in a list: a dot in its color (in color-blind mode, its shape). */
+export const TeamDot = ({ team }: { team: Team }) => {
+  const label = `Team ${TEAM_NAMES[team]}`;
+  return useColorBlind() ? <TeamShape team={team} label={label} /> : <span className={`team-dot ${team}`} aria-label={label} />;
+};
+/** The same in the drawing bar, beside the team's name. */
+export const TeamChip = ({ team }: { team: Team }) =>
+  useColorBlind() ? <TeamShape team={team} big /> : <span className={`team-chip ${team}`} aria-hidden />;
 export const Logo = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 3 3" shapeRendering="crispEdges" aria-hidden>
     <rect width="3" height="3" fill="#fff" />

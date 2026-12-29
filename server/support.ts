@@ -67,6 +67,13 @@ picture of it, or save it to your photos. It has the shape, your username and ho
 map or place names. Someone who knows the area well might still recognize the shape, so think twice before
 posting one that starts at your door.</p>
 
+<h2>Telling the teams' colors apart</h2>
+<p>From version 1.4, there's a <strong>Color-blind mode</strong> under Display in your profile. It uses
+colors that are easier to tell apart, and gives each team a shape too, in the lists and on the map:
+a triangle for Red, a square for Blue, a circle for Green and a diamond for Yellow. It's on from the
+start if your iPhone is set to Differentiate Without Color. On the website, the switch is at the bottom
+of the leaderboard.</p>
+
 <h2>My location isn't working</h2>
 <ul>
   <li>Settings → Privacy &amp; Security → Location Services: on.</li>

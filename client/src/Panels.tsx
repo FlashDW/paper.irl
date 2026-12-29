@@ -15,12 +15,15 @@ import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { formatDistance } from '../../shared/levels';
 import type { Alerts, NoticeKind } from './alerts';
 import { api, type SignInProof } from './api';
+import { ColorHelp, DisplaySettings } from './Display';
 import { FriendsCard } from './Friends';
 import { IconClose, IconHelp, TeamDot } from './icons';
 import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
 import { SignInButton } from './SignInButtons';
 import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
 import { SERVER, viewOnly } from './native';
+import { Switch } from './Switch';
+import { useColorBlind } from './teamColors';
 
 const fmt = (n: number) => n.toLocaleString();
 
@@ -239,6 +242,7 @@ export function LeaderboardPanel({
         </div>
       )}
       {board && <TeamScore teams={board.teams} />}
+      {viewOnly && <ColorHelp />}
       {(board || state === 'loading' || !viewOnly) && (
         <p className="muted small">
           {period === 'all'
@@ -504,24 +508,6 @@ function PasswordForm({
         )}
       </div>
     </form>
-  );
-}
-
-/** An on/off switch, like the iPhone's own. `labelledBy`, `describedBy`: ids of the texts next to it. */
-function Switch({ on, busy, onFlip, labelledBy, describedBy }: { on: boolean; busy?: boolean; onFlip: (on: boolean) => void; labelledBy: string; describedBy?: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      className="switch"
-      aria-checked={on}
-      aria-busy={busy}
-      aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      onClick={() => !busy && onFlip(!on)}
-    >
-      <span />
-    </button>
   );
 }
 
@@ -1248,6 +1234,7 @@ export function ProfilePanel({
   say: Say;
 }) {
   const isMe = me?.username === username;
+  const shapes = useColorBlind();
   const [reported, setReported] = useState(0);
   const [other, setOther] = useState<PlayerStats | null>(null);
   const blockedList = useBlocked();
@@ -1290,7 +1277,10 @@ export function ProfilePanel({
           </div>
           <h3>{blocked ? 'Blocked player' : s.username}</h3>
           {isMe && token && me?.account && <Username username={me.username} locked={!!me.account.nameLocked} onRename={onRename} />}
-          <span className={`team-badge ${s.team}`}>Team {TEAM_NAMES[s.team]}</span>
+          <span className={`team-badge ${s.team}`}>
+            {shapes && <TeamDot team={s.team} />}
+            Team {TEAM_NAMES[s.team]}
+          </span>
           {isMe && me?.progress ? (
             <LevelCard counts={me.progress} />
           ) : (
@@ -1346,6 +1336,7 @@ export function ProfilePanel({
           {isMe && token && me?.isAdmin && <OwnerReports token={token} onOpenPlayer={onOpenPlayer} />}
           {isMe && token && (
             <div className="account">
+              <DisplaySettings />
               {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
               {me?.account && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
               <button className="link danger" onClick={onSignOut}>Log out on this device</button>
