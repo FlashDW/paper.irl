@@ -162,7 +162,7 @@ ${
       : ''
   }</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
-    borders of neighbourhoods, cities and countries where players have been or drawn. These requests
+    borders of neighborhoods, cities and countries where players have been or drawn. These requests
     contain map coordinates, never who you are.</li>
   <li><strong>OpenFreeMap</strong> provides the background map, so the app and the website load map
     images from it, like anything that shows a map.</li>

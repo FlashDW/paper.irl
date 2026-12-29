@@ -328,10 +328,10 @@ export const ES = {
   'Password (6+ characters)': 'Contraseña (6 o más caracteres)',
   'Set a password so you can log in to this account on your other devices.':
     'Crea una contraseña para poder iniciar sesión en esta cuenta desde tus otros dispositivos.',
-  'Password changed.': 'La contraseña cambió.',
-  'Password changed. Your other devices were logged out.': 'La contraseña cambió. Se cerró la sesión en tus otros dispositivos.',
-  'Password saved. You can now log in on your other devices.': 'La contraseña se guardó. Ya puedes iniciar sesión en tus otros dispositivos.',
-  'Password changed. You’re logged in as {name}.': 'La contraseña cambió. Iniciaste sesión como {name}.',
+  'Password changed.': 'Contraseña cambiada.',
+  'Password changed. Your other devices were logged out.': 'Contraseña cambiada. Se cerró la sesión en tus otros dispositivos.',
+  'Password saved. You can now log in on your other devices.': 'Contraseña guardada. Ya puedes iniciar sesión en tus otros dispositivos.',
+  'Password changed. You’re logged in as {name}.': 'Contraseña cambiada. Iniciaste sesión como {name}.',
   'You’re logged out.': 'Se cerró tu sesión.',
   'Log out on this device': 'Cerrar sesión en este dispositivo',
   'Delete account…': 'Eliminar cuenta…',
@@ -342,7 +342,7 @@ export const ES = {
   'Type {name} to confirm': 'Escribe {name} para confirmar',
   'Deleting…': 'Eliminando…',
   'Delete my account': 'Eliminar mi cuenta',
-  'Your account was deleted.': 'Tu cuenta se eliminó.',
+  'Your account was deleted.': 'Se eliminó tu cuenta.',
 
   // How the game looks, and notifications.
   Display: 'Pantalla',
@@ -370,7 +370,7 @@ export const ES = {
   'Couldn’t change your notifications. Check your connection and try again.': 'No se pudieron cambiar tus notificaciones. Revisa tu conexión e inténtalo de nuevo.',
   'Send a test notification': 'Enviar una notificación de prueba',
   'Lock your phone now: the test comes in about 5 seconds.': 'Bloquea el teléfono ahora: la prueba llega en unos 5 segundos.',
-  'The test is sent.': 'La prueba ya salió.',
+  'The test is sent.': 'Prueba enviada.',
 
   // Reporting and blocking.
   'Report…': 'Reportar…',
@@ -388,9 +388,9 @@ export const ES = {
   'Anything else we should know? (optional)': '¿Algo más que debamos saber? (opcional)',
   Note: 'Nota',
   'Send report': 'Enviar reporte',
-  'Thanks. Your report was sent.': 'Gracias. Tu reporte se envió.',
+  'Thanks. Your report was sent.': 'Gracias. Recibimos tu reporte.',
   'Thanks. Your report was sent. You can also block this player to hide their name from you.':
-    'Gracias. Tu reporte se envió. También puedes bloquear esta cuenta para no ver su nombre.',
+    'Gracias. Recibimos tu reporte. También puedes bloquear esta cuenta para no ver su nombre.',
 
   // Making an account, and logging in.
   'Create account': 'Crear cuenta',
@@ -472,7 +472,7 @@ export const ES = {
     'Toca <b>Dibujar</b> y ponte en marcha: a pie, corriendo, en bici o en un vehículo que conduzca otra persona. Cada píxel por el que pases se vuelve <color>{team}</color>.',
   'Paint over other teams': 'Pinta sobre otros equipos',
   'Cross Team {rival}’s pixels, or anyone else’s, and they turn <color>{team}</color>. They can win them back the same way, so keep an eye on your turf.':
-    'Pasa sobre los píxeles del equipo {rival}, o de cualquier otro, y se vuelven <color>{team}</color>. Los pueden recuperar igual, así que cuida tu territorio.',
+    'Pasa sobre los píxeles del equipo {rival}, o de cualquier otro, y se vuelven <color>{team}</color>. Pueden recuperarlos del mismo modo, así que cuida tu territorio.',
   'Get back to your color and everything inside turns <color>{team}</color> at once. Your earlier trails and your teammates’ count too, and a loop can be any size: a block, a park, a whole town.':
     'Vuelve a tu color y todo lo que quede dentro se vuelve <color>{team}</color> de golpe. También cuentan tus rastros anteriores y los de tu equipo, y un circuito puede ser de cualquier tamaño: una manzana, un parque, un pueblo entero.',
   '{pixels} for Team {team}!': '¡{pixels} para el equipo {team}!',

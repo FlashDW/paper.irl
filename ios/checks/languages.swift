@@ -5,7 +5,8 @@ import Foundation
 //   swift ios/checks/languages.swift <path to App.app>
 let app = Bundle(path: CommandLine.arguments[1])!
 let main = app.developmentLocalization ?? "none"
-let languages = [main] + app.localizations.filter { $0 != "Base" && $0 != main }
+// (One with a folder of its own that Info.plist lists as well comes twice.)
+let languages = [main] + Set(app.localizations).subtracting(["Base", main]).sorted()
 print("The app has: \(languages.joined(separator: ", ")) (all: \(app.localizations.joined(separator: ", ")))")
 
 /// The languages in an iPhone's settings, the first one first, and what the app should be in.
@@ -13,7 +14,7 @@ let phones: [([String], String)] = [
     (["en-US"], "en"), (["en-GB", "es-ES"], "en"), (["es-MX"], "es"), (["es-419", "en-US"], "es"), (["es-ES"], "es"),
     (["ca-ES", "es-ES", "en-GB"], "es"), (["fr-FR", "en-FR"], "en"), (["ja-JP"], "en")
 ]
-var wrong = languages.sorted() != ["en", "es"]
+var wrong = languages != ["en", "es"]
 for (settings, expected) in phones {
     let got = Bundle.preferredLocalizations(from: languages, forPreferences: settings).first ?? "none"
     if got != expected { wrong = true }

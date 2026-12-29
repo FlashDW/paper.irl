@@ -84,7 +84,7 @@ plano.</p>
     tienes en cada zona de más o menos 1 km según la hora en que los coloreaste. Así se cuentan tus píxeles
     para las clasificaciones y la cámara rápida; eso significa que los registros del juego incluyen los
     rastros que dibujaste con el dibujo activado. Nunca se le muestran a nadie con tu nombre.</li>
-  <li><strong>Tu progreso:</strong> cuentas para los niveles y los logros, como píxeles coloreados, distancia,
+  <li><strong>Tu progreso:</strong> cifras para los niveles y los logros, como píxeles coloreados, distancia,
     circuitos cerrados y los días que jugaste, y cuándo empezó tu racha y cuándo continuó por última vez. Tus
     días empiezan y terminan según la zona horaria de tu teléfono, que el servidor solo guarda en su
     memoria${alerts ? ' (a menos que actives las notificaciones)' : ''}.</li>
@@ -157,7 +157,7 @@ Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
 <p>Puedes eliminar tu cuenta tú, al final de tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
 eliminan tu nombre de usuario (y los anteriores), tu contraseña, tu correo, tus inicios de sesión con Google y
 Apple (si iniciaste sesión con Apple, se le pide que desconecte el juego de tu cuenta), los dispositivos con
-la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cuentas, la racha y las invitaciones; tus píxeles desaparecen
+la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cifras, la racha y las invitaciones; tus píxeles desaparecen
 del mapa (los que otros jugadores pintaron encima después son suyos), y tus recorridos salen de la cámara
 rápida. Las copias de seguridad de los datos del juego se reemplazan con el tiempo: lo que se borró desaparece
 de ellas en un máximo de 30 días. Para preguntar por tus datos, ${reach}.</p>

@@ -36,7 +36,7 @@ cuenta.</p>
 <p>No se toleran los contenidos ofensivos ni los jugadores abusivos. Puedes reportar a un jugador desde su
 perfil (toca su nombre en una clasificación) y bloquearlo para no ver su nombre. Los reportes se revisan,
 normalmente en menos de un día. A quienes incumplan estas reglas se les puede cambiar el nombre (por uno que no
-podrán cambiar) o eliminar la cuenta, con lo que dibujó, sin previo aviso.</p>
+podrán cambiar) o eliminar la cuenta, con todo lo que dibujaron, sin previo aviso.</p>
 
 <h2>Tu cuenta</h2>
 <p>No compartas tu contraseña con nadie: respondes por lo que se haga con tu cuenta. Puedes eliminarla cuando

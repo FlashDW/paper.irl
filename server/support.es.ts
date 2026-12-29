@@ -24,9 +24,9 @@ compartir: <strong>${join}</strong> y tu nombre de usuario.`
     about: 'Cómo se juega a paper.irl, y respuestas sobre tu ubicación, tu cuenta y los demás jugadores.',
     body: `<h2>Cómo se juega</h2>
 <p>Estás en uno de los cuatro equipos. Toca <strong>Dibujar</strong> y camina, corre o viaja (si conduce otra
-persona): por donde pasas se dibuja en el mapa con el color de tu equipo. Vuelve a tu propio rastro para cerrar
-un circuito, y todo lo que quede dentro pasa a ser de tu equipo. Puedes bloquear el teléfono y guardarlo
-mientras te mueves (mira abajo).</p>${app}
+persona): tu recorrido se dibuja en el mapa con el color de tu equipo. Vuelve a tu propio rastro para cerrar
+un circuito, y todo lo que quede dentro pasará a ser de tu equipo. Puedes bloquear el teléfono y guardarlo
+mientras te mueves (ver más abajo).</p>${app}
 
 <h2>Dibujar con el teléfono bloqueado</h2>
 <p>El dibujo sigue cuando bloqueas el teléfono o cambias a otra app, hasta que tocas <strong>Detener</strong>.
@@ -41,8 +41,8 @@ notificación te avisa cuando pasa: tiene su interruptor en tu perfil. Basta con
 <h2>Rachas</h2>
 <p>Dibuja varios días seguidos y la llama que está junto a tu equipo los cuenta. Un día cuenta en cuanto
 dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a
-medianoche, según la hora del lugar donde estés. En tu perfil puedes activar un recordatorio para el final del
-día en que tu racha esté por terminar.</p>
+medianoche, según la hora del lugar donde estés. En tu perfil puedes activar un recordatorio para la noche
+en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
 <p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Al crear su cuenta en la
@@ -89,7 +89,7 @@ en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
     lo que dibujó se eliminan al momento.</li>
 </ul>
 
-<h2>Alguien es ofensivo</h2>
+<h2>Si alguien ofende</h2>
 <p>Toca su nombre en una clasificación para abrir su perfil. Ahí puedes <strong>reportar</strong> la cuenta (los
 reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre.</p>
 
