@@ -6,13 +6,20 @@
 import { esc } from './html.js';
 import { articlePage, type Site } from './pages.js';
 
-const UPDATED = 'December 28, 2026';
+const UPDATED = 'December 29, 2026';
 
 /**
  * `alerts`: this server can send alerts (land taken, a streak about to end). `ownerMail`: it emails
- * whoever looks after the game about reports, and a summary every week.
+ * whoever looks after the game about reports, and a summary every week. `news`: it emails players news
+ * about the game (newsMail.ts).
  */
-export function privacyPage({ contact, alerts = false, ownerMail = false, ...site }: Site & { contact?: string; alerts?: boolean; ownerMail?: boolean }): string {
+export function privacyPage({
+  contact,
+  alerts = false,
+  ownerMail = false,
+  news = false,
+  ...site
+}: Site & { contact?: string; alerts?: boolean; ownerMail?: boolean; news?: boolean }): string {
   const reach = contact
     ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
     : 'contact the person who runs this game';
@@ -73,8 +80,14 @@ the app doesn't use your location in the background.</p>
     takes one, it still works for logging in and for invitations you've sent. Other players don't see
     them (except on an invitation you sent with one); whoever looks after the game does.</li>
   <li><strong>Your email, if you add one:</strong> once you confirm it, so you can log in with it and
-    reset a forgotten password. The links we email are stored only as hashes and stop working after a
-    day (confirming) or an hour (resetting a password).</li>
+    reset a forgotten password. The links we email for that are stored only as hashes and stop working
+    after a day (confirming) or an hour (resetting a password).${
+      news
+        ? ` Now and then we also email you news
+    about the game, such as what's in a new version. Each of those emails has a link to stop them, and if
+    you use it, the game remembers that.`
+        : ''
+    }</li>
   <li><strong>Google or Apple, if you sign in with them:</strong> the ID they give your account, so
     they can open it again, and the email they say is verified (which becomes your account's email if
     it doesn't have one). The name they share is only used to suggest a username, and isn't kept.

@@ -685,7 +685,7 @@ function LoginMethods({
             )}
           </div>
           <span className="small muted login-what">
-            {account.email ?? 'None yet. Add one so you can reset your password if you forget it.'}
+            {account.email ?? 'None yet. Add one to reset your password if you forget it, and to get news about the game.'}
           </span>
           {account.pendingEmail && !editingEmail && (
             <p className="small notice login-pending">

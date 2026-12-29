@@ -32,6 +32,7 @@ if (copyDatabaseOnce(LEGACY_DB_PATH, config.dbPath)) {
 }
 
 const { logMailer, resendMailer } = await import('./mail.js');
+const { NEWS } = await import('./news.js');
 // Email goes through Resend when it is set up; in development the links are written to this log.
 const mailer = config.resendApiKey && config.mailFrom ? resendMailer(config.resendApiKey, config.mailFrom) : config.isProd ? null : logMailer;
 // Apple sign-in in the app: on once Apple takes the key (waiting for its answer a few seconds at most).
@@ -57,6 +58,7 @@ const app = createApp({
   mailer,
   appleAccess,
   push,
+  news: NEWS,
   hoodProvider: config.neighbourhoods ? overpassProvider() : null,
   ...(config.places && (({ place, shape }) => ({ placeProvider: place, shapeProvider: shape }))(nominatim())),
   staticDir: config.website === 'off' ? undefined : 'dist',
@@ -138,6 +140,12 @@ console.log(
           : mailer
             ? 'off (nobody who looks after it has a confirmed email, and CONTACT_EMAIL is not set)'
             : 'off (email is off)'
+  }`,
+);
+const readers = app.newsReaders();
+console.log(
+  `News by email to all players (server/news.ts): ${
+    readers === null ? 'off (email is off)' : `on, ${readers} of ${app.store.playerCount()} players get it`
   }`,
 );
 if (config.listPlayers) {

@@ -6,7 +6,7 @@ import { Store, type BoardRow, type LoginProvider, type Painted, type Player, ty
 import { APP_BUNDLE_ID, type AppleAccess } from './apple.js';
 import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js';
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
-import { confirmPage, homePage, noInvitePage, nothingHerePage, resetPage } from './pages.js';
+import { confirmPage, homePage, noInvitePage, nothingHerePage, resetPage, stopNewsPage } from './pages.js';
 import { invitePage } from './invite.js';
 import { SITE_ABOUT, SITE_FILES, SITE_TITLE, viewPage } from './site.js';
 import { qrSvg } from './qr.js';
@@ -17,6 +17,8 @@ import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
 import { JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import type { News } from './news.js';
+import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
 import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
@@ -156,6 +158,10 @@ export interface AppOptions {
   ownerEmails?: boolean;
   /** When those are sent (tests are less patient). */
   ownerMailTimings?: Partial<OwnerMailTimings>;
+  /** News to email all players (see news.ts): needs a `mailer` and `publicUrl`. */
+  news?: readonly News[];
+  /** How fast that goes out (tests are less patient). */
+  newsTimings?: Partial<NewsTimings>;
   /** Shown on the privacy policy, for questions about your data and deleting accounts. */
   contactEmail?: string;
   /** The oldest iPhone app version that still works with this server: older ones ask to be updated. */
@@ -450,6 +456,10 @@ export function createApp(opts: AppOptions) {
   const sendOwnerMail = async () =>
     ownerMail?.tick().catch((e: unknown) => console.error(`[mail] ${(e as Error)?.stack ?? e}`));
   const ownerMailTimer = ownerMail && setInterval(() => void sendOwnerMail(), 30_000).unref();
+  const newsMail = opts.news && opts.mailer && opts.publicUrl ? new NewsMail(store, opts.mailer, opts.news, opts.publicUrl, caretakers, opts.newsTimings, clock) : null;
+  /** Emails all players the news that is due. */
+  const sendNews = async () => newsMail?.tick().catch((e: unknown) => console.error(`[news] ${(e as Error)?.stack ?? e}`));
+  const newsTimer = newsMail && setInterval(() => void sendNews(), 30_000).unref();
   /** A player's own stats: with their progress toward achievements. */
   const ownStats = (id: number): PlayerStats => {
     const stats = store.statsById(id);
@@ -1042,7 +1052,7 @@ export function createApp(opts: AppOptions) {
     mailTo.record(to, now);
     try {
       await mailer(
-        store.playerByEmail(email) ? takenMail(email, site) : confirmMail(email, p.username, `${site}/?confirm=${token}`),
+        store.playerByEmail(email) ? takenMail(email, site) : confirmMail(email, p.username, `${site}/?confirm=${token}`, !!newsMail),
       );
     } catch (e) {
       console.warn(`[mail] could not send a confirmation link: ${(e as Error).message}`);
@@ -1665,10 +1675,21 @@ export function createApp(opts: AppOptions) {
   // Its icons, and the pictures links to it show.
   app.use(express.static(SITE_FILES, { index: false, redirect: false, maxAge: '1d' }));
   // The privacy policy and terms of use (linked from the sign-up screen and the profile).
-  app.get('/privacy', (req, res) => sendPage(res, privacyPage({ ...siteOf(req), contact: opts.contactEmail, alerts: !!push, ownerMail: !!ownerMail })));
+  app.get('/privacy', (req, res) => sendPage(res, privacyPage({ ...siteOf(req), contact: opts.contactEmail, alerts: !!push, ownerMail: !!ownerMail, news: !!newsMail })));
   app.get('/terms', (req, res) => sendPage(res, termsPage({ ...siteOf(req), contact: opts.contactEmail })));
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.
   app.get('/support', (req, res) => sendPage(res, supportPage({ ...siteOf(req), contact: opts.contactEmail, email: emailOn })));
+  // From an email with news: a page to stop those. (A mail app's own Unsubscribe button sends what the
+  // page's does, without opening it.)
+  app.get(`${STOP_PATH}/:token`, (req, res) => {
+    const stopped = store.newsStopped(String(req.params.token));
+    sendPage(res.status(stopped === null ? 404 : 200), stopNewsPage({ ...siteOf(req), contact: opts.contactEmail }, stopped));
+  });
+  app.post(`${STOP_PATH}/:token`, (req, res) => {
+    const again = req.query.again !== undefined;
+    const found = store.stopNews(String(req.params.token), !again);
+    sendPage(res.status(found ? 200 : 404), stopNewsPage({ ...siteOf(req), contact: opts.contactEmail }, found ? !again : null, again));
+  });
   // A player's own page to invite friends with. (With the name in the link, if they have changed theirs
   // since and nobody else has it: it's who their friend knows, and it works when signing up.)
   app.get('/join/:username', (req, res) => {
@@ -2281,7 +2302,11 @@ export function createApp(opts: AppOptions) {
     sendAlerts,
     /** Sends the emails about the game that are due (done every 30 s anyway). */
     sendOwnerMail,
-    /** Who those go to: whoever looks after the game, its address for questions, or nobody (null). */
+    /** Emails all players the news that is due (done every 30 s anyway). */
+    sendNews,
+    /** How many players get news by email (null: it is off). */
+    newsReaders: () => newsMail && store.newsReaders(),
+    /** Who the emails about the game go to: whoever looks after it, its address for questions, or nobody (null). */
     ownerMailTo: (): 'account' | 'contact' | null =>
       !ownerMail ? null : caretakerEmails().length ? 'account' : opts.contactEmail ? 'contact' : null,
     /** Forgets old trips (done every minute anyway). */
@@ -2296,13 +2321,14 @@ export function createApp(opts: AppOptions) {
     close: () =>
       new Promise<void>((res) => {
         closing = true;
+        newsMail?.close();
         // Big loops still filling in are finished first (they would be lost), for up to 10 s.
         if (fillTimer) clearImmediate(fillTimer);
         const until = Date.now() + 10_000;
         while (fills.length && Date.now() < until) fillTurn();
         if (fills.length) console.warn(`[fill] ${fills.length} big loop(s) were not finished before stopping.`);
         fills.length = 0;
-        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, ownerMailTimer, forgetTimer]) if (t) clearTimeout(t);
+        for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, ownerMailTimer, newsTimer, forgetTimer]) if (t) clearTimeout(t);
         io.close();
         http.close(() => {
           store.close();

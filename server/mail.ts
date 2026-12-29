@@ -1,29 +1,38 @@
 import { esc } from './html.js';
 
 /**
- * Sending email: links to confirm an address and to reset a forgotten password (and, to whoever looks
- * after the game, how it's going: see ownerMail.ts). On the live site it goes through Resend
- * (resend.com; RESEND_API_KEY and MAIL_FROM); in development emails are written to the server's log
- * instead.
+ * Sending email: links to confirm an address and to reset a forgotten password (and news to all players:
+ * see newsMail.ts; and to whoever looks after the game, how it's going: see ownerMail.ts). On the live
+ * site it goes through Resend (resend.com; RESEND_API_KEY and MAIL_FROM); in development emails are
+ * written to the server's log instead.
  */
 export interface Mail {
   to: string;
   subject: string;
   text: string;
   html: string;
+  /** More of the email's own headers, such as for a mail app's Unsubscribe button. */
+  headers?: Record<string, string>;
+  /** Resend sends only one email with the same key in a day, however often it is asked to. */
+  key?: string;
 }
 export type Mailer = (mail: Mail) => Promise<void>;
 
-/** Sends through Resend's API (an HTTPS request: hosts that block email ports still allow it). */
+/**
+ * Sends through Resend's API (an HTTPS request: hosts that block email ports still allow it). An error
+ * has the `status` of its answer, if there was one.
+ */
 export function resendMailer(apiKey: string, from: string): Mailer {
   return async (m) => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', ...(m.key && { 'idempotency-key': m.key }) },
+      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html, headers: m.headers }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) throw new Error(`Resend: HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 300)}`);
+    if (r.ok) return;
+    const why = (await r.text().catch(() => '')).slice(0, 300);
+    throw Object.assign(new Error(`Resend: HTTP ${r.status} ${why}`), { status: r.status });
   };
 }
 
@@ -39,20 +48,31 @@ export const mailCard = (body: string) => `<!doctype html><html><body style="mar
 ${body}
 </div></body></html>`;
 
+/** A link that looks like a button. */
+export const mailButton = (text: string, url: string) =>
+  `<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(text)}</a></p>`;
+
+/** What players typed: mail apps make links of anything like an address, and these shouldn't be tapped. */
+export const unlinked = (s: string) => s.replace(/\s+/g, ' ').replace(/[.:/@](?=\S)/g, '$&\u200b');
+
 /** An email with one button: a few lines of text, then the link. */
 function linkMail(to: string, subject: string, lines: string[], button: string, url: string, after: string): Mail {
   const text = `${lines.join('\n\n')}\n\n${button}: ${url}\n\n${after}\n\n— paper.irl`;
   const html = mailCard(`${lines.map((l) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(l)}</p>`).join('')}
-<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(button)}</a></p>
+${mailButton(button, url)}
 <p style="margin:0;font-size:13px;line-height:1.5;color:#666">${esc(after)}</p>`);
   return { to, subject, text, html };
 }
 
-export const confirmMail = (to: string, username: string, url: string) =>
+/** `news`: whoever confirms their address gets news about the game too (newsMail.ts). */
+export const confirmMail = (to: string, username: string, url: string, news = false) =>
   linkMail(
     to,
     'Confirm your email for paper.irl',
-    [`Hi ${username}, confirm this address to log in with it and to reset your password if you forget it.`],
+    [
+      `Hi ${username}, confirm this address to log in with it and to reset your password if you forget it.`,
+      ...(news ? ["Now and then we also email news about the game, such as what's in a new version. Each of those emails has a link to stop them."] : []),
+    ],
     'Confirm my email',
     url,
     "The link works for a day. If you didn't ask for this, ignore this email.",

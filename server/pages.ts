@@ -70,6 +70,7 @@ ${pageHead(info)}
   input { box-sizing: border-box; width: 100%; font: inherit; padding: 12px 14px; border: 1px solid #ccc; border-radius: 12px; background: #fff; }
   button, .button { display: block; box-sizing: border-box; width: 100%; font: inherit; font-weight: 600; text-align: center; text-decoration: none; color: #fff; background: #141414; border: 0; border-radius: 12px; padding: 13px 16px; margin: 16px 0; }
   button:disabled { opacity: .45; }
+  button.plain { color: #141414; background: #fff; border: 1px solid #ccc; }
   .error { color: #c62828; }
   .links { font-size: 14px; margin-top: 32px; }
   [hidden] { display: none; }
@@ -187,3 +188,31 @@ ${script(
 }).catch(function (e) { $('title').textContent = "Your email isn't confirmed"; fail(e); });`,
 )}`,
   );
+
+/**
+ * From the link in an email with news (newsMail.ts): stops those, or lets them come again. `stopped`:
+ * whether they are (null: nobody has this link). `again`: they have just been turned back on. (Only the
+ * button does it, not opening the page: mail apps and virus scanners open links by themselves.)
+ */
+export const stopNewsPage = ({ contact, ...site }: Site & { contact?: string }, stopped: boolean | null, again = false): string => {
+  const others = 'Emails you ask for, like a link to reset your password, still come.';
+  return page(
+    { ...site, title: 'News by email · paper.irl', about: 'Stop emails with news about paper.irl.', unlisted: true },
+    stopped === null
+      ? `<h1>This link doesn’t work</h1>
+<p>Part of it may be missing, or the account it was for is gone. To stop emails with news about paper.irl, use the link in the newest one${
+          contact ? `, or email <a href="mailto:${esc(contact)}">${esc(contact)}</a>` : ''
+        }.</p>`
+      : stopped
+        ? `<h1>You won’t get news by email any more</h1>
+<p>${others}</p>
+<form method="post" action="?again"><button class="plain">Get news again</button></form>`
+        : again
+          ? `<h1>You’ll get news by email again</h1>
+<p>Such as when there is a new version of paper.irl.</p>
+<form method="post" action="?"><button class="plain">Stop these emails</button></form>`
+          : `<h1>Stop news by email?</h1>
+<p>You won’t hear about new versions of paper.irl and other news any more. ${others}</p>
+<form method="post" action="?"><button>Stop these emails</button></form>`,
+  );
+};

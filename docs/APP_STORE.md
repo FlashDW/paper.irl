@@ -336,7 +336,9 @@ for tracking**:
 
 - Location → **Precise Location** (drawing where you go)
 - Contact Info → **Email Address** (only if a player adds one, or signs in with Google or Apple:
-  sign-in and password reset)
+  sign-in and password reset). Before the first email with news goes out to players (*Emailing all
+  players* in the README), tick **Developer's Advertising or Marketing** for it as well: Apple counts
+  emails you send to your players there. You can change these answers at any time, without a new version.
 - Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**

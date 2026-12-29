@@ -114,7 +114,7 @@ export const MAP_RESET = 2;
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -248,8 +248,8 @@ const SCHEMA = `
     geometry   TEXT,
     fetched_at INTEGER NOT NULL
   );
-  -- Settings of the game itself, such as 'map_reset': the last MAP_RESET done; and what the emails to
-  -- its owner have told so far (see ownerMail.ts).
+  -- Settings of the game itself, such as 'map_reset': the last MAP_RESET done; what the emails to its
+  -- owner have told so far (see ownerMail.ts); and how far each email with news has got (newsMail.ts).
   CREATE TABLE IF NOT EXISTS game_state (
     key   TEXT PRIMARY KEY,
     value INTEGER NOT NULL
@@ -322,6 +322,14 @@ const SCHEMA = `
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   ) WITHOUT ROWID;
+  -- The link in a player's emails with news that stops them (see newsMail.ts): its secret, made for the
+  -- first one, and when they used it ('stopped_at'; null: they get the news). (It goes with the player by
+  -- itself, so that an earlier version of the server can delete one.)
+  CREATE TABLE IF NOT EXISTS news_links (
+    player_id  INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    token      TEXT NOT NULL UNIQUE,
+    stopped_at INTEGER
+  );
   -- iPhones that get alerts: the address Apple gave the phone ('device'), its time zone (for none at
   -- night), what it wants them about ('kinds': see shared/alerts.ts, separated by spaces), and the
   -- login on it (as in sessions), which it goes with: once logged out, no more alerts.
@@ -558,6 +566,15 @@ export class Store {
       dropLink: p('DELETE FROM email_links WHERE token = ?'),
       pendingEmail: p(`SELECT email FROM email_links WHERE player_id = ? AND kind = 'confirm' AND expires_at > ?
                        ORDER BY created_at DESC LIMIT 1`),
+      newsReaders: p(`SELECT COUNT(*) AS n FROM emails e LEFT JOIN news_links l ON l.player_id = e.player_id
+                      WHERE l.stopped_at IS NULL`),
+      nextNewsReader: p(`SELECT pl.id, pl.username, e.email FROM emails e JOIN players pl ON pl.id = e.player_id
+                         LEFT JOIN news_links l ON l.player_id = e.player_id
+                         WHERE e.player_id > ? AND e.player_id <= ? AND l.stopped_at IS NULL ORDER BY e.player_id LIMIT 1`),
+      addNewsLink: p('INSERT INTO news_links (player_id, token) VALUES (?, ?) ON CONFLICT (player_id) DO NOTHING'),
+      newsLink: p('SELECT token FROM news_links WHERE player_id = ?'),
+      newsStopped: p('SELECT stopped_at FROM news_links WHERE token = ?'),
+      stopNews: p('UPDATE news_links SET stopped_at = ? WHERE token = ?'),
       deleteAllSessions: p('DELETE FROM sessions WHERE player_id = ?'),
       owned: p('SELECT owned FROM ownership WHERE player_id = ?'),
       rank: p('SELECT COUNT(*) + 1 AS r FROM ownership WHERE owned > ?'),
@@ -1169,6 +1186,34 @@ export class Store {
   removeEmail(playerId: number) {
     this.q.removeEmail.run(playerId);
     this.q.dropLinks.run(playerId, 'confirm');
+  }
+
+  // ---------- news by email (see newsMail.ts) ----------
+  /** How many players get it: those with a confirmed email who haven't stopped it. */
+  newsReaders(): number {
+    return (this.q.newsReaders.get() as { n: number }).n;
+  }
+
+  /** The first of them after player number `after`, up to `upTo`. */
+  nextNewsReader(after: number, upTo: number) {
+    return this.q.nextNewsReader.get(after, upTo) as { id: number; username: string; email: string } | undefined;
+  }
+
+  /** The secret in the link that stops a player's news. */
+  newsLink(playerId: number): string {
+    this.q.addNewsLink.run(playerId, newToken());
+    return (this.q.newsLink.get(playerId) as { token: string }).token;
+  }
+
+  /** Whether the player with this link has stopped it (null: there is no such link). */
+  newsStopped(token: string): boolean | null {
+    const link = this.q.newsStopped.get(token) as { stopped_at: number | null } | undefined;
+    return link ? link.stopped_at !== null : null;
+  }
+
+  /** Stops the news of the player with this link, or lets it come again: whether there is one. */
+  stopNews(token: string, stop: boolean): boolean {
+    return this.q.stopNews.run(stop ? Date.now() : null, token).changes > 0;
   }
 
   /** Which of Google and Apple the player can sign in with. */

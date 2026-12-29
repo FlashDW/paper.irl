@@ -3,7 +3,7 @@ import { colorToHex } from '../shared/grid.js';
 import { Throttle } from './auth.js';
 import type { ReportRow, Store } from './db.js';
 import { esc } from './html.js';
-import { mailCard, type Mail, type Mailer } from './mail.js';
+import { mailCard, unlinked, type Mail, type Mailer } from './mail.js';
 import { knownZone, timeIn } from './zones.js';
 
 /**
@@ -174,8 +174,6 @@ const dateTime = (at: number, zone = 'UTC') =>
   })
     .format(at)
     .replace(/\s/g, ' ');
-/** What players typed: mail apps make links of anything like an address, and these shouldn't be tapped. */
-const unlinked = (s: string) => s.replace(/\s+/g, ' ').replace(/[.:/@](?=\S)/g, '$&\u200b');
 
 const P = 'margin:0 0 14px;font-size:15px;line-height:1.5';
 const SMALL = 'margin:0;font-size:13px;line-height:1.5;color:#666';

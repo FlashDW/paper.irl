@@ -192,7 +192,7 @@ export function Onboarding({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="To reset a lost password"
+                  placeholder="For lost passwords and news"
                   maxLength={254}
                   autoComplete="email"
                   autoCapitalize="off"

@@ -283,6 +283,25 @@ whom, and what each team holds (`server/ownerMail.ts`). They go to the confirmed
 account, or without one to `CONTACT_EMAIL`. If many reports come in, they share an email.
 `OWNER_EMAILS=off` stops both.
 
+**Emailing all players**, such as about a new version: the emails are written in `server/news.ts`, and
+the server sends each one by itself, half a minute after it starts with it (`server/newsMail.ts`). The
+steps:
+
+1. Add it to `server/news.ts` and run the tests (`npm test`).
+2. Look at it (`npx tsx scripts/news-preview.mts > preview.html`) and show it to the owner: once it is
+   out it can't be taken back. With `to: 'owner'` it is sent to whoever looks after the game only, to
+   try it out, and with `'everyone'` after that to all.
+3. Put it live once they say so. The log then says to how many players it goes, and when it's done
+   (`[news] …`), and at every start how many get news at all.
+
+It goes to every player with a confirmed email who had an account when it began, once each, however
+often the server restarts: at most 70 a day (Resend's free plan sends 100, and links to reset a
+password need some of them), and the rest on the days after, up to the last day set for it (`until`).
+Each has a link to stop these emails, which mail apps also show as their Unsubscribe button; links to
+confirm an address or reset a password still come. They are for news about the game only, such as what
+changes in it, as the privacy policy says and players are told when they confirm their address. Never
+put ads in them: those are a different matter by law (in the US they have to show a postal address).
+
 **To see everyone who has an account**, even past the 50 the leaderboard lists, set
 `LIST_PLAYERS=on` in Railway's Variables: the server writes the newest 200 usernames to its log when
 it starts. Delete the variable afterwards.
@@ -314,8 +333,10 @@ Apple's key is also what tells Apple to disconnect a player who deletes their ac
 that; see `server/apple.ts`). When the server starts it checks that Apple takes the key, and leaves
 the Apple button off if it doesn't; the `Sign-in:` line in the log says which buttons are on, and
 `/api/config` too (`app`). People who choose "Hide My Email" get an `@privaterelay.appleid.com`
-address; for your emails to reach them, add your sending domain at Apple under **Services → Sign in
-with Apple for Email Communication**. (In a web browser, with `WEBSITE=on`, the two buttons have
+address, and Apple sends back emails to those from domains it hasn't been told about. So add yours at
+developer.apple.com: **Certificates, Identifiers & Profiles → Services → Sign in with Apple for Email
+Communication → Configure**, the **(+)** at Email Sources, and enter `paperirl.com, send.paperirl.com`
+(the second is where Resend sends them from). (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
 **Notifications** on players' iPhones, when another team takes their land and when their streak is about
