@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import type { Site } from './site.js';
 import { termsInSpanish } from './terms.es.js';
 
-const UPDATED = '2026-12-28';
+const UPDATED = '2026-12-29';
 
 /** `contact`: the address for questions (missing: there is none). */
 export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
@@ -28,7 +28,9 @@ don't make an account.</p>
 <h2>Stay safe</h2>
 <ul>
   <li>Watch where you're going, not the screen. Keep to safe, public places, and look out for traffic.</li>
-  <li>Never use the game while driving or riding a bike. A passenger may play.</li>
+  <li>Never use the game while driving. A passenger may play.</li>
+  <li>You can play on a bike. The game keeps drawing with the phone in your pocket, so leave it there
+    while you ride.</li>
   <li>Don't go onto private property or anywhere you're not allowed to be, and respect closures and
     local rules.</li>
   <li>Dress for the weather, and don't put yourself at risk to take or keep land.</li>

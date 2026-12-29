@@ -1,3 +1,4 @@
+import type { Lang } from '../../shared/i18n';
 import { TEAM_NAMES, type Team } from '../../shared/protocol';
 import { t } from './lang';
 import { useColorBlind } from './teamColors';
@@ -44,6 +45,31 @@ export const Logo = ({ size = 18 }: { size?: number }) => (
     <rect x="1" y="1" width="1" height="1" fill="#1a1a1a" />
     <rect y="2" width="1" height="1" fill="#2e9d48" />
     <rect x="2" y="2" width="1" height="1" fill="#1e6fe5" />
+  </svg>
+);
+/** The flag each language goes by on the website. (Drawn here, as Windows shows the ones among the emoji as two letters.) */
+const FLAGS: Record<Lang, React.ReactElement> = {
+  en: (
+    <>
+      <path fill="#fff" d="M0 0h56v39H0z" />
+      <path stroke="#b31942" strokeWidth={3} shapeRendering="crispEdges" d="M0 1.5h56M0 7.5h56M0 13.5h56M0 19.5h56M0 25.5h56M0 31.5h56M0 37.5h56" />
+      <path fill="#0a3161" shapeRendering="crispEdges" d="M0 0h24v21H0z" />
+      <path stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeDasharray="0 4.8" d="M2.4 2.6h19.3M4.8 7.9h14.5M2.4 13.1h19.3M4.8 18.4h14.5" />
+    </>
+  ),
+  es: (
+    <>
+      <path fill="#c60b1e" d="M0 0h56v39H0z" />
+      <path fill="#ffc400" shapeRendering="crispEdges" d="M0 9.75h56v19.5H0z" />
+      <path fill="#ad1519" d="M13.3 14.3h10.4v6.8a5.2 5.2 0 0 1-10.4 0zM14.7 11.1h7.6v2h-7.6z" />
+      <path fill="#fff" opacity={0.85} d="M18.5 14.3h5.2v5.6h-5.2z" />
+      <path fill="#8f8f8f" d="M9.9 13.9h2v11.2h-2zM25.1 13.9h2v11.2h-2z" />
+    </>
+  ),
+};
+export const Flag = ({ lang }: { lang: Lang }) => (
+  <svg className="flag" width={28} height={19.5} viewBox="0 0 56 39" aria-hidden>
+    {FLAGS[lang]}
   </svg>
 );
 export const IconReplay = () => (

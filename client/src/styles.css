@@ -67,7 +67,8 @@ button:disabled { cursor: default; }
   background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); font-size: 14px; font-weight: 550;
 }
 .pill-btn:hover { background: var(--surface-2); }
-.lang-btn { color: var(--ink); text-decoration: none; }
+.pill-btn.lang-btn { padding: 0 9px; }
+.flag { display: block; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
 .me-chip { padding-left: 6px; }
 .me-avatar {
   width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: #fff;

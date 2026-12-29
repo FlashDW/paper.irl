@@ -1,4 +1,5 @@
 import { isLang, LANGS, LANGUAGES } from '../../shared/i18n';
+import { Flag } from './icons';
 import { chooseLang, chosenLang, lang, t } from './lang';
 import { Switch } from './Switch';
 import { setColorBlind, useColorBlind } from './teamColors';
@@ -29,12 +30,12 @@ export function DisplaySettings() {
   );
 }
 
-/** On the website: the same page in the other language. */
+/** On the website: the same page in the other language, behind its flag. */
 export function LanguageLink({ className = '' }: { className?: string }) {
   const other = LANGS.find((l) => l !== lang())!;
   return (
     <a className={`pill-btn lang-btn${className}`} href={`/?lang=${other}`} hrefLang={other} lang={other} aria-label={LANGUAGES[other]} title={LANGUAGES[other]}>
-      {other.toUpperCase()}
+      <Flag lang={other} />
     </a>
   );
 }

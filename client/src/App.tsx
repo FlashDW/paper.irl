@@ -64,6 +64,7 @@ import {
 import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
 import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
+import { useGone } from './gone';
 import { ratingAsked, ratingDue } from './rating';
 import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
@@ -248,6 +249,7 @@ export function App() {
   const [scope, setScope] = useState<BoardScope>(savedScope);
   const [period, setPeriod] = useState<Period>(savedPeriod);
   const [connected, setConnected] = useState(false);
+  const gone = useGone(connected);
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [zoom, setZoom] = useState(2);
@@ -1499,8 +1501,8 @@ export function App() {
     const help = () => setPanel({ kind: 'location' });
     if (geo.status === 'denied') status = { text: t('Location is off. Tap to turn it on'), action: help };
     else if (geo.status === 'unavailable') status = { text: t('Can’t find your location. Tap for help'), action: help };
-    else if (!connected && drawing) status = { text: t('No connection. Keep going: your route is saved and drawn in when you’re back online') };
-    else if (!connected) status = { text: t('Connecting…') };
+    else if (gone && drawing) status = { text: t('No connection. Keep going: your route is saved and drawn in when you’re back online') };
+    else if (gone) status = { text: t('Connecting…') };
     else if (geo.status !== 'ok') status = { text: t('Finding your location…') };
     else if (hereError) status = { text: devEnabled ? `${hereError} Try “Simulate location”.` : hereError };
     else if (drawing && note) status = { text: note };

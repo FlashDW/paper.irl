@@ -129,8 +129,8 @@ website's leaderboard. The choice stays on the phone; the server isn't told.
 
 **Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
 by the iPhone's language (or the one picked for paper.irl in iOS's settings), and your profile has a choice of its own,
-under **Display**. The website goes by the browser's language and has a link to the other one. What only the owner
-sees (their tools, their emails, the log) is in English.
+under **Display**. The website goes by the browser's language, and a button with a flag on it switches to the other
+one. What only the owner sees (their tools, their emails, the log) is in English.
 
 **Accounts.** Make one with a username and password, or with **Continue with Google** or **Continue
 with Apple** (the first time, you pick the username other players see). Adding an email (when making
@@ -440,7 +440,9 @@ listed in `.env.example`.
   A fix may say how long ago it was taken (`age`, up to a day): the client holds fixes taken
   while the connection is down (or whose answer timed out) and sends them once it is back, starting
   with the last one the server had, so gaps are timed by when they were passed; a fix older than
-  the last one the connection had draws nothing (`client/src/trip.ts`). The trip in progress is also
+  the last one the connection had draws nothing (`client/src/trip.ts`). The game says that there is
+  no connection only once it has been gone for 4 seconds (`client/src/gone.ts`), as iOS cuts it off
+  whenever the phone is locked and it's back about a second after that. The trip in progress is also
   saved on the device, so it can be resumed after a reload. In the iPhone app, a recorder
   (`ios/App/App/BackgroundTripPlugin.swift`, used from `client/src/backgroundTrip.ts`) takes the
   fixes while the app is in the background and drawing is on, and sends them itself as it goes

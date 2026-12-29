@@ -16,7 +16,9 @@ cuenta.</p>
 <ul>
   <li>Mira por dónde vas, no la pantalla. Quédate en lugares públicos y seguros, y ten cuidado con el
     tráfico.</li>
-  <li>Nunca uses el juego mientras conduces o vas en bicicleta. Si conduce otra persona, puedes jugar.</li>
+  <li>Nunca uses el juego mientras conduces. Si conduce otra persona, puedes jugar.</li>
+  <li>Puedes jugar en bicicleta. El juego sigue dibujando con el teléfono en el bolsillo, así que déjalo ahí
+    mientras pedaleas.</li>
   <li>No entres en propiedades privadas ni en ningún lugar donde no se te permita estar, y respeta los cierres
     y las normas locales.</li>
   <li>Vístete según el tiempo que haga, y no te pongas en riesgo por ganar o conservar territorio.</li>
