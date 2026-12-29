@@ -1,5 +1,6 @@
 import { addProtocol, type ExpressionSpecification, type Map as MLMap } from 'maplibre-gl';
 import { CLEAR_COLORS, TEAM_COLORS, TEAMS, type Team } from '../../shared/protocol';
+import { teamShape, type Rgb } from './mapPictures';
 import { teamHex } from './teamColors';
 
 /**
@@ -14,27 +15,6 @@ export const teamFill = (): ExpressionSpecification =>
 
 /** The pictures' size. (Drawn smaller, down to 8 px: see `sizes`.) */
 const PX = 128;
-
-/** A team's shape in the middle of a square, `size` of it wide. The same as in the lists (.team-dot in styles.css). */
-function shape(team: Team, size: number, color: string): ImageData {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = PX;
-  const g = canvas.getContext('2d')!;
-  const c = PX / 2;
-  const r = (PX * size) / 2;
-  g.fillStyle = color;
-  g.beginPath();
-  if (team === 'green') g.arc(c, c, r, 0, 2 * Math.PI);
-  else if (team === 'blue') g.rect(c - r * 0.9, c - r * 0.9, r * 1.8, r * 1.8);
-  else {
-    // Yellow: a square on its corner. Red: a triangle, pointing up.
-    const points = team === 'yellow' ? [[0, -1.2], [1.2, 0], [0, 1.2], [-1.2, 0]] : [[0, -1.05], [1.12, 0.88], [-1.12, 0.88]];
-    for (const [x, y] of points) g.lineTo(c + x * r, c + y * r);
-  }
-  g.closePath();
-  g.fill();
-  return g.getImageData(0, 0, PX, PX);
-}
 
 /** The map zooms (whole numbers) at which a pixel is so many screen pixels wide, for a grid level. */
 const sizes = (level: number): [zoom: number, px: number][] => [8, 16, 32, 64, 128].map((px) => [level - 9 + Math.log2(px), px]);
@@ -52,18 +32,20 @@ export function pixelMarks(level: number): ExpressionSpecification {
 /** The shape of the team holding the most pixels in an area, all over it. */
 export const areaMarks: ExpressionSpecification = ['concat', 'mark-area-', ['get', 't']];
 
-/** Gives the map the shapes' pictures. */
+/** Gives the map the shapes' pictures, once. */
 export function addMarks(m: MLMap, level: number) {
+  if (m.hasImage('mark-area-red')) return;
   for (const t of TEAMS) {
+    const shape = (color: Rgb, opacity?: number) => teamShape(t, PX, 0.42 * PX, color, opacity);
     // Light on the dark colors, dark on the light ones.
-    const inside = shape(t, 0.42, t === 'red' || t === 'blue' ? 'rgba(255, 255, 255, 0.68)' : 'rgba(0, 0, 0, 0.5)');
+    const inside = t === 'red' || t === 'blue' ? shape([255, 255, 255], 0.68) : shape([0, 0, 0], 0.5);
     for (const [, px] of sizes(level)) m.addImage(`mark-${px}-${t}`, inside, { pixelRatio: PX / px });
-    m.addImage(`mark-area-${t}`, shape(t, 0.42, teamAreaMark(t)), { pixelRatio: PX / 14 });
+    m.addImage(`mark-area-${t}`, shape(AREA_MARKS[t]), { pixelRatio: PX / 14 });
   }
 }
 
 /** The shapes over an area are in its team's color, darker for the light ones so they show on them. */
-const teamAreaMark = (t: Team) => ({ red: '#a11d15', blue: '#0e3a84', green: '#1d7a4c', yellow: '#8a6d00' })[t];
+const AREA_MARKS: Record<Team, Rgb> = { red: [161, 29, 21], blue: [14, 58, 132], green: [29, 122, 76], yellow: [138, 109, 0] };
 
 /** A color as a picture holds it: a pixel's red, green, blue and opacity, a byte each, as one number. */
 const pixelOf = (c: number) => new Uint32Array(new Uint8Array([c >> 16, (c >> 8) & 255, c & 255, 255]).buffer)[0];

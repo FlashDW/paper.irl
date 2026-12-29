@@ -427,6 +427,7 @@ for tracking**:
   • paper.irl is now in Spanish too. It goes by your iPhone's language, and you can pick one in your profile.
   • Color-blind mode: team colors that are easier to tell apart, and a shape for each team. Turn it on in your profile.
   • Texts and buttons fit better on the smallest iPhones.
+  • Fixed: an error could stop the game after your phone had been locked.
   ```
 
 **The page in Spanish** (from version 1.4). Two Spanish pages are possible: **Spanish (Mexico)** is the one
@@ -486,6 +487,7 @@ while a new version is being prepared, and goes out with it:
   • paper.irl ahora está en español. Usa el idioma de tu iPhone, y puedes elegir otro en tu perfil.
   • Modo para daltonismo: colores de equipo más fáciles de distinguir y una figura para cada equipo. Actívalo en tu perfil.
   • Los textos y los botones caben mejor en los iPhone más pequeños.
+  • Corregido: un error podía detener el juego después de tener el iPhone bloqueado.
   ```
 
 **Accessibility** (optional, from version 1.4, once it is out): the App Store page can say that the game doesn't

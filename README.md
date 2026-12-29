@@ -545,6 +545,11 @@ listed in `.env.example`.
   own position is a dot in your team's color with the pixel you're on outlined (dashed while drawing
   is off) and a dark beam turned to the compass heading (`client/src/useHeading.ts`), shown once the
   globe has flattened into the flat map (from zoom 12).
+  iOS may take an app's graphics away while it is in the background. MapLibre gets them back and sets
+  the map up as it was, but has no sources or layers until then, so everything that changes those goes
+  through `client/src/mapParts.ts`, which holds the changes back meanwhile. The map's small pictures
+  are worked out pixel by pixel (`client/src/mapPictures.ts`), as a phone short of graphics can't read
+  one back from a canvas.
 - **Color-blind mode** (`client/src/teamColors.ts`, `client/src/teamMarks.ts`): the server only knows
   the usual colors, so the phone recolors its zoomed-out tiles itself (a `recolor://` address in
   MapLibre), and live pixels carry their team rather than a color. The shapes are fill patterns, lined

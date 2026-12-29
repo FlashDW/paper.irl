@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { headingBeam, teamShape, type Picture } from '../client/src/mapPictures.js';
 import { CLEAR_COLORS, TEAM_COLORS, TEAMS, type Team } from '../shared/protocol.js';
 
 /**
@@ -61,4 +62,33 @@ test('the styles use the same colors, and what is written on them can be read', 
     assert.ok(contrast(value(clear, `on-${team}`), CLEAR_COLORS[team]) >= 4.5, `text on ${team}`);
     assert.ok(contrast(value(clear, `${team}-text`), 0xffffff) >= 4.5, `text in ${team} on white`);
   }
+});
+
+/** How much of a picture is colored in, from 0 to 1, at a place in it (0,0: the top left corner; 1,1: the bottom right one). */
+const at = ({ width, height, data }: Picture, x: number, y: number) =>
+  data[(Math.min(height - 1, Math.floor(y * height)) * width + Math.min(width - 1, Math.floor(x * width))) * 4 + 3] / 255;
+
+test('the teams’ shapes on the map: a triangle, a square, a circle and a diamond, in the middle and in one color', () => {
+  const seen = Object.fromEntries(TEAMS.map((t) => [t, teamShape(t, 128, 0.42 * 128, [255, 128, 0])])) as Record<Team, Picture>;
+  for (const t of TEAMS) {
+    const { width, height, data } = seen[t];
+    assert.deepEqual([width, height, data.length], [128, 128, 128 * 128 * 4]);
+    for (let i = 0; i < data.length; i += 4) assert.deepEqual([...data.slice(i, i + 3)], [255, 128, 0]);
+    assert.equal(at(seen[t], 0.5, 0.5), 1, `${t}: the middle`);
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0, 0.5]]) assert.equal(at(seen[t], x, y), 0, `${t}: nothing at the edges`);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) assert.equal(data[(y * 128 + x) * 4 + 3], data[(y * 128 + 127 - x) * 4 + 3], `${t}: the same on both sides`);
+  }
+  // A place in its corners tells each from the others: only the square has its top ones, only the triangle reaches the bottom ones.
+  const corners = (t: Team) => [at(seen[t], 0.34, 0.34), at(seen[t], 0.3, 0.675), at(seen[t], 0.355, 0.355), at(seen[t], 0.5, 0.26)].map(Math.round);
+  assert.deepEqual(corners('blue'), [1, 0, 1, 0]);
+  assert.deepEqual(corners('red'), [0, 1, 0, 0]);
+  assert.deepEqual(corners('green'), [0, 0, 1, 0]);
+  assert.deepEqual(corners('yellow'), [0, 0, 0, 1]);
+  assert.equal(Math.round(at(teamShape('green', 128, 54, [0, 0, 0], 0.5), 0.5, 0.5) * 10), 5, 'see-through, if asked');
+});
+
+test('the beam that shows which way you face points up, and fades out', () => {
+  const beam = headingBeam();
+  assert.ok(at(beam, 0.5, 0.4) > 0.5 && at(beam, 0.5, 0.25) > 0.25 && at(beam, 0.5, 0.25) < 0.4 && at(beam, 0.5, 0.05) < 0.05);
+  for (const [x, y] of [[0.5, 0.7], [0.25, 0.5], [0.75, 0.5], [0.1, 0.1], [0.5, 0]]) assert.equal(at(beam, x, y), 0);
 });

@@ -10,9 +10,7 @@ import {
   LngLat,
   Map as MLMap,
   type ExpressionSpecification,
-  type GeoJSONSource,
   type MapSourceDataEvent,
-  type RasterTileSource,
   type StyleSpecification,
 } from 'maplibre-gl';
 import { CHUNK_SIZE, MAX_LAT, cellRing, chunkKey, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
@@ -25,6 +23,8 @@ import { buttonAt, settlePage } from './pageFix';
 import { FX_FADE, FX_HOLD, FillFx, type FxRegion, type ReplayFx } from './fillFx';
 // MapLibre 6 ships its worker as a separate ES module; let Vite bundle it.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { MapParts } from './mapParts';
+import { headingBeam } from './mapPictures';
 import { SERVER } from './native';
 import { startupMark } from './startupLog';
 import { colorBlind, teamHex, teamOfColor } from './teamColors';
@@ -108,28 +108,6 @@ export interface MePosition {
   drawing: boolean;
   /** Which way you are facing (the compass), in degrees clockwise from north (null: not known). */
   heading: number | null;
-}
-
-/**
- * The picture that shows which way you face, pointing up (north) before it is turned: a soft dark
- * beam, which shows on every team's color, your own included.
- */
-function headingImage() {
-  const size = 200, c = size / 2, r = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d')!;
-  const beam = g.createRadialGradient(c, c, 12, c, c, r);
-  beam.addColorStop(0, 'rgba(17,17,24,0.6)');
-  beam.addColorStop(0.5, 'rgba(17,17,24,0.3)');
-  beam.addColorStop(1, 'rgba(17,17,24,0)');
-  g.fillStyle = beam;
-  g.beginPath();
-  g.moveTo(c, c);
-  g.arc(c, c, r, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
-  g.closePath();
-  g.fill();
-  return g.getImageData(0, 0, size, size);
 }
 
 async function loadStyle(): Promise<StyleSpecification> {
@@ -222,6 +200,8 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 
 export class CanvasMap {
   map!: MLMap;
+  /** The map's sources and layers: changed only through this once they are made. */
+  private parts!: MapParts;
   private level: number;
   private chunks = new Map<string, ChunkState>();
   private loading = new Map<string, AbortController>();
@@ -263,7 +243,7 @@ export class CanvasMap {
     this.visible = [];
     if (!this.ready) return;
     this.bumpOverview();
-    (this.map.getSource('overview') as RasterTileSource).setTiles([this.tileUrl()]);
+    this.parts.setTiles('overview', this.tileUrl());
     this.queueRender();
     this.updateViewport();
   }
@@ -311,6 +291,7 @@ export class CanvasMap {
       fadeDuration: 0,
       renderWorldCopies: false, // one world: keeps chunk maths simple at the antimeridian
     });
+    this.parts = new MapParts(this.map);
     if (whole) this.map.setPadding(whole.padding);
     this.addCredit();
     this.map.touchZoomRotate.disableRotation();
@@ -481,7 +462,6 @@ export class CanvasMap {
         'fill-antialias': false,
       },
     });
-    addMarks(m, this.level);
     m.addLayer({
       id: 'areas-marks',
       type: 'fill',
@@ -567,7 +547,7 @@ export class CanvasMap {
     });
     // You: how precise your location is, the pixel you are on, which way you face, and a dot.
     m.addSource('me', { type: 'geojson', data: fc() });
-    if (!m.hasImage('heading')) m.addImage('heading', headingImage(), { pixelRatio: 2 });
+    if (!m.hasImage('heading')) m.addImage('heading', headingBeam(), { pixelRatio: 2 });
     m.addLayer({
       id: 'me-accuracy',
       type: 'fill',
@@ -632,25 +612,26 @@ export class CanvasMap {
   /** The game is shown in another language now: so are the map's names. */
   setLanguage() {
     if (!this.ready) return;
-    for (const [layer, label] of this.labels) this.map.setLayoutProperty(layer, 'text-field', inLanguage(label));
+    for (const [layer, label] of this.labels) this.parts.setLayout(layer, 'text-field', inLanguage(label));
   }
 
   /** The colors or the shapes of the teams changed (color-blind mode was switched on or off). */
   setColors() {
     if (!this.ready) return;
-    const m = this.map;
-    for (const id of ['pixels', 'replay', 'me-accuracy']) m.setPaintProperty(id, 'fill-color', teamFill());
-    m.setPaintProperty('areas-fill', 'fill-color', ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111']);
-    m.setPaintProperty('me-dot', 'circle-color', teamFill());
-    if (this.worldTint) m.setPaintProperty('world-tint', 'fill-color', teamHex(this.worldTint));
+    const parts = this.parts;
+    for (const id of ['pixels', 'replay', 'me-accuracy']) parts.setPaint(id, 'fill-color', teamFill());
+    parts.setPaint('areas-fill', 'fill-color', ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111']);
+    parts.setPaint('me-dot', 'circle-color', teamFill());
+    if (this.worldTint) parts.setPaint('world-tint', 'fill-color', teamHex(this.worldTint));
     for (const [f, region] of this.replayRegions) region.color = this.fillHex(f);
     this.showMarks();
-    (m.getSource('overview') as RasterTileSource).setTiles([this.tileUrl()]);
+    parts.setTiles('overview', this.tileUrl());
   }
 
   /** In color-blind mode, the teams' shapes show with their pixels: the live ones, or the time-lapse's. */
   private showMarks() {
-    const on = (id: string, yes: boolean) => this.map.setLayoutProperty(id, 'visibility', yes && colorBlind() ? 'visible' : 'none');
+    if (colorBlind()) this.parts.change('marks', () => addMarks(this.map, this.level));
+    const on = (id: string, yes: boolean) => this.parts.setLayout(id, 'visibility', yes && colorBlind() ? 'visible' : 'none');
     on('areas-marks', true);
     on('pixels-marks', !this.replayPlan);
     on('replay-marks', !!this.replayPlan);
@@ -682,7 +663,7 @@ export class CanvasMap {
     this.pendingOverview = false;
     this.clearedUnder = false;
     this.bumpOverview();
-    (this.map.getSource('overview') as RasterTileSource).setTiles([this.tileUrl()]);
+    this.parts.setTiles('overview', this.tileUrl());
     this.drawnSoon('overview');
   }
 
@@ -728,7 +709,7 @@ export class CanvasMap {
             geometry: { type: 'Point', coordinates: gridToLngLat(cells[i] + 0.5, cells[i + 1] + 0.5, this.level) },
           });
         }
-        (this.map.getSource('heat') as GeoJSONSource).setData(fc(features));
+        this.parts.setData('heat', fc(features));
       },
       () => {
         if (this.heatArea === area) this.heatArea = null; // try again on the next move
@@ -1013,19 +994,18 @@ export class CanvasMap {
         state.features ??= this.chunkFeatures(k, state.held ? shown(state.teams, state.held) : state.teams);
         for (const f of state.features) features.push(f);
       }
-      (this.map.getSource('pixels') as GeoJSONSource).setData(fc(features));
+      this.parts.setData('pixels', fc(features));
       this.drawnSoon('pixels');
     });
   }
 
   // ---------- grid, you ----------
   private updateGrid(z: number) {
-    const src = this.map.getSource('grid') as GeoJSONSource;
-    if (z < GRID_MIN_ZOOM) return src.setData(fc());
+    if (z < GRID_MIN_ZOOM) return this.parts.setData('grid', fc());
     const b = this.map.getBounds();
     const nw = lngLatToCell(b.getWest(), b.getNorth(), this.level);
     const se = lngLatToCell(b.getEast(), b.getSouth(), this.level);
-    if ((se.x - nw.x) + (se.y - nw.y) > 1200) return src.setData(fc());
+    if ((se.x - nw.x) + (se.y - nw.y) > 1200) return this.parts.setData('grid', fc());
     const [west, north] = gridToLngLat(nw.x, nw.y, this.level);
     const [east, south] = gridToLngLat(se.x + 1, se.y + 1, this.level);
     const lines: GeoJSON.Position[][] = [];
@@ -1037,7 +1017,7 @@ export class CanvasMap {
       const lat = gridToLngLat(0, y, this.level)[1];
       lines.push([[west, lat], [east, lat]]);
     }
-    src.setData(fc([{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }]));
+    this.parts.setData('grid', fc([{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }]));
   }
 
   /**
@@ -1054,9 +1034,7 @@ export class CanvasMap {
       for (let i = 0; i < s.length; i += 2) line.push(this.cellToLngLat(s[i] + 0.5, s[i + 1] + 0.5));
       lines.push(line);
     }
-    (this.map.getSource('trail') as GeoJSONSource).setData(
-      fc(lines.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }] : []),
-    );
+    this.parts.setData('trail', fc(lines.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }] : []));
   }
 
   /** Shows where you are (null: hidden). */
@@ -1073,7 +1051,7 @@ export class CanvasMap {
       if (me.heading !== null) features.push({ type: 'Feature', properties: { ...props, k: 'heading', heading: me.heading }, geometry: at });
       features.push({ type: 'Feature', properties: { ...props, k: 'dot' }, geometry: at });
     }
-    (this.map.getSource('me') as GeoJSONSource).setData(fc(features));
+    this.parts.setData('me', fc(features));
   }
 
   /**
@@ -1135,18 +1113,18 @@ export class CanvasMap {
       }
     this.flyChunks = keys;
     this.setVisible(keys);
-    m.setLayerZoomRange('pixels', FLY_PIXELS_MIN_ZOOM, 24);
-    m.setPaintProperty('overview', 'raster-opacity', 0);
+    this.parts.setZooms('pixels', FLY_PIXELS_MIN_ZOOM, 24);
+    this.parts.setPaint('overview', 'raster-opacity', 0);
     let shown = false;
     const show = () => {
       if (shown || this.destroyed) return;
       shown = true;
-      m.setPaintProperty('overview', 'raster-opacity', 1);
+      this.parts.setPaint('overview', 'raster-opacity', 1);
     };
     m.once('moveend', () => {
       if (this.destroyed) return;
       this.flyChunks = null;
-      m.setLayerZoomRange('pixels', LIVE_MIN_ZOOM, 24);
+      this.parts.setZooms('pixels', LIVE_MIN_ZOOM, 24);
       this.updateViewport(); // drops the fly-in chunks if the flight stopped while zoomed out
       m.once('idle', show); // the sharp overview tiles have loaded
       setTimeout(show, 2500);
@@ -1159,7 +1137,7 @@ export class CanvasMap {
   setAreas(areas: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, AreaProps>[] | null) {
     if (!this.ready) return;
     this.hasAreas = !!areas?.length;
-    (this.map.getSource('areas') as GeoJSONSource).setData(fc(areas ?? []));
+    this.parts.setData('areas', fc(areas ?? []));
     if (!this.hasAreas) this.map.getCanvas().style.cursor = '';
   }
 
@@ -1261,9 +1239,8 @@ export class CanvasMap {
   /** Tints the whole world in a team's color (null: none), fading in and out. */
   setWorldTint(team: Team | null) {
     if (!this.ready || team === this.worldTint) return;
-    const m = this.map;
-    if (team) m.setPaintProperty('world-tint', 'fill-color', teamHex(team));
-    m.setPaintProperty('world-tint', 'fill-opacity', team ? 0.32 : 0);
+    if (team) this.parts.setPaint('world-tint', 'fill-color', teamHex(team));
+    this.parts.setPaint('world-tint', 'fill-opacity', team ? 0.32 : 0);
     this.worldTint = team;
   }
 
@@ -1306,8 +1283,8 @@ export class CanvasMap {
     this.replayShown = 0;
     this.replayClock = 0;
     this.replayDrawn.clear();
-    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.map.setLayoutProperty(id, 'visibility', 'none');
-    this.map.setLayoutProperty('replay', 'visibility', 'visible');
+    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.parts.setLayout(id, 'visibility', 'none');
+    this.parts.setLayout('replay', 'visibility', 'visible');
     this.showMarks();
     this.drawReplay(0);
   }
@@ -1394,7 +1371,7 @@ export class CanvasMap {
       }
       for (const f of chunk.features) features.push(f);
     }
-    (this.map.getSource('replay') as GeoJSONSource).setData(fc(features));
+    this.parts.setData('replay', fc(features));
     // Fills now drawn can fade once they are on screen.
     const fills = plan?.fills.filter((f) => f.end <= count && !this.replayDrawn.has(f)) ?? [];
     if (fills.length) {
@@ -1412,9 +1389,9 @@ export class CanvasMap {
     clearTimeout(this.replayTimer);
     this.replayTimer = 0;
     this.fx?.clear();
-    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.map.setLayoutProperty(id, 'visibility', 'visible');
-    this.map.setLayoutProperty('replay', 'visibility', 'none');
-    (this.map.getSource('replay') as GeoJSONSource).setData(fc());
+    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.parts.setLayout(id, 'visibility', 'visible');
+    this.parts.setLayout('replay', 'visibility', 'none');
+    this.parts.setData('replay', fc());
     this.replayPlan = null;
     this.showMarks();
     this.replayChunks.clear();
