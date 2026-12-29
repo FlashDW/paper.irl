@@ -344,6 +344,8 @@ for tracking**:
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
   (reports about players)
+- Other Data → **Other Data Types**, from version 1.4 (a player's language, kept with their email and with a
+  phone that gets notifications, and that phone's time zone: Apple has no type of their own for them)
 
 **App Review Information**:
 
