@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { everyStore } from '../../shared/links';
 import { IconClose, Logo } from './icons';
+import { t } from './lang';
 
 /** On the website: where to get the app, as playing takes it. */
 
@@ -20,7 +21,7 @@ export function GetAppButton({ className, storeUrl, onAsk }: { className: string
         onAsk();
       }}
     >
-      Get the app
+      {t('Get the app')}
     </a>
   );
 }
@@ -35,19 +36,19 @@ export function GetApp({ storeUrl, onClose }: { storeUrl: string; onClose: () =>
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal get-app" role="dialog" aria-modal="true" aria-labelledby="get-app-title">
-        <button className="icon-btn ghost modal-close" onClick={onClose} aria-label="Close" autoFocus>
+        <button className="icon-btn ghost modal-close" onClick={onClose} aria-label={t('Close')} autoFocus>
           <IconClose />
         </button>
         <Logo size={44} />
         <h2 className="modal-title" id="get-app-title">
-          Get paper.irl on your iPhone
+          {t('Get paper.irl on your iPhone')}
         </h2>
-        <p className="lead">Point your iPhone’s camera at this code to open it in the App Store. It’s free.</p>
-        <img src="/get-the-app.svg" alt="A code to scan, for the App Store" width={196} height={196} />
+        <p className="lead">{t('Point your iPhone’s camera at this code to open it in the App Store. It’s free.')}</p>
+        <img src="/get-the-app.svg" alt={t('A code to scan, for the App Store')} width={196} height={196} />
         <a className="link" href={everyStore(storeUrl)} target="_blank" rel="noopener">
-          See it on the App Store
+          {t('See it on the App Store')}
         </a>
-        <p className="small muted">You play by going places, so paper.irl is an app for iPhone only for now.</p>
+        <p className="small muted">{t('You play by going places, so paper.irl is an app for iPhone only for now.')}</p>
       </div>
     </div>
   );

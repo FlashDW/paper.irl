@@ -1,0 +1,172 @@
+import type { Article } from './pages.js';
+import type { PrivacyFacts } from './privacy.js';
+
+/** The privacy policy in Spanish: what privacy.ts says, part by part (tests/languages.test.ts compares the two). */
+export function privacyInSpanish({ contact, alerts, ownerMail, news }: PrivacyFacts): Article {
+  const reach = contact ? `escribe a ${contact}` : 'ponte en contacto con quien administra este juego';
+  return {
+    title: 'Política de privacidad',
+    about: 'Qué guarda paper.irl sobre sus jugadores, por qué y quién más lo ve.',
+    body: `<p class="translated">Esta es una traducción. Si en algo no coincide con la
+<a href="/privacy?lang=en">versión en inglés</a>, vale la versión en inglés.</p>
+
+<p>paper.irl es un juego para iPhone que se juega en un mapa del mundo entero: con el dibujo activado, los
+lugares por donde pasas toman el color de tu equipo. Esta página explica qué guardan el juego y su sitio web
+sobre ti, por qué, y quién más lo ve. No hay anuncios ni rastreo publicitario, y nada sobre ti se vende ni se
+comparte con fines de publicidad.</p>
+
+<h2>Qué ven los demás</h2>
+<ul>
+  <li>Tu nombre de usuario, tu equipo, tu nivel y cuántos píxeles tienes (en las clasificaciones y en tu
+    perfil). Si cambias tu nombre de usuario, el nuevo aparece en todas partes, con el mismo equipo, nivel y
+    píxeles, así que quienes te conocen quizá se den cuenta de que eres tú.</li>
+  <li>El mapa muestra el equipo de cada píxel, nunca quién lo coloreó. La cámara rápida muestra cómo se
+    coloreó una zona, con los colores de los equipos y sin nombres.</li>
+  <li>Los demás jugadores nunca ven tu punto ni tu nombre en el mapa. Mientras dibujas, los píxeles por los
+    que pasas toman el color de tu equipo en el mapa de todos, así que quien esté mirando ese lugar los ve
+    cambiar, pero no ve quién los cambió.</li>
+  <li>Si dices que alguien te invitó, esa persona ve que entraste, y los dos ven cuándo reciben los XP por
+    eso. Nadie más ve quién invitó a quién.</li>
+</ul>
+<p>Cualquiera puede ver el mapa, la cámara rápida, las clasificaciones y los perfiles de los jugadores, con
+cuenta o sin ella: en la app y en el sitio web.</p>
+
+<h2>El sitio web</h2>
+<p>paperirl.com muestra el mapa en vivo, para mirarlo. Ahí no se puede dibujar ni iniciar sesión. No pide tu
+ubicación y no guarda nada en tu navegador. Cada jugador tiene además una página ahí para invitar a otras
+personas (paperirl.com/join/ y su nombre de usuario), que muestra a cualquiera que la abra su nombre de
+usuario, su equipo, su nivel y cuántos píxeles tiene. Pedimos a los buscadores que no incluyan esas páginas.</p>
+
+<h2>Tu ubicación</h2>
+<p>Mientras el juego está abierto y has permitido la ubicación, tu dispositivo envía su ubicación al servidor
+del juego. Se usa para mostrar las clasificaciones del lugar donde estás y, con el dibujo activado, para
+colorear los píxeles por los que pasas. Solo se guarda en la memoria del servidor, mientras el juego está
+conectado y, mientras dibujas, el último lugar dibujado durante un día como máximo, para que el recorrido
+pueda continuar desde ahí: nunca se guarda de forma permanente ni se le muestra a nadie. Si se corta la
+conexión mientras dibujas, los lugares por los que pasas se guardan en tu dispositivo hasta que vuelva
+(durante un día como máximo), para que todavía se puedan dibujar.</p>
+<p>El servidor también guarda en su memoria la forma de lo que estás dibujando, para que la app te la pueda
+mostrar después: hasta una hora después de que te detengas, o durante un día como máximo si pierdes la
+conexión antes. Nadie más puede verla.</p>
+<p>El dibujo también continúa con la pantalla bloqueada o mientras usas otras apps. Mientras está activado, la
+app sigue usando tu ubicación en segundo plano (tu iPhone muestra que lo hace) y envía los lugares por los que
+pasas al servidor del juego sobre la marcha, más o menos cada 10 segundos, donde se usan de la misma manera:
+los píxeles por los que pasas se colorean a medida que avanzas. Sin conexión, los guarda en tu teléfono y los
+envía en cuanto puede, o cuando vuelves a abrir paper.irl. Se detiene cuando tocas Detener, tras una hora sin
+moverte o tras 10 horas en segundo plano. Con el dibujo desactivado, la app no usa tu ubicación en segundo
+plano.</p>
+
+<h2>Qué guarda el juego</h2>
+<ul>
+  <li><strong>Tu cuenta:</strong> nombre de usuario, equipo, cuándo entraste, y tu contraseña, guardada solo
+    como un código irreversible (scrypt), nunca la contraseña en sí.</li>
+  <li><strong>Los últimos nombres de usuario que tuviste, si cambias el tuyo:</strong> mientras otro jugador
+    no tome uno, sigue sirviendo para iniciar sesión y para las invitaciones que enviaste. Los demás jugadores
+    no los ven (salvo en una invitación que hayas enviado con uno); quien administra el juego, sí.</li>
+  <li><strong>Tu correo, si agregas uno:</strong> cuando lo confirmas, para que puedas iniciar sesión con él y
+    restablecer una contraseña olvidada, y el idioma en el que hay que escribirte. Los enlaces que enviamos
+    para eso solo se guardan como códigos irreversibles y dejan de funcionar después de un día (para
+    confirmar) o de una hora (para restablecer una contraseña).${
+      news
+        ? ` De vez en cuando también te enviamos
+    novedades del juego por correo, como lo que trae una versión nueva. Cada uno de esos correos tiene un
+    enlace para dejar de recibirlos, y si lo usas, el juego lo recuerda.`
+        : ''
+    }</li>
+  <li><strong>Google o Apple, si inicias sesión con ellos:</strong> el identificador que le dan a tu cuenta,
+    para que pueda volver a abrirla, y el correo que dicen que está verificado (que pasa a ser el de tu
+    cuenta si no tiene uno). El nombre que comparten solo se usa para sugerir un nombre de usuario, y no se
+    guarda. Si inicias sesión con Apple, también un código que Apple le da al juego para terminar esa
+    conexión, que se usa cuando eliminas tu cuenta o desconectas Apple.</li>
+  <li><strong>Tus dispositivos:</strong> un código de inicio de sesión por dispositivo, guardado solo de forma
+    irreversible.</li>
+  <li><strong>Lo que dibujas:</strong> los píxeles que coloreas, con tu cuenta y la hora, y cuántos píxeles
+    tienes en cada zona de más o menos 1 km según la hora en que los coloreaste. Así se cuentan tus píxeles
+    para las clasificaciones y la cámara rápida; eso significa que los registros del juego incluyen los
+    rastros que dibujaste con el dibujo activado. Nunca se le muestran a nadie con tu nombre.</li>
+  <li><strong>Tu progreso:</strong> cuentas para los niveles y los logros, como píxeles coloreados, distancia,
+    circuitos cerrados y los días que jugaste, y cuándo empezó tu racha y cuándo continuó por última vez. Tus
+    días empiezan y terminan según la zona horaria de tu teléfono, que el servidor solo guarda en su
+    memoria${alerts ? ' (a menos que actives las notificaciones)' : ''}.</li>
+  <li><strong>Quién te invitó, si lo dices,</strong> cuándo, y si los dos ya recibieron los XP por eso.</li>
+  <li><strong>Reportes:</strong> si reportas a un jugador, a quién reportaste, por qué, tu nota y cuándo, para
+    que lo lea quien administra el juego${ownerMail ? ', que también recibe un correo sobre eso' : ''}. Al
+    jugador que reportas no se le dice quién lo envió. El juego borra los reportes cuando ya se han atendido,
+    o junto con cualquiera de las dos cuentas.</li>${
+    alerts
+      ? `
+  <li><strong>Notificaciones, si las activas:</strong> la dirección que Apple le da a tu iPhone para
+    recibirlas, sobre qué las quieres, y tu idioma y tu zona horaria, para que lleguen en el idioma correcto y
+    a una hora adecuada. Con la de tu territorio activada, también cuántos de tus píxeles te quitaron otros
+    equipos desde la última, cuándo, y el punto del mapa donde te quitaron más, para que la app te lo pueda
+    mostrar. Al desactivar las notificaciones o cerrar sesión se borran la dirección, el idioma y la zona
+    horaria de tu iPhone.</li>`
+      : ''
+  }
+</ul>
+<p>Tu dirección IP se usa durante poco tiempo, en la memoria, para limitar los intentos repetidos de crear
+cuentas, iniciar sesión y enviar correos. No se guarda con tu cuenta.</p>
+
+<h2>Lo que compartes tú</h2>
+<p>No se comparte nada si no lo haces tú. Después de dibujar, puedes compartir una imagen de lo que dibujaste:
+su forma, tu nombre de usuario y tu equipo, cuántos píxeles, qué distancia y cuántos circuitos. No tiene mapa
+ni nombres de lugares, aunque alguien que conozca bien la zona podría reconocer la forma. Una invitación es un
+mensaje con tu nombre de usuario y un enlace. Las dos cosas se crean en tu iPhone y van directamente a la app o
+la persona que elijas: el juego no se entera de quién fue.</p>
+
+<h2>En tu dispositivo</h2>
+<p>La app guarda en tu teléfono tu código de inicio de sesión, algunos ajustes, los jugadores que bloqueaste y
+el recorrido que estás dibujando. Mientras dibujas con la pantalla bloqueada, también guarda ahí, en un
+archivo, los lugares por los que pasas, hasta que los envía. La notificación de que el dibujo se detuvo solo
+también se crea en tu teléfono: no se le envía nada a nadie por ella. La app no usa cookies de rastreo.</p>
+
+<h2>Otros servicios que usa el juego</h2>
+<ul>
+  <li><strong>Railway</strong> aloja el juego y guarda su base de datos.</li>
+  <li><strong>Cloudflare</strong> gestiona la dirección web paperirl.com: las visitas al sitio web (el mapa en
+    vivo, las invitaciones, esta página o la de elegir una contraseña nueva) y los correos que envías a la
+    dirección de contacto del juego pasan por ahí. Puede poner una cookie propia para distinguir a las
+    personas de los bots. La app habla directamente con el juego, no a través de Cloudflare.</li>
+  <li><strong>Google y Apple</strong>, solo si eliges iniciar sesión con ellos: la app no carga nada de ellos
+    hasta que tocas uno. La página de Google se abre en el navegador del propio iPhone, donde Google puede
+    poner sus propias cookies. Sus políticas de privacidad se aplican a lo que ellos manejan.</li>
+${
+    alerts
+      ? `  <li><strong>Apple</strong> también entrega las notificaciones, si las activas: recibe su texto (como “Rojo
+    te quitó 312 píxeles”), nunca dónde fue. Cuando creas una cuenta, puede que quien administra el juego
+    también reciba una, con tu nombre de usuario y tu equipo.</li>
+`
+      : ''
+  }  <li><strong>Resend</strong> envía los correos del juego, así que maneja tu dirección de correo y esos
+    correos.${
+      ownerMail
+        ? ` También envía los que recibe quien administra el juego: sobre los reportes, y cada semana un
+    resumen con los nombres de usuario de los jugadores nuevos y quiénes dibujaron más.`
+        : ''
+    }</li>
+  <li><strong>OpenStreetMap</strong> (Nominatim y Overpass): el servidor le pide los nombres y los límites de
+    los barrios, ciudades y países donde han estado o dibujado los jugadores. Esas consultas contienen
+    coordenadas del mapa, nunca quién eres.</li>
+  <li><strong>OpenFreeMap</strong> proporciona el mapa de fondo, así que la app y el sitio web cargan de ahí
+    las imágenes del mapa, como cualquier cosa que muestra un mapa.</li>
+</ul>
+
+<h2>Conservar y borrar tus datos</h2>
+<p>Tu cuenta y lo que dibujaste se conservan mientras tu cuenta exista. Puedes quitar tu correo y desconectar
+Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
+<p>Puedes eliminar tu cuenta tú, al final de tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
+eliminan tu nombre de usuario (y los anteriores), tu contraseña, tu correo, tus inicios de sesión con Google y
+Apple (si iniciaste sesión con Apple, se le pide que desconecte el juego de tu cuenta), los dispositivos con
+la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cuentas, la racha y las invitaciones; tus píxeles desaparecen
+del mapa (los que otros jugadores pintaron encima después son suyos), y tus recorridos salen de la cámara
+rápida. Las copias de seguridad de los datos del juego se reemplazan con el tiempo: lo que se borró desaparece
+de ellas en un máximo de 30 días. Para preguntar por tus datos, ${reach}.</p>
+
+<h2>Menores</h2>
+<p>paper.irl no está pensado para menores de 13 años, y no guarda datos sobre ellos a sabiendas. Si crees que
+un menor de 13 años creó una cuenta, ${reach} y se eliminará.</p>
+
+<h2>Cambios</h2>
+<p>Si esta política cambia, se actualiza esta página y también la fecha de arriba.</p>`,
+  };
+}

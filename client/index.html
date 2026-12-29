@@ -20,12 +20,21 @@
         new Function('class A { static {} }');
       } catch (e) {
         var website = document.querySelector('meta[name="paperirl-view-only"]');
+        // (The server gives the website's language: server/site.ts.)
+        var spanish = /^es/.test(website ? document.documentElement.lang : navigator.language);
+        var in_ = spanish ? '?lang=es' : '';
         document.getElementById('root').innerHTML =
           '<p style="font: 16px/1.5 system-ui, sans-serif; max-width: 28em; margin: 20vh auto; padding: 0 24px; text-align: center">' +
-          (website
-            ? '<b>The live map needs a newer browser.</b><br>Update yours, then come back to see it.<br><br>'
-            : '<b>paper.irl needs a newer version of iOS.</b><br>Update your iPhone to iOS 16.4 or later, then come back.<br><br>') +
-          '<a href="/terms">Terms of use</a> · <a href="/privacy">Privacy policy</a> · <a href="/support">Help</a></p>';
+          (spanish
+            ? website
+              ? '<b>El mapa en vivo necesita un navegador más nuevo.</b><br>Actualiza el tuyo y vuelve para verlo.'
+              : '<b>paper.irl necesita una versión más nueva de iOS.</b><br>Actualiza tu iPhone a iOS 16.4 o posterior y vuelve.'
+            : website
+              ? '<b>The live map needs a newer browser.</b><br>Update yours, then come back to see it.'
+              : '<b>paper.irl needs a newer version of iOS.</b><br>Update your iPhone to iOS 16.4 or later, then come back.') +
+          '<br><br><a href="/terms' + in_ + '">' + (spanish ? 'Términos de uso' : 'Terms of use') +
+          '</a> · <a href="/privacy' + in_ + '">' + (spanish ? 'Política de privacidad' : 'Privacy policy') +
+          '</a> · <a href="/support' + in_ + '">' + (spanish ? 'Ayuda' : 'Help') + '</a></p>';
       }
     </script>
     <script type="module" src="/src/main.tsx"></script>

@@ -1,4 +1,5 @@
 import { LATE_FIX_MAX_MS, type DrawnStep } from '../../shared/protocol';
+import type { PlainKey } from './lang';
 
 /**
  * Keeping a trip going through dead zones and reloads.
@@ -227,24 +228,18 @@ export function afterRecorded(held: Fix[], last: Fix | null, r: Recorded): { hel
 }
 
 /** What to tell the player when recording stopped by itself. */
-export function stoppedText(reason: StopReason): string {
-  switch (reason) {
-    case 'still':
-      return 'Drawing stopped: you hadn’t moved for an hour while paper.irl was in the background.';
-    case 'time':
-      return 'Drawing stopped after 10 hours in the background.';
-    case 'denied':
-      return 'Drawing stopped: paper.irl can no longer use your location.';
-    default:
-      return 'Drawing stopped while paper.irl was in the background.';
-  }
-}
+export const STOPPED_TEXT: Record<StopReason, PlainKey> = {
+  still: 'Drawing stopped: you hadn’t moved for an hour while paper.irl was in the background.',
+  time: 'Drawing stopped after 10 hours in the background.',
+  full: 'Drawing stopped while paper.irl was in the background.',
+  denied: 'Drawing stopped: paper.irl can no longer use your location.',
+};
 
 /**
  * The phone's notification when that happens, for each reason, and for paper.irl having been closed
  * while drawing (by the player, or by the iPhone). The app shows it: see backgroundTrip.ts.
  */
-export const STOPPED_NOTICE: { title: string; texts: Record<StopReason | 'closed', string> } = {
+export const STOPPED_NOTICE: { title: PlainKey; texts: Record<StopReason | 'closed', PlainKey> } = {
   title: 'Drawing stopped',
   texts: {
     still: 'You haven’t moved for an hour. Open paper.irl to start again.',

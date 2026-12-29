@@ -20,6 +20,7 @@ import { TEAM_CODE, teamOfCode, type ChunkRuns, type FillEvent, type ServerConfi
 import { FILL_SETTLE_MS, type ReplayFill, type ReplayPlan } from '../../shared/replay';
 import { CHUNK_PIXELS, applyRuns as writeRuns, chunkRects, clearRuns } from '../../shared/runs';
 import { api } from './api';
+import { lang, t } from './lang';
 import { buttonAt, settlePage } from './pageFix';
 import { FX_FADE, FX_HOLD, FillFx, type FxRegion, type ReplayFx } from './fillFx';
 // MapLibre 6 ships its worker as a separate ES module; let Vite bundle it.
@@ -28,6 +29,7 @@ import { SERVER } from './native';
 import { startupMark } from './startupLog';
 import { colorBlind, teamHex, teamOfColor } from './teamColors';
 import { addMarks, areaMarks, marksMinZoom, pixelMarks, recolored, teamFill } from './teamMarks';
+import { num } from './text';
 
 setWorkerUrl(workerUrl);
 
@@ -146,6 +148,10 @@ async function loadStyle(): Promise<StyleSpecification> {
   }
 }
 
+/** What a label of the map says. The style has its names in English; this is them in the language shown, where the map knows them. */
+const inLanguage = (label: ExpressionSpecification): ExpressionSpecification =>
+  lang() === 'en' ? label : ['case', ['has', `name:${lang()}`], ['get', `name:${lang()}`], label];
+
 /** A circle of `meters` around a point, as a polygon (for the accuracy of your position). */
 function circle(lng: number, lat: number, meters: number, steps = 40): GeoJSON.Polygon {
   const ring: [number, number][] = [];
@@ -231,6 +237,8 @@ export class CanvasMap {
   private ready = false;
   private destroyed = false;
   private fx: FillFx | null = null;
+  /** The map's labels with names in them (by layer), as its style has them. */
+  private labels = new Map<string, ExpressionSpecification>();
   private liveFills = new Map<number, LiveFill>();
 
   constructor(
@@ -279,6 +287,12 @@ export class CanvasMap {
     const style = await loadStyle();
     startupMark(style === BLANK_STYLE ? 'map style not reached (blank map)' : 'map style loaded');
     if (this.destroyed) return;
+    for (const l of style.layers) {
+      const label = l.type === 'symbol' && l.layout?.['text-field'];
+      if (!label || !JSON.stringify(label).includes('name')) continue;
+      this.labels.set(l.id, label as ExpressionSpecification);
+      l.layout!['text-field'] = inLanguage(label as ExpressionSpecification);
+    }
     this.map = new MLMap({
       container: this.container,
       // A globe zoomed out, flattening into the usual flat map by zoom 12 (MapLibre's 'globe'),
@@ -290,6 +304,7 @@ export class CanvasMap {
       minZoom: MIN_ZOOM,
       maxZoom: this.level - 1.5, // one pixel ≈ 180 screen px at max zoom
       attributionControl: false, // see addCredit
+      locale: { 'Map.Title': t('Map'), 'AttributionControl.ToggleAttribution': t('Who made the map') },
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -614,6 +629,12 @@ export class CanvasMap {
     });
   }
 
+  /** The game is shown in another language now: so are the map's names. */
+  setLanguage() {
+    if (!this.ready) return;
+    for (const [layer, label] of this.labels) this.map.setLayoutProperty(layer, 'text-field', inLanguage(label));
+  }
+
   /** The colors or the shapes of the teams changed (color-blind mode was switched on or off). */
   setColors() {
     if (!this.ready) return;
@@ -821,7 +842,7 @@ export class CanvasMap {
     f.held = this.hold(f, 'old');
     const played = fx.play(
       { spans: ev.spans, step: ev.step, origin: [ev.at[0] + 0.5, ev.at[1] + 0.5], color: teamHex(ev.team) },
-      ev.mine && ev.count ? `+${ev.count.toLocaleString()}` : undefined,
+      ev.mine && ev.count ? `+${num(ev.count)}` : undefined,
       f.held ? FX_WAIT_PIXELS : ev.big ? FX_WAIT_BIG_TILES : FX_WAIT_TILES,
     );
     if (!played) {

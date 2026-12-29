@@ -1,6 +1,8 @@
 import { colorToHex } from '../shared/grid.js';
 import { TEAM_COLORS, type Team } from '../shared/protocol.js';
+import type { Lang } from '../shared/i18n.js';
 import { esc } from './html.js';
+import { inLang } from './lang.js';
 
 /**
  * How our emails look: like the app. Its top bar (the logo, and the reader's own square), a white card
@@ -14,8 +16,8 @@ export interface MailPage {
   subject: string;
   /** What mail apps show after the subject, in their list of emails. */
   preview?: string;
-  /** Who it's for: their own square is at the top, as in the app. */
-  reader?: { username: string; team: Team };
+  /** Who it's for: their own square is at the top, as in the app. (`lang`: the language it's in, if that isn't English.) */
+  reader?: { username: string; team: Team; lang?: Lang };
   /** Across the top of the card: a file in site/email/, and what it shows. */
   picture?: { file: string; shows: string };
   title: string;
@@ -74,7 +76,7 @@ export function mailPage(m: MailPage): string {
   const { site, reader, button } = m;
   const name = `<span style="${site ? 'padding-left:11px;' : ''}font-size:22px;font-weight:700;letter-spacing:-.02em;vertical-align:middle">paper.irl</span>`;
   const top = site
-    ? `<a href="${esc(site)}" style="color:${INK};text-decoration:none">${image(site, 'logo.png', 'width="42" height="42" alt="" style="vertical-align:middle;border-radius:10px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.18)"')}${name}</a>`
+    ? `<a href="${esc(inLang(site, reader?.lang))}" style="color:${INK};text-decoration:none">${image(site, 'logo.png', 'width="42" height="42" alt="" style="vertical-align:middle;border-radius:10px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.18)"')}${name}</a>`
     : name;
   const square =
     reader &&
@@ -113,7 +115,7 @@ export function mailPage(m: MailPage): string {
     '</td></tr></table>',
   ];
   return `<!doctype html>
-<html lang="en">
+<html lang="${reader?.lang ?? 'en'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -6,6 +6,9 @@
  * Shared by the server (which counts) and the game (which shows the progress).
  */
 
+import type { PlainShared, SharedKey } from './es.js';
+import type { Translate } from './i18n.js';
+
 /** What a player has done, as counted by the server (see Store.recordProgress). */
 export type StatKey = 'painted' | 'distance' | 'loops' | 'days' | 'streak' | 'captured' | 'owned' | 'friends';
 export const STAT_KEYS: StatKey[] = ['painted', 'distance', 'loops', 'days', 'streak', 'captured', 'owned', 'friends'];
@@ -13,37 +16,56 @@ export type Counts = Record<StatKey, number>;
 /** The counts with achievements to reach. (Friends give XP themselves, each of them: FRIEND_XP.) */
 export type GoalKey = Exclude<StatKey, 'friends'>;
 
-const plain = (n: number) => n.toLocaleString('en');
 /** Metres as the game shows them: "800 m", "1 km", "12.5 km". */
-export const formatDistance = (m: number) =>
-  m < 1000 ? `${Math.floor(m)} m` : `${(Math.floor(m / 100) / 10).toLocaleString('en')} km`;
+export const formatDistance = (m: number, locale = 'en-US') =>
+  m < 1000 ? `${Math.floor(m)} m` : `${(Math.floor(m / 100) / 10).toLocaleString(locale)} km`;
 
-/** Each count, as the achievement list describes it. `show` writes a value of it. */
-export const STATS: Record<GoalKey, { title: string; goal: (n: string) => string; show: (n: number) => string; hint?: string }> = {
-  painted: { title: 'Drawing', goal: (n) => `Draw ${n} pixels`, show: plain },
-  distance: { title: 'Distance', goal: (n) => `Travel ${n} while drawing`, show: formatDistance },
+/** Each count, as the achievement list describes it. */
+export const STATS: Record<GoalKey, { title: PlainShared; hint?: PlainShared }> = {
+  painted: { title: 'Drawing' },
+  distance: { title: 'Distance' },
   loops: {
     title: 'Loops',
-    goal: (n) => (n === '1' ? 'Close a loop' : `Close ${n} loops`),
-    show: plain,
-    hint: 'Close a ring of your team\'s color (your trail, an earlier one or a teammate\'s) and everything inside turns your color.',
+    hint: "Close a ring of your team's color (your trail, an earlier one or a teammate's) and everything inside turns your color.",
   },
-  days: { title: 'Days', goal: (n) => `Draw on ${n} different days`, show: plain },
-  streak: { title: 'Longest streak', goal: (n) => `Draw ${n} days in a row`, show: plain },
-  captured: { title: 'Takeovers', goal: (n) => `Take ${n} pixels from other teams`, show: plain },
-  owned: { title: 'Land', goal: (n) => `Hold ${n} pixels at once`, show: plain },
+  days: { title: 'Days' },
+  streak: { title: 'Longest streak' },
+  captured: { title: 'Takeovers' },
+  owned: { title: 'Land' },
 };
 export const GOAL_KEYS = Object.keys(STATS) as GoalKey[];
+/** A value of a count, as shown. */
+export const statText = (stat: GoalKey, n: number, locale?: string) => (stat === 'distance' ? formatDistance(n, locale) : n.toLocaleString(locale));
+
+/** What to do for an achievement: "Draw 500 pixels". */
+export function goalText({ stat, goal: n }: Pick<Achievement, 'stat' | 'goal'>, t: Translate<SharedKey>, locale?: string): string {
+  switch (stat) {
+    case 'painted':
+      return t('Draw {n} pixels', { n });
+    case 'distance':
+      return t('Travel {distance} while drawing', { distance: formatDistance(n, locale) });
+    case 'loops':
+      return n === 1 ? t('Close a loop') : t('Close {n} loops', { n });
+    case 'days':
+      return t('Draw on {n} different days', { n });
+    case 'streak':
+      return t('Draw {n} days in a row', { n });
+    case 'captured':
+      return t('Take {n} pixels from other teams', { n });
+    case 'owned':
+      return t('Hold {n} pixels at once', { n });
+  }
+}
 
 export interface Achievement {
   id: string;
   stat: GoalKey;
   goal: number;
   xp: number;
-  name: string;
+  name: PlainShared;
 }
 
-const tiers = (stat: GoalKey, list: [goal: number, name: string, xp: number][]): Achievement[] =>
+const tiers = (stat: GoalKey, list: [goal: number, name: PlainShared, xp: number][]): Achievement[] =>
   list.map(([goal, name, xp]) => ({ id: `${stat}-${goal}`, stat, goal, xp, name }));
 
 /** Every achievement, each count's goals from easiest to hardest. */

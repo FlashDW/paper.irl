@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
+import { LANGS, LANGUAGES, type Lang } from '../shared/i18n.js';
 import { everyStore } from '../shared/links.js';
 import { esc } from './html.js';
+import { inLang, type Words } from './lang.js';
 
 /**
  * The game's website (paperirl.com): the live map to look at, and where to get the app to play. This is
@@ -14,53 +16,78 @@ export const SITE_FILES = fileURLToPath(new URL('../site/', import.meta.url));
 /** Goes up when the pictures change, so apps that show links don't go on using the old ones. */
 export const PICTURES_VERSION = 1;
 
-export const SITE_TITLE = 'paper.irl: color in the real world';
-const GAME = 'Four teams are coloring in the real world. Walk, run, or ride to draw your color, and close a loop to fill it in.';
-export const SITE_ABOUT = `${GAME} See the live map, and get the iPhone app to play.`;
-/** The same, where there is no map to see. */
-export const GAME_ABOUT = `${GAME} Get the iPhone app to play.`;
-
-export interface PageInfo {
-  title: string;
-  about: string;
+/** What every page is told. */
+export interface Site {
   /** The website's address, for what has to be given in full (missing: not known). */
   site?: string | null;
-  /** The page's own path on it. */
+  /** The app's App Store page. */
+  appStoreUrl?: string;
+  /** The page's language, … */
+  t: Words;
+  /** … and whether its address asks for it: the links to other pages do too then. */
+  asked?: boolean;
+}
+export interface PageInfo extends Site {
+  title: string;
+  about: string;
+  /** The page's own path on the website. */
   path?: string;
-  /** Its picture (1200 × 630), as a path, and what that shows. Not given: the website's own. */
+  /** Its picture (1200 × 630, one in each language), as a path without its ending, and what that shows. Not given: the website's own. */
   picture?: string;
   pictureAlt?: string;
   /** Not for search engines, such as an invitation. */
   unlisted?: boolean;
-  /** The app's App Store page: Safari on an iPhone offers the app at the top of the page… */
-  appStoreUrl?: string;
-  /** …unless this is false. */
+  /** Safari on an iPhone offers the app at the top of the page, unless this is false. */
   banner?: boolean;
+}
+
+export const siteTitle = (t: Words) => t('paper.irl: color in the real world');
+const game = (t: Words) => t('Four teams are coloring in the real world. Walk, run, or ride to draw your color, and close a loop to fill it in.');
+export const siteAbout = (t: Words) => `${game(t)} ${t('See the live map, and get the iPhone app to play.')}`;
+/** The same, where there is no map to see. */
+export const gameAbout = (t: Words) => `${game(t)} ${t('Get the iPhone app to play.')}`;
+
+/** Another page of the website, as the links to it have it. */
+export const pageAt = ({ t, asked }: Site, path: string) => (asked ? `${path}?lang=${t.lang}` : path);
+
+/** At the bottom of every page: the others, and this one in the other language (`path`: where it is). */
+export function pageLinks(site: Site, path?: string): string {
+  const { t } = site;
+  const other = LANGS.find((l) => l !== t.lang)!;
+  return [
+    `<a href="${pageAt(site, '/support')}">${t('Help')}</a>`,
+    `<a href="${pageAt(site, '/privacy')}">${t('Privacy policy')}</a>`,
+    `<a href="${pageAt(site, '/terms')}">${t('Terms of use')}</a>`,
+    ...(path ? [`<a href="${esc(path)}?lang=${other}" hreflang="${other}" lang="${other}">${LANGUAGES[other]}</a>`] : []),
+  ].join(' · ');
 }
 
 /** What goes into a page's <head> for all that. */
 export function pageHead(p: PageInfo): string {
-  const url = p.site && p.path ? p.site + p.path : null;
-  const picture = p.site ? `${p.site}${p.picture ?? '/preview.jpg'}?v=${PICTURES_VERSION}` : null;
+  const { t } = p;
+  // (Without a language in its address, a page goes by the browser, and for a search engine it's in English.)
+  const at = (lang: Lang) => esc(inLang(`${p.site}${p.path}`, lang));
+  const url = p.site && p.path ? at(t.lang) : null;
+  const picture = p.site ? `${p.site}${p.picture ?? '/preview'}${t.lang === 'en' ? '' : `-${t.lang}`}.jpg?v=${PICTURES_VERSION}` : null;
   const appId = p.appStoreUrl?.match(/\/id(\d+)/)?.[1];
   const meta = (kind: 'name' | 'property', name: string, content: string) => `<meta ${kind}="${name}" content="${esc(content)}">`;
   return [
     `<title>${esc(p.title)}</title>`,
     meta('name', 'description', p.about),
     p.unlisted ? meta('name', 'robots', 'noindex') : '',
-    url && !p.unlisted ? `<link rel="canonical" href="${esc(url)}">` : '',
+    ...(url && !p.unlisted ? [`<link rel="canonical" href="${url}">`, ...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${at(l)}">`)] : []),
     meta('property', 'og:site_name', 'paper.irl'),
     meta('property', 'og:type', 'website'),
     meta('property', 'og:title', p.title),
     meta('property', 'og:description', p.about),
-    url ? meta('property', 'og:url', url) : '',
+    url ? `<meta property="og:url" content="${url}">` : '',
     ...(picture
       ? [
           meta('property', 'og:image', picture),
           meta('property', 'og:image:type', 'image/jpeg'),
           meta('property', 'og:image:width', '1200'),
           meta('property', 'og:image:height', '630'),
-          meta('property', 'og:image:alt', p.pictureAlt ?? 'Color in the real world: a map colored in by four teams, with a loop filling in with blue.'),
+          meta('property', 'og:image:alt', p.pictureAlt ?? t('Color in the real world: a map colored in by four teams, with a loop filling in with blue.')),
           meta('name', 'twitter:card', 'summary_large_image'),
         ]
       : []),
@@ -81,16 +108,19 @@ const VIEW_ONLY = '<meta name="paperirl-view-only" content="yes">';
  * Safari's banner: this page doesn't scroll, so it would take that much of the map for good. It has a
  * button of its own.)
  */
-export function viewPage(html: string, info: PageInfo): string {
-  const store = info.appStoreUrl ? `<p><a href="${esc(everyStore(info.appStoreUrl))}">Get it on the App Store</a></p>` : '';
+export function viewPage(html: string, site: Site): string {
+  const { t } = site;
+  const about = siteAbout(t);
+  const store = site.appStoreUrl ? `<p><a href="${esc(everyStore(site.appStoreUrl))}">${t('Get it on the App Store')}</a></p>` : '';
   const words = `<noscript><div style="max-width:28em;margin:12vh auto;padding:0 24px;line-height:1.5">
 <h1>paper.irl</h1>
-<p>${esc(info.about)}</p>
+<p>${about}</p>
 ${store}
-<p>The map needs JavaScript. <a href="/support">Help</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></p>
+<p>${t('The map needs JavaScript.')} ${pageLinks(site, '/')}</p>
 </div></noscript>`;
   return html
+    .replace(/<html lang="en">/, `<html lang="${t.lang}">`)
     .replace(/<head>/, (head) => `${head}\n${VIEW_ONLY}`)
-    .replace(/<!--site-->[\s\S]*?<!--\/site-->/, () => pageHead({ banner: false, ...info }))
+    .replace(/<!--site-->[\s\S]*?<!--\/site-->/, () => pageHead({ ...site, title: siteTitle(t), about, path: '/', banner: false }))
     .replace(/<noscript>[\s\S]*?<\/noscript>/, () => words);
 }

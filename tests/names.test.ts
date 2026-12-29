@@ -226,10 +226,10 @@ test('two changes a day', async () => {
   assert.equal((await me(pat)).username, 'Pat1');
   // A day after the first of the two, one more; then a day after the second.
   later('pat1', 22.5);
-  assert.match((await change(pat, 'pat3')).body.error, /Try again in an hour\.$/);
+  assert.match((await change(pat, 'pat3')).body.error, /Try again in 1 hour\.$/);
   later('pat1', 0.6);
   assert.equal((await change(pat, 'pat3')).body.username, 'pat3');
-  assert.match((await change(pat, 'pat4')).body.error, /Try again in an hour\.$/);
+  assert.match((await change(pat, 'pat4')).body.error, /Try again in 1 hour\.$/);
   later('pat3', 1);
   assert.equal((await change(pat, 'pat4')).status, 200);
   assert.match((await change(pat, 'pat5')).body.error, /Try again in 23 hours\.$/);

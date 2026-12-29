@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { LoginProvider, ServerConfig } from '../../shared/protocol';
 import type { SignInProof } from './api';
+import { t } from './lang';
 import { isApp } from './native';
 
 /**
@@ -32,10 +33,10 @@ export async function signInInApp(provider: LoginProvider, clientId: string): Pr
     if (code === 'CANCELLED' || code === 'BUSY') return null;
     throw new Error(
       code === 'OFFLINE'
-        ? `Couldn't reach ${name}. Check your connection and try again.`
+        ? t('Couldn’t reach {name}. Check your connection and try again.', { name })
         : provider === 'apple'
-          ? "Couldn't sign in with Apple. Check that you're signed in to your Apple Account in the Settings app, then try again."
-          : "Couldn't sign in with Google. Try again.",
+          ? t('Couldn’t sign in with Apple. Check that you’re signed in to your Apple Account in the iPhone’s settings, then try again.')
+          : t('Couldn’t sign in with {name}. Try again.', { name }),
     );
   }
 }

@@ -8,7 +8,7 @@ import { IdTokens, SignInError, type FetchKeys, type Identity } from './oauth.js
 import { confirmMail, resetMail, takenMail, type Mailer } from './mail.js';
 import { confirmPage, homePage, noInvitePage, nothingHerePage, resetPage, stopNewsPage } from './pages.js';
 import { invitePage } from './invite.js';
-import { SITE_ABOUT, SITE_FILES, SITE_TITLE, viewPage } from './site.js';
+import { SITE_FILES, viewPage, type Site } from './site.js';
 import { qrSvg } from './qr.js';
 import { everyStore } from '../shared/links.js';
 import { privacyPage } from './privacy.js';
@@ -16,12 +16,14 @@ import { supportPage } from './support.js';
 import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { nameProblem } from './names.js';
+import { pageWords, wordsFor, WORDS, type PlainKey, type Words } from './lang.js';
 import { JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
 import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
 import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
+import { isLang, type Lang } from '../shared/i18n.js';
 import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
 import { existsSync, readFileSync } from 'node:fs';
@@ -387,14 +389,14 @@ export function createApp(opts: AppOptions) {
   // ---------- friends' invitations ----------
   /**
    * The friend who invited a player, from the username they typed in (none is fine): `inviter`, or
-   * if there's nobody by that name, what to tell them.
+   * if there's nobody by that name, what to tell them (`t`: in their language).
    */
-  const inviterNamed = (typed: unknown): { inviter?: Player; problem?: string } => {
+  const inviterNamed = (typed: unknown, t: Words): { inviter?: Player; problem?: string } => {
     const name = String(typed ?? '').trim().replace(/^@/, '');
     if (!name) return {};
     // (Also by a name they had before, if nobody else has it: the invitation may be from then.)
     const inviter = USERNAME_RE.test(name) ? store.playerByAnyName(name)?.player : undefined;
-    return inviter ? { inviter } : { problem: `There’s no player called ${name.slice(0, 20)}. Check the spelling.` };
+    return inviter ? { inviter } : { problem: t('There’s no player called {name}. Check the spelling.', { name: name.slice(0, 20) }) };
   };
   const tellFriend = (playerId: number, news: FriendNews) => io.to(`p:${playerId}`).emit('friend', news);
   /** Someone made an account: they are on the leaderboard (at 0), and whoever invited them and the game's owner hear of it. */
@@ -593,6 +595,11 @@ export function createApp(opts: AppOptions) {
   const maxChunk = n / CHUNK_SIZE;
   const isCellInt = (v: number) => Number.isInteger(v) && v >= 0 && v < n;
 
+  /** What the app is told, in the language it asks for. */
+  const say = (req: Request) => wordsFor(req.query.lang);
+  /** Answers someone who isn't logged in (any more). */
+  const unknown = (res: Response) => res.status(401).json({ error: say(res.req)('Unknown player') });
+
   const tokenOf = (req: Request) => String(req.headers.authorization ?? '').replace(/^Bearer /, '');
   const playerOf = (req: Request) => store.playerByToken(tokenOf(req));
   const authResult = (p: Player, token: string): AuthResult => ({ token, username: p.username, team: p.team });
@@ -605,7 +612,7 @@ export function createApp(opts: AppOptions) {
   /** Who is asking, for these limits: their IP (an IPv6 address by its /64 network). */
   const visitor = (req: Request) => ipKey(clientIp(req.socket.remoteAddress, req.headers, opts.clientIpHeader));
   const tooMany = (res: Response, ms: number) =>
-    res.status(429).json({ error: `Too many attempts. Try again in ${Math.max(1, Math.ceil(ms / 60_000))} min.` });
+    res.status(429).json({ error: say(res.req)('Too many attempts. Try again in {n} min.', { n: Math.max(1, Math.ceil(ms / 60_000)) }) });
   // Emails: at most a few an hour to any one account, and from any one address.
   const mailByPlayer = new Throttle(5, 60 * 60_000);
   const mailByIp = new Throttle(20, 60 * 60_000);
@@ -633,7 +640,7 @@ export function createApp(opts: AppOptions) {
   /** Tells the player's open devices how they can sign in now. */
   const accountChanged = (id: number) => io.to(`p:${id}`).emit('me', { ...ownStats(id), account: accountOf(id) });
   /** Why a username can't be had (by the player `by`, or by someone new), if it can't. */
-  const nameRefused = (username: string, by?: Player): { status: number; error: string } | null => {
+  const nameRefused = (username: string, by?: Player): { status: number; error: PlainKey } | null => {
     if (!USERNAME_RE.test(username)) return { status: 400, error: 'Use 3–20 letters, numbers, dots, dashes or underscores.' };
     const unfit = nameProblem(username);
     if (unfit) return { status: 400, error: unfit };
@@ -691,12 +698,12 @@ export function createApp(opts: AppOptions) {
     const password = req.body?.password;
     const refused = nameRefused(username);
     // (Whether a name is taken is told last, to those who may sign up.)
-    if (refused?.status === 400) return res.status(400).json({ error: refused.error });
-    if (!validPassword(password)) return res.status(400).json({ error: `Use a password of at least ${PASSWORD_MIN} characters.` });
+    if (refused?.status === 400) return res.status(400).json({ error: say(req)(refused.error) });
+    if (!validPassword(password)) return res.status(400).json({ error: say(req)('Use a password of at least {n} characters.', { n: PASSWORD_MIN }) });
     // An email is optional (and only taken where email is set up): a link is sent to confirm it.
     const rawEmail = emailOn ? String(req.body?.email ?? '').trim() : '';
     const email = rawEmail ? emailAddress(rawEmail) : null;
-    if (rawEmail && !email) return res.status(400).json({ error: "That email address doesn't look right.", field: 'email' });
+    if (rawEmail && !email) return res.status(400).json({ error: say(req)("That email address doesn't look right."), field: 'email' });
     // Sign-ups from the computer running the server are never limited; visitors are. Counted before
     // the slow part, so a burst of sign-ups sent at once can't all get through.
     const local = isDirectLocal(req.socket.remoteAddress, req.headers);
@@ -704,8 +711,8 @@ export function createApp(opts: AppOptions) {
     const now = Date.now();
     const wait = local ? 0 : signupByIp.retryAfter(ip, now);
     if (wait) return tooMany(res, wait);
-    if (refused) return res.status(refused.status).json({ error: refused.error });
-    const { problem } = inviterNamed(req.body?.friend);
+    if (refused) return res.status(refused.status).json({ error: say(req)(refused.error) });
+    const { problem } = inviterNamed(req.body?.friend, say(req));
     if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     if (!local) signupByIp.record(ip, now);
     let p: ReturnType<Store['createPlayer']>;
@@ -713,13 +720,13 @@ export function createApp(opts: AppOptions) {
     try {
       const hash = await hashPassword(password);
       // (Looked up only now: the friend's account may have gone meanwhile.)
-      inviter = inviterNamed(req.body?.friend).inviter;
+      inviter = inviterNamed(req.body?.friend, say(req)).inviter;
       p = store.createPlayer(username, hash, inviter);
     } catch (e) {
       if (!local) signupByIp.forgive(ip, now);
-      if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: 'That name is taken.' });
+      if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: say(req)('That name is taken.') });
       console.error(`[register] ${(e as Error).message}`);
-      return res.status(500).json({ error: "Couldn't make the account just now. Try again." });
+      return res.status(500).json({ error: say(req)("Couldn't make the account just now. Try again.") });
     }
     hasJoined(p, inviter);
     if (email) await askToConfirm(req, p, email).catch(() => {});
@@ -744,7 +751,7 @@ export function createApp(opts: AppOptions) {
     if (account) loginByName.record(account, now);
     // (As slow whether or not the account exists.)
     if (!row || !(await checkPassword(password, row.password_hash))) {
-      return res.status(401).json({ error: byEmail ? 'Wrong email or password.' : 'Wrong username or password.' });
+      return res.status(401).json({ error: say(req)(byEmail ? 'Wrong email or password.' : 'Wrong username or password.') });
     }
     loginByName.reset(account!);
     loginByIp.forgive(ip, now);
@@ -766,9 +773,9 @@ export function createApp(opts: AppOptions) {
   app.post('/api/password', async (req, res) => {
     const token = tokenOf(req);
     const player = store.playerByToken(token);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     const { password, current } = req.body ?? {};
-    if (!validPassword(password)) return res.status(400).json({ error: `Use a password of at least ${PASSWORD_MIN} characters.` });
+    if (!validPassword(password)) return res.status(400).json({ error: say(req)('Use a password of at least {n} characters.', { n: PASSWORD_MIN }) });
     const existing = store.passwordHash(player.id);
     if (existing) {
       const key = String(player.id);
@@ -777,7 +784,7 @@ export function createApp(opts: AppOptions) {
       if (wait) return tooMany(res, wait);
       passwordByPlayer.record(key, now);
       if (!(await verifyPassword(String(current ?? ''), existing))) {
-        return res.status(403).json({ error: 'Your current password is wrong.' });
+        return res.status(403).json({ error: say(req)('Your current password is wrong.') });
       }
       passwordByPlayer.reset(key);
     }
@@ -796,22 +803,21 @@ export function createApp(opts: AppOptions) {
    */
   app.post('/api/account/username', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     if (store.nameLocked(player.id)) {
-      return res.status(403).json({ error: "The game's owner gave you this username, so you can't change it." });
+      return res.status(403).json({ error: say(req)("The game's owner gave you this username, so you can't change it.") });
     }
     const username = String(req.body?.username ?? '').trim();
     const refused = nameRefused(username, player);
-    if (refused) return res.status(refused.status).json({ error: refused.error });
+    if (refused) return res.status(refused.status).json({ error: say(req)(refused.error) });
     if (username !== player.username) {
       // (Until a day after the change before the last.)
       const wait = (store.nameChangedAt(player.id, NAME_CHANGES - 1) ?? 0) + 24 * 3600_000 - Date.now();
       if (wait > 0) {
-        const hours = Math.ceil(wait / 3600_000);
-        const again = hours === 1 ? 'an hour' : `${hours} hours`;
-        return res.status(429).json({ error: `You can change your username ${NAME_CHANGES} times a day. Try again in ${again}.` });
+        const again = { times: NAME_CHANGES, n: Math.ceil(wait / 3600_000) };
+        return res.status(429).json({ error: say(req)('You can change your username {times} times a day. Try again in {n} {n|hour|hours}.', again) });
       }
-      if (!store.rename(player.id, username)) return res.status(409).json({ error: 'That name is taken.' });
+      if (!store.rename(player.id, username)) return res.status(409).json({ error: say(req)('That name is taken.') });
       store.forgetOldNames(player.id, FORMER_NAMES_KEPT, namesWithRights);
       renamed(player.id);
       console.log('[account] a player changed their username');
@@ -825,7 +831,7 @@ export function createApp(opts: AppOptions) {
    */
   app.post('/api/account/delete', async (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     const hash = store.passwordHash(player.id);
     if (hash) {
       const key = String(player.id);
@@ -834,11 +840,11 @@ export function createApp(opts: AppOptions) {
       if (wait) return tooMany(res, wait);
       passwordByPlayer.record(key, now);
       if (!(await verifyPassword(String(req.body?.password ?? ''), hash))) {
-        return res.status(403).json({ error: 'Your password is wrong.', field: 'password' });
+        return res.status(403).json({ error: say(req)('Your password is wrong.'), field: 'password' });
       }
       passwordByPlayer.reset(key);
     } else if (String(req.body?.username ?? '').trim().toLowerCase() !== player.username.toLowerCase()) {
-      return res.status(400).json({ error: `Type your username, ${player.username}, to confirm.`, field: 'username' });
+      return res.status(400).json({ error: say(req)('Type your username, {name}, to confirm.', { name: player.username }), field: 'username' });
     }
     // (Deleted meanwhile, e.g. from another device: done already.)
     if (!store.playerById(player.id)) return res.json({ ok: true });
@@ -853,15 +859,15 @@ export function createApp(opts: AppOptions) {
    */
   app.post('/api/alerts', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
-    if (!push?.ready) return res.status(503).json({ error: "Alerts aren't available right now." });
+    if (!player) return unknown(res);
+    if (!push?.ready) return res.status(503).json({ error: say(req)("Alerts aren't available right now.") });
     const device = String(req.body?.device ?? '').toLowerCase();
     if (!/^[0-9a-f]{32,200}$/.test(device)) return res.status(400).json({ error: "Your iPhone's address for alerts isn't right." });
     const asked: unknown = req.body?.kinds;
     const all = isAdmin(player) ? ALERT_KINDS : ALERT_KINDS.filter((k) => !OWNER_ALERTS.includes(k));
     const kinds = Array.isArray(asked) ? all.filter((k) => asked.includes(k)) : undefined;
     if (kinds && !kinds.length) return res.status(400).json({ error: 'Alerts about what?' });
-    store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone), kinds);
+    store.addPushDevice(tokenOf(req), device, player.id, knownZone(req.body?.zone), kinds, say(req).lang);
     res.json({ ok: true });
   });
   /** This phone gets no more. */
@@ -872,7 +878,7 @@ export function createApp(opts: AppOptions) {
   /** The last alert the player got, for the app to show where it was (that isn't sent through Apple). */
   app.get('/api/alerts/last', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     res.json({ alert: store.lastAlert(player.id) });
   });
   /** One to this phone in a few seconds, to see that they work: for whoever looks after or tests the game. */
@@ -880,11 +886,12 @@ export function createApp(opts: AppOptions) {
     const player = playerOf(req);
     if (!isAdmin(player) && !isTester(player)) return res.status(403).json({ error: "Only the game's owner can do that." });
     const device = store.pushDeviceOf(tokenOf(req));
-    if (!landAlerts || !device) return res.status(400).json({ error: 'Alerts are off on this phone.' });
-    const result = await landAlerts.test(device);
+    if (!landAlerts || !device) return res.status(400).json({ error: say(req)('Alerts are off on this phone.') });
+    const t = say(req);
+    const result = await landAlerts.test(device, t);
     if (result === 'sent') return res.json({ ok: true });
     res.status(502).json({
-      error: result === 'gone' ? "Apple doesn't know this phone's address. Turn alerts off and on again." : "Apple didn't take the alert. Try again later.",
+      error: t(result === 'gone' ? "Apple doesn't know this phone's address. Turn alerts off and on again." : "Apple didn't take the alert. Try again later."),
     });
   });
 
@@ -900,12 +907,12 @@ export function createApp(opts: AppOptions) {
   /** Report a player: an offensive username, cheating (a faked location), or something else. */
   app.post('/api/report', (req, res) => {
     const me = playerOf(req);
-    if (!me) return res.status(401).json({ error: 'Log in to report a player.' });
+    if (!me) return res.status(401).json({ error: say(req)('Log in to report a player.') });
     const target = playerMeant(req.body);
-    if (!target) return res.status(404).json({ error: 'No such player.' });
-    if (target.id === me.id) return res.status(400).json({ error: "You can't report yourself." });
+    if (!target) return res.status(404).json({ error: say(req)('No such player.') });
+    if (target.id === me.id) return res.status(400).json({ error: say(req)("You can't report yourself.") });
     const reason = REASONS.find((r) => r === req.body?.reason);
-    if (!reason) return res.status(400).json({ error: 'Pick a reason.' });
+    if (!reason) return res.status(400).json({ error: say(req)('Pick a reason.') });
     const key = String(me.id);
     const wait = reportsByPlayer.retryAfter(key);
     if (wait) return tooMany(res, wait);
@@ -924,7 +931,7 @@ export function createApp(opts: AppOptions) {
   /** The player a tool is used on. */
   const namedPlayer = (req: Request, res: Response) => {
     const p = playerMeant(req.body);
-    if (!p) res.status(404).json({ error: 'No such player.' });
+    if (!p) res.status(404).json({ error: say(req)('No such player.') });
     return p ?? null;
   };
   /**
@@ -965,7 +972,7 @@ export function createApp(opts: AppOptions) {
   app.get('/api/admin/players/:username', (req, res) => {
     if (!adminOf(req, res)) return;
     const p = playerMeant({ username: req.params.username, key: req.query.key });
-    if (!p) return res.status(404).json({ error: 'No such player.' });
+    if (!p) return res.status(404).json({ error: say(req)('No such player.') });
     const reports = store.reports().filter((r) => r.id === p.id).map(reportOf);
     res.json({ player: { ...caseOf(p), reports } });
   });
@@ -980,12 +987,12 @@ export function createApp(opts: AppOptions) {
     if (!target) return;
     let to = String(req.body?.to ?? '').trim();
     const refused = to && nameRefused(to, target);
-    if (refused) return res.status(refused.status).json({ error: refused.error });
+    if (refused) return res.status(refused.status).json({ error: say(req)(refused.error) });
     for (let i = 0; !to && i < 50; i++) {
       const name = `player${1000 + Math.floor(Math.random() * 9000)}`;
       if (!store.nameTaken(name)) to = name;
     }
-    if (!to || !store.rename(target.id, to, true)) return res.status(409).json({ error: 'That name is taken.' });
+    if (!to || !store.rename(target.id, to, true)) return res.status(409).json({ error: say(req)('That name is taken.') });
     store.dismissReports(target.id);
     renamed(target.id);
     console.log('[admin] a player was renamed');
@@ -1052,7 +1059,7 @@ export function createApp(opts: AppOptions) {
     mailTo.record(to, now);
     try {
       const has = store.playerByEmail(email);
-      await mailer(has ? takenMail({ ...has, email }, site) : confirmMail({ ...p, email }, site, `${site}/?confirm=${token}`, !!newsMail));
+      await mailer(has ? takenMail({ ...has, email }, site) : confirmMail({ ...p, email, lang: say(req).lang }, site, `${site}/?confirm=${token}`, !!newsMail));
     } catch (e) {
       console.warn(`[mail] could not send a confirmation link: ${(e as Error).message}`);
       store.cancelPendingEmail(p.id);
@@ -1063,22 +1070,22 @@ export function createApp(opts: AppOptions) {
   /** Add or change your email (a link to confirm it is sent), or remove it (email: null). */
   app.post('/api/email', async (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     if (req.body?.email === null || req.body?.email === '') {
       store.removeEmail(player.id);
       accountChanged(player.id);
       return res.json({ ok: true, account: accountOf(player.id) });
     }
-    if (!emailOn) return res.status(503).json({ error: 'Email is not set up on this server.' });
+    if (!emailOn) return res.status(503).json({ error: say(req)('Email is not set up on this server.') });
     const email = emailAddress(String(req.body?.email ?? ''));
-    if (!email) return res.status(400).json({ error: "That email address doesn't look right." });
+    if (!email) return res.status(400).json({ error: say(req)("That email address doesn't look right.") });
     const owner = store.playerByEmail(email);
     if (owner?.id === player.id) {
       // Nothing to confirm (and a change that was waiting is off). An error, because the app says "We
       // sent a link" to anything else.
       store.cancelPendingEmail(player.id);
       accountChanged(player.id);
-      return res.status(409).json({ error: "That's already your email, and it's confirmed." });
+      return res.status(409).json({ error: say(req)("That's already your email, and it's confirmed.") });
     }
     const wait = mailByPlayer.retryAfter(String(player.id));
     if (wait) return tooMany(res, wait);
@@ -1086,7 +1093,7 @@ export function createApp(opts: AppOptions) {
     try {
       await askToConfirm(req, player, email);
     } catch {
-      return res.status(502).json({ error: "Couldn't send the email. Try again later." });
+      return res.status(502).json({ error: say(req)("Couldn't send the email. Try again later.") });
     }
     accountChanged(player.id);
     res.json({ ok: true, account: accountOf(player.id) });
@@ -1095,7 +1102,7 @@ export function createApp(opts: AppOptions) {
   /** Forget an address that hasn't been confirmed yet. */
   app.post('/api/email/cancel', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     store.cancelPendingEmail(player.id);
     accountChanged(player.id);
     res.json({ ok: true, account: accountOf(player.id) });
@@ -1104,8 +1111,8 @@ export function createApp(opts: AppOptions) {
   /** The link in a confirmation email (it works without being signed in on this device). */
   app.post('/api/email/confirm', (req, res) => {
     const link = store.useEmailLink(String(req.body?.token ?? ''), 'confirm');
-    if (!link) return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one in your profile.' });
-    if (!store.setEmail(link.playerId, link.email)) return res.status(409).json({ error: 'That email is already used by another account.' });
+    if (!link) return res.status(400).json({ error: say(req)('This link has expired or was already used. Ask for a new one in your profile.') });
+    if (!store.setEmail(link.playerId, link.email, say(req).lang)) return res.status(409).json({ error: say(req)('That email is already used by another account.') });
     store.cancelPendingEmail(link.playerId);
     accountChanged(link.playerId);
     res.json({ ok: true, email: link.email });
@@ -1116,7 +1123,7 @@ export function createApp(opts: AppOptions) {
    * email). The answer is the same either way, so it doesn't tell who has an account.
    */
   app.post('/api/password/forgot', async (req, res) => {
-    if (!emailOn) return res.status(503).json({ error: 'Resetting a password by email is not set up on this server.' });
+    if (!emailOn) return res.status(503).json({ error: say(req)('Resetting a password by email is not set up on this server.') });
     const ip = visitor(req);
     const wait = mailByIp.retryAfter(ip);
     if (wait) return tooMany(res, wait);
@@ -1129,7 +1136,7 @@ export function createApp(opts: AppOptions) {
       mailByPlayer.record(String(p.id));
       const token = store.createEmailLink(p.id, 'reset', email, 3600_000);
       // Not waited for, so the answer takes as long whether or not the account exists.
-      void mailer!(resetMail({ ...p, email }, site, `${site}/?reset=${token}`)).catch((e: Error) =>
+      void mailer!(resetMail({ ...p, email, lang: say(req).lang }, site, `${site}/?reset=${token}`)).catch((e: Error) =>
         console.warn(`[mail] could not send a password reset link: ${e.message}`),
       );
     }
@@ -1139,13 +1146,13 @@ export function createApp(opts: AppOptions) {
   /** The link in a reset email: sets the new password, signs out every device and signs in this one. */
   app.post('/api/password/reset', async (req, res) => {
     const password = req.body?.password;
-    if (!validPassword(password)) return res.status(400).json({ error: `Use a password of at least ${PASSWORD_MIN} characters.` });
+    if (!validPassword(password)) return res.status(400).json({ error: say(req)('Use a password of at least {n} characters.', { n: PASSWORD_MIN }) });
     const link = store.useEmailLink(String(req.body?.token ?? ''), 'reset');
     const player = link && store.playerById(link.playerId);
     // (An emailed link only while the address it went to is still the account's. The owner's
     // links, for players who got in touch, went to no address.)
     if (!link || !player || (link.email !== '' && store.emailOf(player.id)?.toLowerCase() !== link.email.toLowerCase())) {
-      return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
+      return res.status(400).json({ error: say(req)('This link has expired or was already used. Ask for a new one.') });
     }
     store.setPasswordHash(player.id, await hashPassword(password));
     store.deleteAllSessions(player.id);
@@ -1172,8 +1179,8 @@ export function createApp(opts: AppOptions) {
     return '';
   };
   /** An address a provider vouches for becomes the account's email, if it has none and nobody else has it. */
-  const adoptEmail = (playerId: number, email: string | null) => {
-    if (email && !store.emailOf(playerId) && !store.playerByEmail(email)) store.setEmail(playerId, email);
+  const adoptEmail = (playerId: number, email: string | null, lang: Lang) => {
+    if (email && !store.emailOf(playerId) && !store.playerByEmail(email)) store.setEmail(playerId, email, lang);
   };
   const verifyIdentity = async (req: Request, res: Response, provider: LoginProvider | null) => {
     if (!provider) {
@@ -1193,7 +1200,7 @@ export function createApp(opts: AppOptions) {
       loginByIp.forgive(ip, now);
       return id;
     } catch (e) {
-      res.status(e instanceof SignInError ? 401 : 500).json({ error: e instanceof SignInError ? e.message : 'Sign-in failed.' });
+      res.status(e instanceof SignInError ? 401 : 500).json({ error: say(req)(e instanceof SignInError ? e.why : 'Sign-in failed.') });
       return null;
     }
   };
@@ -1226,11 +1233,11 @@ export function createApp(opts: AppOptions) {
   /** A first sign-in with Google or Apple, with the username picked: makes the account. */
   app.post('/api/signin/finish', async (req, res) => {
     const pending = newcomers.get(String(req.body?.ticket ?? ''));
-    if (!pending || pending.until < Date.now()) return res.status(400).json({ error: 'That took too long. Sign in again.' });
+    if (!pending || pending.until < Date.now()) return res.status(400).json({ error: say(req)('That took too long. Sign in again.'), expired: true });
     const username = String(req.body?.username ?? '').trim();
     const refused = nameRefused(username);
-    if (refused) return res.status(refused.status).json({ error: refused.error });
-    const { inviter, problem } = inviterNamed(req.body?.friend);
+    if (refused) return res.status(refused.status).json({ error: say(req)(refused.error) });
+    const { inviter, problem } = inviterNamed(req.body?.friend, say(req));
     if (problem) return res.status(400).json({ error: problem, field: 'friend' });
     const local = isDirectLocal(req.socket.remoteAddress, req.headers);
     const ip = visitor(req);
@@ -1247,15 +1254,15 @@ export function createApp(opts: AppOptions) {
     try {
       p = store.createPlayer(username, null, inviter);
     } catch (e) {
-      if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: 'That name is taken.' });
+      if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: say(req)('That name is taken.') });
       console.error(`[signin] ${(e as Error).message}`);
-      return res.status(500).json({ error: "Couldn't make the account just now. Try again." });
+      return res.status(500).json({ error: say(req)("Couldn't make the account just now. Try again.") });
     }
     newcomers.delete(String(req.body.ticket));
     if (!local) signupByIp.record(ip);
     store.addLogin(pending.id.provider, pending.id.subject, p.id);
     keepAppleToken(p.id, pending.id, pending.apple);
-    adoptEmail(p.id, pending.id.email);
+    adoptEmail(p.id, pending.id.email, say(req).lang);
     hasJoined(p, inviter);
     res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
   });
@@ -1286,15 +1293,14 @@ export function createApp(opts: AppOptions) {
   /** Lets your Google or Apple account open this account too. */
   app.post('/api/signin/:provider/link', async (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     const id = await verifyIdentity(req, res, providerOf(req.params.provider));
     if (!id) return;
-    const label = id.provider === 'google' ? 'Google' : 'Apple';
     if (!store.addLogin(id.provider, id.subject, player.id)) {
-      return res.status(409).json({ error: `That ${label} account already opens another paper.irl account.` });
+      return res.status(409).json({ error: say(req)('That {provider} account already opens another paper.irl account.', { provider: id.provider === 'google' ? 'Google' : 'Apple' }) });
     }
     keepAppleToken(player.id, id, appleToken(id, req.body?.code));
-    adoptEmail(player.id, id.email);
+    adoptEmail(player.id, id.email, say(req).lang);
     accountChanged(player.id);
     res.json({ ok: true, account: accountOf(player.id) });
   });
@@ -1302,12 +1308,12 @@ export function createApp(opts: AppOptions) {
   /** Stops your Google or Apple account opening this one (not the last way to sign in). */
   app.post('/api/signin/:provider/unlink', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     const provider = providerOf(req.params.provider);
     if (!provider) return res.status(404).json({ error: 'Unknown sign-in.' });
     const others = store.loginsOf(player.id).filter((l) => l !== provider);
     if (!store.hasPassword(player.id) && !others.length) {
-      return res.status(400).json({ error: 'Set a password first, so you can still log in.' });
+      return res.status(400).json({ error: say(req)('Set a password first, so you can still log in.') });
     }
     const connections = provider === 'apple' ? store.appleTokens(player.id) : [];
     store.removeLogin(player.id, provider);
@@ -1318,14 +1324,14 @@ export function createApp(opts: AppOptions) {
 
   app.get('/api/me', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     res.json({ ...ownStats(player.id), account: accountOf(player.id) });
   });
 
   /** The shape of what you drew on a trip (not where in the world it is), for a picture to share. */
   app.get('/api/drawing', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     const trip = Number(req.query.trip);
     const kept = [trips.get(player.id), finished.get(player.id)].find((t) => t?.trip === trip);
     const rows = kept?.shape.rows() ?? [];
@@ -1336,21 +1342,21 @@ export function createApp(opts: AppOptions) {
   /** Who invited you, and who you invited. (Nobody else can see either.) */
   app.get('/api/invites', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
+    if (!player) return unknown(res);
     res.json(invitesOf(player.id));
   });
   /** You signed up without saying who invited you: join that friend's team after all. */
   app.post('/api/invites', (req, res) => {
     const player = playerOf(req);
-    if (!player) return res.status(401).json({ error: 'Unknown player' });
-    const { inviter, problem } = inviterNamed(req.body?.friend);
-    if (!inviter) return res.status(400).json({ error: problem ?? 'Enter your friend’s username.' });
-    if (inviter.id === player.id) return res.status(400).json({ error: 'That’s your own username.' });
+    if (!player) return unknown(res);
+    const { inviter, problem } = inviterNamed(req.body?.friend, say(req));
+    if (!inviter) return res.status(400).json({ error: problem ?? say(req)('Enter your friend’s username.') });
+    if (inviter.id === player.id) return res.status(400).json({ error: say(req)('That’s your own username.') });
     if (!canJoinFriend(player.id)) {
-      return res.status(409).json({ error: 'You can only join a friend’s team before you’ve drawn anything.' });
+      return res.status(409).json({ error: say(req)('You can only join a friend’s team before you’ve drawn anything.') });
     }
     if (store.inviteOf(inviter.id)?.inviter === player.id) {
-      return res.status(400).json({ error: `${inviter.username} joined by your invitation already.` });
+      return res.status(400).json({ error: say(req)('{name} joined by your invitation already.', { name: inviter.username }) });
     }
     store.joinFriend(player.id, inviter);
     // (Their open connections go on with the new team.)
@@ -1366,7 +1372,7 @@ export function createApp(opts: AppOptions) {
 
   app.get('/api/players/:username', (req, res) => {
     const s = store.stats(req.params.username);
-    if (!s) return res.status(404).json({ error: 'No such player' });
+    if (!s) return res.status(404).json({ error: say(req)('No such player.') });
     res.json(s);
   });
 
@@ -1436,11 +1442,11 @@ export function createApp(opts: AppOptions) {
   });
 
   /** The city or country containing cell (x, y), in a time frame. */
-  async function placeBoard(kind: 'city' | 'country', x: number, y: number, period: Period, me: string | undefined): Promise<Leaderboard> {
+  async function placeBoard(kind: 'city' | 'country', x: number, y: number, period: Period, me: string | undefined, t: Words): Promise<Leaderboard> {
     const place = await places.at(x, y);
     const found = place?.[kind];
     if (!found) {
-      const name = kind === 'city' ? 'Your city' : 'Your country';
+      const name = t(kind === 'city' ? 'Your city' : 'Your country');
       const status = place ? 'ready' : places.status(x, y);
       return emptyBoard(kind, period, me, { id: null, name, kind, status });
     }
@@ -1466,7 +1472,7 @@ export function createApp(opts: AppOptions) {
   }
 
   /** Leaderboard for the neighbourhood containing cell (x, y), or a fixed radius around it. */
-  async function hoodBoard(x: number, y: number, period: Period, me: string | undefined): Promise<Leaderboard> {
+  async function hoodBoard(x: number, y: number, period: Period, me: string | undefined, t: Words): Promise<Leaderboard> {
     const [lng, lat] = gridToLngLat(x + 0.5, y + 0.5, L);
     const hood = await hoods.at(lng, lat);
     if (hood) return hoodBoardOf(hood, period, me);
@@ -1474,7 +1480,7 @@ export function createApp(opts: AppOptions) {
     const r = opts.nearbyRadius;
     const rows = store.tally(x - r, y - r, x + r, y + r, since);
     const km = Math.max(1, Math.round((cellSizeMeters(lat, L) * r) / 1000));
-    const area = { id: null, name: `Within ~${km} km`, kind: 'radius', status: hoods.status(lng, lat) };
+    const area = { id: null, name: t('Within ~{km} km', { km }), kind: 'radius', status: hoods.status(lng, lat) };
     return { scope: 'hood', period, ...finishBoard(rows, me), area };
   }
 
@@ -1519,7 +1525,7 @@ export function createApp(opts: AppOptions) {
     const y = Number(req.query.y);
     if (!isCellInt(x) || !isCellInt(y)) return res.status(400).json({ error: 'Bad location' });
     try {
-      res.json(scope === 'hood' ? await hoodBoard(x, y, period, me) : await placeBoard(scope, x, y, period, me));
+      res.json(scope === 'hood' ? await hoodBoard(x, y, period, me, say(req)) : await placeBoard(scope, x, y, period, me, say(req)));
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Could not load this leaderboard.' });
@@ -1624,7 +1630,7 @@ export function createApp(opts: AppOptions) {
       return res.status(400).json({ error: 'Bad area' });
     }
     if (x1 - x0 > MAX_REPLAY_CELLS || y1 - y0 > MAX_REPLAY_CELLS) {
-      return res.status(400).json({ error: 'Zoom in further to replay this area.' });
+      return res.status(400).json({ error: say(req)('Zoom in further to replay this area.') });
     }
     const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
     res.json({ edits, truncated: edits.length >= EDIT_REPLAY_LIMIT });
@@ -1667,10 +1673,11 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- the website ----------
-  /** Sends a page, always as it is now. */
-  const sendPage = (res: Response, html: string) => void res.set('Cache-Control', 'no-cache').type('html').send(html);
-  /** What the pages say about themselves (see pageHead): on whose address, and where to get the app. */
-  const siteOf = (req: Request) => ({ site: siteUrl(req), appStoreUrl: opts.appStoreUrl });
+  /** Sends a page, always as it is now (and in the language asked for: see pageWords). */
+  const sendPage = (res: Response, html: string) =>
+    void res.set('Cache-Control', 'no-cache').vary('Accept-Language').type('html').send(html);
+  /** What the pages say about themselves (see pageHead): on whose address, where to get the app, and in which language. */
+  const siteOf = (req: Request): Site => ({ site: siteUrl(req), appStoreUrl: opts.appStoreUrl, ...pageWords(req) });
   // Its icons, and the pictures links to it show.
   app.use(express.static(SITE_FILES, { index: false, redirect: false, maxAge: '1d' }));
   // The privacy policy and terms of use (linked from the sign-up screen and the profile).
@@ -1724,7 +1731,7 @@ export function createApp(opts: AppOptions) {
       if (req.query.reset) return sendPage(res, resetPage(site));
       if (req.query.confirm) return sendPage(res, confirmPage(site));
       const html = builtPage();
-      sendPage(res, html ? viewPage(html, { ...site, title: SITE_TITLE, about: SITE_ABOUT, path: '/' }) : homePage(site));
+      sendPage(res, html ? viewPage(html, site) : homePage(site));
     });
     app.get(/^\/(?!api\/|assets\/|tiles\/|socket\.io\/).*/, (req, res) => sendPage(res.status(404), nothingHerePage(siteOf(req))));
   }
@@ -1944,6 +1951,8 @@ export function createApp(opts: AppOptions) {
     if (!player) return next(new Error('unauthorized'));
     const zone = socket.handshake.auth?.zone;
     if (isZone(zone)) zones.set(player.id, zone);
+    const lang = socket.handshake.auth?.lang;
+    if (isLang(lang)) store.speaks(player.id, token, lang);
     socket.data.player = player;
     socket.data.tokenHash = hashToken(token);
     socket.data.perks = perksFor(socket.handshake.address, socket.handshake.headers, player);
@@ -1964,16 +1973,17 @@ export function createApp(opts: AppOptions) {
         if (typeof ack === 'function') ack(failed);
       }
     };
-  const SERVER_ERROR = 'Something went wrong on the server. Try again.';
+  const SERVER_ERROR = 'Something went wrong on the server. Try again.' satisfies PlainKey;
 
   /**
    * Drawing for one of a player's devices: where it last was, whether drawing is on, and the trail
    * it is drawing. Each live connection has one, and so does the iPhone app sending a walk itself
    * while the phone is locked (see TRIP_UPLOAD_PATH). While drawing a trip, the trail is the trip's,
    * kept in `trips` and shared by all of them: the line goes on from the trip's last point whichever
-   * device sends the next fix, and a fix taken before that point isn't drawn again.
+   * device sends the next fix, and a fix taken before that point isn't drawn again. (`t`: what it says
+   * is in the device's language.)
    */
-  const drawerFor = (player: Player, perks: ReturnType<typeof perksFor>) => {
+  const drawerFor = (player: Player, perks: ReturnType<typeof perksFor>, t: Words) => {
     /** Where this device last was (never sent to other players). */
     let location: PlayerLocation | null = null;
     /**
@@ -2083,7 +2093,7 @@ export function createApp(opts: AppOptions) {
      */
     const drawTo = (here: PlayerLocation, accuracy: number): DrawnStep => {
       if (!here.simulated && accuracy > perks.drawAccuracy) {
-        return { painted: 0, meters: 0, note: `Waiting for a more precise location to draw (now ±${Math.round(accuracy)} m).` };
+        return { painted: 0, meters: 0, note: t('Waiting for a more precise location to draw (now ±{m} m).', { m: Math.round(accuracy) }) };
       }
       // (Drawing a trip, the line goes on from the trip's last point, whichever device sent it.)
       const kept = tripOf();
@@ -2119,8 +2129,8 @@ export function createApp(opts: AppOptions) {
       if (loops.inside.length) {
         // The inside of each loop goes into the history whole, as a fill (the time-lapse floods it in).
         const inside = store.paintCells(loops.inside.filter(onGrid), player.team, player.id, { history: false });
-        const t = Date.now();
-        for (const shape of loops.shapes) if (!shape.big) store.recordFill(player.id, player.team, shape.spans, t);
+        const at = Date.now();
+        for (const shape of loops.shapes) if (!shape.big) store.recordFill(player.id, player.team, shape.spans, at);
         filled = inside.length;
         for (const p of inside) painted.push(p);
       }
@@ -2154,13 +2164,13 @@ export function createApp(opts: AppOptions) {
       const lng = Number(loc?.lng);
       const accuracy = Number(loc?.accuracy);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 85.05 || Math.abs(lng) > 180) {
-        return { ok: false, reason: 'Invalid location.' };
+        return { ok: false, reason: t('Invalid location.') };
       }
       // A fix held back while the connection was down is timed by when it was taken. (The device's
       // own clock only measures how late it is, so the two clocks needn't agree.)
       const age = loc?.age === undefined ? 0 : Number(loc.age);
-      if (!Number.isFinite(age) || age < 0) return { ok: false, reason: 'Invalid location.' };
-      if (age > LATE_FIX_MAX_MS + 60_000) return { ok: false, reason: 'Location too old.' };
+      if (!Number.isFinite(age) || age < 0) return { ok: false, reason: t('Invalid location.') };
+      if (age > LATE_FIX_MAX_MS + 60_000) return { ok: false, reason: t('Location too old.') };
       const at = clock() - age;
       // Taken before the last fix this connection had (a held-back one that came too late): it is
       // where the player was, not where they are, and the trail has already moved on.
@@ -2171,10 +2181,10 @@ export function createApp(opts: AppOptions) {
       if (kept?.last && at < kept.last.at) return { ok: true, x: kept.last.cell.x, y: kept.last.cell.y };
       const simulated = loc?.simulated === true;
       // (A refused fix leaves the last good one in place: the next is checked against it.)
-      if (simulated && !perks.simulate) return { ok: false, reason: 'Simulated locations are disabled.' };
+      if (simulated && !perks.simulate) return { ok: false, reason: t('Simulated locations are disabled.') };
       if (!simulated) {
         if (!Number.isFinite(accuracy) || accuracy > perks.maxAccuracy) {
-          return { ok: false, reason: `Location too imprecise (±${Math.round(accuracy)} m).` };
+          return { ok: false, reason: t('Location too imprecise (±{m} m).', { m: Math.round(accuracy) }) };
         }
         const prev = location;
         if (prev && !prev.simulated) {
@@ -2182,7 +2192,7 @@ export function createApp(opts: AppOptions) {
           const dist = haversine(prev.lat, prev.lng, lat, lng);
           // Allow jitter within the reported accuracy but reject implausible teleports.
           if (dist / dt > opts.maxSpeedMps && dist > 250 + accuracy) {
-            return { ok: false, reason: 'Location jump rejected.' };
+            return { ok: false, reason: t('Location jump rejected.') };
           }
         }
       }
@@ -2233,7 +2243,7 @@ export function createApp(opts: AppOptions) {
     if (kept && kept.trip !== trip && now - kept.at <= LATE_FIX_MAX_MS) return reply(409, { ok: false, error: 'That trip is over.' });
     let phone = phones.get(player.id);
     if (!phone || phone.trip !== trip || phone.team !== player.team) {
-      phone = { trip, team: player.team, drawer: drawerFor(player, perksFor(req.socket.remoteAddress, req.headers, player)), at: now };
+      phone = { trip, team: player.team, drawer: drawerFor(player, perksFor(req.socket.remoteAddress, req.headers, player), WORDS.en), at: now };
       phones.set(player.id, phone);
     }
     phone.at = now;
@@ -2270,22 +2280,24 @@ export function createApp(opts: AppOptions) {
       socket.join([...wanted]);
     }));
 
+    const t = wordsFor(socket.handshake.auth?.lang);
+    const failed = t(SERVER_ERROR);
     const player = socket.data.player as Player | null;
     if (!player) {
       // Visitors get live pixels and boards (above); drawing needs an account.
-      const signUp = 'Sign up or log in to draw.';
+      const signUp = t('Sign up or log in to draw.');
       socket.on('draw', (_msg: unknown, ack?: (r: DrawStatus) => void) => typeof ack === 'function' && ack({ ok: false, error: signUp }));
       socket.on('location', (_loc: unknown, ack?: (s: LocationStatus) => void) => typeof ack === 'function' && ack({ ok: false, reason: signUp }));
       return;
     }
     socket.join(`p:${player.id}`);
     socket.emit('me', { ...ownStats(player.id), account: accountOf(player.id) });
-    const drawer = drawerFor(player, socket.data.perks as ReturnType<typeof perksFor>);
-    socket.on('draw', guard('draw', { ok: false, error: SERVER_ERROR } as DrawStatus, (msg: { on?: unknown; trip?: unknown }, ack) => {
+    const drawer = drawerFor(player, socket.data.perks as ReturnType<typeof perksFor>, t);
+    socket.on('draw', guard('draw', { ok: false, error: failed } as DrawStatus, (msg: { on?: unknown; trip?: unknown }, ack) => {
       const r = drawer.draw(msg);
       if (typeof ack === 'function') ack(r);
     }));
-    socket.on('location', guard('location', { ok: false, reason: SERVER_ERROR } as LocationStatus, (loc: LocationPayload, ack) => {
+    socket.on('location', guard('location', { ok: false, reason: failed } as LocationStatus, (loc: LocationPayload, ack) => {
       const r = drawer.locate(loc);
       if (typeof ack === 'function') ack(r);
     }));

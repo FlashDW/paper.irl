@@ -1,5 +1,6 @@
 import { registerPlugin } from '@capacitor/core';
 import { TRIP_UPLOAD_PATH } from '../../shared/protocol';
+import { t } from './lang';
 import { isApp, SERVER } from './native';
 import { parseRecorded, STOPPED_NOTICE, type Fix, type Recorded } from './trip';
 
@@ -68,7 +69,9 @@ export function handOver(trip: number, held: Fix[], last: Fix | null) {
  * background, or the app is closed while drawing. (The app makes it: it comes without a signal too.)
  */
 export function noticeWhenStopped(on: boolean) {
-  plugin?.setNotices(on ? STOPPED_NOTICE : { title: '', texts: {} }).catch(() => {});
+  const { title, texts } = STOPPED_NOTICE;
+  const words = Object.fromEntries(Object.entries(texts).map(([reason, text]) => [reason, t(text)]));
+  plugin?.setNotices(on ? { title: t(title), texts: words } : { title: '', texts: {} }).catch(() => {});
 }
 
 /** Stops recording, and forgets what wasn't taken. */

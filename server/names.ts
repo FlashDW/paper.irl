@@ -3,6 +3,7 @@
  * or that pass for the game's own staff, can't be picked. A short list, not a complete one: the
  * game's owner can rename anyone, and players can report names (see the reports in app.ts).
  */
+import type { PlainKey } from './lang.js';
 
 /** Offensive however they are joined to other letters (none is part of an ordinary word or name). */
 const ANYWHERE = [
@@ -27,7 +28,7 @@ const STAFF_START = ['admin', 'moderator', 'paperirl', 'official'];
 const LOOKALIKE: Record<string, string> = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g' };
 
 /** Why a username can't be used (null: it can). */
-export function nameProblem(username: string): string | null {
+export function nameProblem(username: string): PlainKey | null {
   const lower = username.toLowerCase();
   // The parts between separators, digits and capitals (BigDick99), and the whole name's letters
   // (digits read as the letters they look like).

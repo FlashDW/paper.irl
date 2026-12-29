@@ -1,4 +1,5 @@
 import { TEAM_NAMES, type Team } from '../../shared/protocol';
+import { t } from './lang';
 import { useColorBlind } from './teamColors';
 
 const base = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -29,7 +30,7 @@ const TeamShape = ({ team, big, label }: { team: Team; big?: boolean; label?: st
 );
 /** A team in a list: a dot in its color (in color-blind mode, its shape). */
 export const TeamDot = ({ team }: { team: Team }) => {
-  const label = `Team ${TEAM_NAMES[team]}`;
+  const label = t('Team {team}', { team: t(TEAM_NAMES[team]) });
   return useColorBlind() ? <TeamShape team={team} label={label} /> : <span className={`team-dot ${team}`} aria-label={label} />;
 };
 /** The same in the drawing bar, beside the team's name. */

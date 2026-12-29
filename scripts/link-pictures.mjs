@@ -1,7 +1,7 @@
 /**
  * Makes the pictures that links to the website show (site/preview.jpg, and site/invite-….jpg for each
- * team's invitations) from the scene in link-pictures.html. Only needed to change them. It uses three
- * packages the game itself doesn't:
+ * team's invitations; the same with -es for the pages in Spanish) from the scene in link-pictures.html.
+ * Only needed to change them. It uses three packages the game itself doesn't:
  *
  *   npm install --no-save three playwright @fontsource-variable/inter
  *   node scripts/link-pictures.mjs
@@ -77,8 +77,10 @@ if (which === 'emails') {
 } else if (which) {
   await picture(`?draw=${which}`, `email/${which}.jpg`, 1200, 640);
 } else {
-  await picture('', 'preview.jpg', 1200, 630);
-  for (const team of ['red', 'blue', 'green', 'yellow']) await picture(`?team=${team}`, `invite-${team}.jpg`, 1200, 630);
+  for (const [lang, end] of [['en', ''], ['es', '-es']]) {
+    await picture(`?lang=${lang}`, `preview${end}.jpg`, 1200, 630);
+    for (const team of ['red', 'blue', 'green', 'yellow']) await picture(`?team=${team}&lang=${lang}`, `invite-${team}${end}.jpg`, 1200, 630);
+  }
 }
 await browser.close();
 server.close();

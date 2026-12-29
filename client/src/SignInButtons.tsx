@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LoginProvider } from '../../shared/protocol';
 import type { SignInProof } from './api';
 import { signInInApp } from './appSignIn';
+import { lang, t } from './lang';
 import { isApp } from './native';
 
 /**
@@ -12,7 +13,7 @@ import { isApp } from './native';
  */
 
 const GOOGLE_SRC = 'https://accounts.google.com/gsi/client';
-const APPLE_SRC = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
+const appleSrc = () => `https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/${lang() === 'es' ? 'es_MX' : 'en_US'}/appleid.auth.js`;
 
 interface GoogleId {
   initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup'; auto_select?: boolean }): void;
@@ -68,7 +69,7 @@ function GoogleButton({ clientId, onToken }: { clientId: string; onToken: (idTok
         // One callback for the page: the button shown last (there is only ever one) gets the token.
         g.initialize({ client_id: clientId, callback: (r) => got.current(r.credential), ux_mode: 'popup', auto_select: false });
         const width = Math.max(200, Math.min(400, Math.floor(el.current.clientWidth)));
-        g.renderButton(el.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width });
+        g.renderButton(el.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width, locale: lang() });
       })
       .catch(() => !gone && setFailed(true));
     return () => {
@@ -78,9 +79,9 @@ function GoogleButton({ clientId, onToken }: { clientId: string; onToken: (idTok
   if (failed) {
     return (
       <p className="small muted provider-failed">
-        Couldn't load Google sign-in.{' '}
+        {t('Couldn’t load {name} sign-in.', { name: 'Google' })}{' '}
         <button type="button" className="link inline" onClick={() => setTries((n) => n + 1)}>
-          Try again
+          {t('Try again')}
         </button>
       </p>
     );
@@ -121,7 +122,7 @@ function AppButton({ provider, clientId, onProof, onError }: ButtonProps) {
   return (
     <button type="button" className={`${provider}-btn`} onClick={start} disabled={busy}>
       {provider === 'google' ? <GoogleLogo /> : <AppleLogo />}
-      <span>{busy ? `Waiting for ${name}…` : `Continue with ${name}`}</span>
+      <span>{busy ? t('Waiting for {name}…', { name }) : t('Continue with {name}', { name })}</span>
     </button>
   );
 }
@@ -138,11 +139,11 @@ function AppleButton({
 }) {
   const [busy, setBusy] = useState(false);
   // Loaded ahead, so the click opens Apple's window straight away (pop-up blockers want that).
-  useEffect(() => void loadScript(APPLE_SRC).catch(() => undefined), []);
+  useEffect(() => void loadScript(appleSrc()).catch(() => undefined), []);
   const start = async () => {
     setBusy(true);
     try {
-      if (!window.AppleID) await loadScript(APPLE_SRC);
+      if (!window.AppleID) await loadScript(appleSrc());
       const auth = window.AppleID?.auth;
       if (!auth) throw { error: 'not_loaded' };
       auth.init({ clientId, scope: 'name email', redirectURI: `${location.origin}/`, usePopup: true });
@@ -154,10 +155,10 @@ function AppleButton({
       if (code === 'popup_closed_by_user' || code === 'user_cancelled_authorize') return;
       onError(
         code === 'popup_blocked_by_browser'
-          ? 'Your browser blocked the Apple window. Allow pop-ups for this site and try again.'
+          ? t('Your browser blocked the Apple window. Allow pop-ups for this site and try again.')
           : code === 'not_loaded' || (e instanceof Error && /could not load/.test(e.message))
-            ? "Couldn't load Apple sign-in. Check your connection and try again."
-            : "Couldn't sign in with Apple. Try again.",
+            ? t('Couldn’t load {name} sign-in. Check your connection and try again.', { name: 'Apple' })
+            : t('Couldn’t sign in with {name}. Try again.', { name: 'Apple' }),
       );
     } finally {
       setBusy(false);
@@ -166,7 +167,7 @@ function AppleButton({
   return (
     <button type="button" className="apple-btn" onClick={start} disabled={busy}>
       <AppleLogo />
-      <span>{busy ? 'Waiting for Apple…' : 'Continue with Apple'}</span>
+      <span>{busy ? t('Waiting for {name}…', { name: 'Apple' }) : t('Continue with {name}', { name: 'Apple' })}</span>
     </button>
   );
 }
@@ -215,7 +216,7 @@ export function ProviderButtons({
         })}
       </div>
       <div className="or" role="separator">
-        <span>or</span>
+        <span>{t('or')}</span>
       </div>
     </>
   );

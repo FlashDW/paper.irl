@@ -1,3 +1,5 @@
+import type { SharedKey } from './es.js';
+import type { Translate } from './i18n.js';
 import { TEAMS, TEAM_NAMES, type Team } from './protocol.js';
 
 /**
@@ -21,23 +23,25 @@ export interface LandAlert {
 }
 
 /** "Red took 312 of your pixels", or "Red and Blue took…": the team that took most first. */
-export function takenText(taken: LandAlert['taken']): string {
-  const teams = TEAMS.filter((t) => taken[t]).sort((a, b) => taken[b]! - taken[a]!);
-  const names = teams.map((t) => TEAM_NAMES[t]);
-  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? 'Another team');
-  const n = teams.reduce((sum, t) => sum + taken[t]!, 0);
-  return `${who} took ${n.toLocaleString('en-US')} of your pixels`;
+export function takenText(taken: LandAlert['taken'], t: Translate<SharedKey>): string {
+  const who = TEAMS.filter((team) => taken[team]).sort((a, b) => taken[b]! - taken[a]!);
+  const teams = listText(who.map((team) => t(TEAM_NAMES[team])), t) || t('Another team');
+  return t('{teams} {k|took|took} {n} of your pixels', { teams, k: who.length || 1, n: who.reduce((sum, team) => sum + taken[team]!, 0) });
 }
 
+/** "Red", "Red and Blue", "Red, Blue and Green". */
+export const listText = (words: string[], t: Translate<SharedKey>): string =>
+  words.length > 1 ? t('{list} and {last}', { list: words.slice(0, -1).join(', '), last: words.at(-1)! }) : (words[0] ?? '');
+
 /** The reminder on the evening of a day without drawing, `days` being the streak it would end. */
-export const streakEndText = (days: number) => ({
-  title: `Your ${days}-day streak ends at midnight`,
-  body: `Draw something today to make it ${days + 1} days.`,
+export const streakEndText = (days: number, t: Translate<SharedKey>) => ({
+  title: t('Your {days}-day streak ends at midnight', { days }),
+  body: t('Draw something today to make it {days} days.', { days: days + 1 }),
 });
 
 /** This many new players are named in one alert: with more, the rest are only counted. */
 const NAMED = 5;
-/** To whoever looks after the game: who has made an account since the last alert, `all` players there are now. */
+/** (In English only.) To whoever looks after the game: who has made an account since the last alert, `all` players there are now. */
 export function joinedText(joined: { username: string; team: Team }[], all: number) {
   const total = `That makes ${all.toLocaleString('en-US')} ${all === 1 ? 'player' : 'players'}.`;
   if (joined.length === 1) {

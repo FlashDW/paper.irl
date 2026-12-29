@@ -4,6 +4,7 @@ import { everyStore, inviterIn, joinLink } from '../../shared/links';
 import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig } from '../../shared/protocol';
 import { api } from './api';
 import { IconFriends, TeamDot } from './icons';
+import { pageLink, t } from './lang';
 import { canShare, SERVER, share } from './native';
 
 /**
@@ -15,20 +16,19 @@ import { canShare, SERVER, share } from './native';
 /** Where an invitation leads: without a website, right to the App Store (or whatever there is). */
 const inviteLink = (username: string, config: ServerConfig | null) =>
   config?.site
-    ? joinLink(config.site, username)
+    ? pageLink(joinLink(config.site, username))
     : config?.app.storeUrl
       ? everyStore(config.app.storeUrl)
       : SERVER || location.origin;
 
 /** The text that goes to a friend. (Apps show the page a text ends with as a card.) */
 export const inviteText = (username: string, config: ServerConfig | null) =>
-  `Join my team on paper.irl, the game where you color in the real world by moving around it! ` +
-  `When you sign up, enter my username (${username}) and we both get ${FRIEND_XP} XP.\n` +
+  `${t('Join my team on paper.irl, the game where you color in the real world by moving around it! When you sign up, enter my username ({name}) and we both get {xp} XP.', { name: username, xp: FRIEND_XP })}\n` +
   inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
 export const invite = (username: string, config: ServerConfig | null) =>
-  share({ title: 'Join my team on paper.irl', text: inviteText(username, config) });
+  share({ title: t('Join my team on paper.irl'), text: inviteText(username, config) });
 
 /** The card that offers it after drawing: until they have sent an invitation from it, or closed it. */
 const OFFER_KEY = 'paperirl.invite';
@@ -77,7 +77,7 @@ export function FriendsCard({
       const now = await api.joinFriend(token, friend ?? '');
       setInvites(now);
       setFriend(null);
-      say(`You’re on ${now.by?.username ?? 'your friend'}’s team now!`, 'ok');
+      say(now.by?.username ? t('You’re on {name}’s team now!', { name: now.by.username }) : t('You’re on your friend’s team now!'), 'ok');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -90,14 +90,14 @@ export function FriendsCard({
       <div className="friends-head">
         <IconFriends />
         <span className="level-title">
-          <b>Play with friends</b>
+          <b>{t('Play with friends')}</b>
           <span className="small muted">
-            They join your team, and you both get {FRIEND_XP} XP once they’ve drawn {INVITE_PIXELS} pixels.
+            {t('They join your team, and you both get {xp} XP once they’ve drawn {n} pixels.', { xp: FRIEND_XP, n: INVITE_PIXELS })}
           </span>
         </span>
         {canShare && (
-          <button className="resume-btn" onClick={() => void invite(me.username, config).catch(() => say('Couldn’t open the share sheet. Try again.', 'error'))}>
-            Invite
+          <button className="resume-btn" onClick={() => void invite(me.username, config).catch(() => say(t('Couldn’t open the share sheet. Try again.'), 'error'))}>
+            {t('Invite')}
           </button>
         )}
       </div>
@@ -108,7 +108,7 @@ export function FriendsCard({
               <button onClick={() => onOpenPlayer(f.username)}>
                 <TeamDot team={f.team} />
                 <span className="friend-name">{f.username}</span>
-                {f.counted ? <span className="ach-xp">+{FRIEND_XP} XP</span> : <span className="small muted">Joined</span>}
+                {f.counted ? <span className="ach-xp">+{FRIEND_XP} XP</span> : <span className="small muted">{t('Joined')}</span>}
               </button>
             </li>
           ))}
@@ -116,19 +116,19 @@ export function FriendsCard({
       )}
       {invites?.by?.username && (
         <p className="small muted friend-by">
-          {invites.by.username} invited you.
-          {!invites.by.counted && ` Draw ${INVITE_PIXELS} pixels, and you both get ${FRIEND_XP} XP.`}
+          {t('{friend} invited you.', { friend: invites.by.username })}
+          {!invites.by.counted && ` ${t('Draw {n} pixels, and you both get {xp} XP.', { n: INVITE_PIXELS, xp: FRIEND_XP })}`}
         </p>
       )}
       {invites?.canJoin &&
         (friend === null ? (
           <button className="link small-link friend-link" onClick={() => setFriend('')}>
-            Invited by a friend?
+            {t('Invited by a friend?')}
           </button>
         ) : (
           <form className="friend-form" onSubmit={join}>
             <label htmlFor="friend-name" className="small">
-              Enter their username to join their team (you’re on Team {TEAM_NAMES[me.team]} now).
+              {t('Enter their username to join their team (you’re on Team {team} now).', { team: t(TEAM_NAMES[me.team]) })}
             </label>
             <div className="friend-row">
               <input
@@ -136,14 +136,14 @@ export function FriendsCard({
                 autoFocus
                 value={friend}
                 onChange={(e) => setFriend(inviterIn(e.target.value))}
-                placeholder="Friend’s username"
+                placeholder={t('Friend’s username')}
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
               />
               <button className="resume-btn" disabled={busy || friend.trim().length < 3}>
-                Join
+                {t('Join')}
               </button>
             </div>
             {error && <p className="error">{error}</p>}

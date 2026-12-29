@@ -2,11 +2,13 @@ import { joinedText, streakEndText, takenText, type LandAlert } from '../shared/
 import type { Team } from '../shared/protocol.js';
 import { Throttle } from './auth.js';
 import type { Painted, Store } from './db.js';
+import { WORDS, type Words } from './lang.js';
 import type { Pusher } from './push.js';
 import { timeIn } from './zones.js';
 
 /**
- * Alerts on players' iPhones, each kind only for those who turned it on:
+ * Alerts on players' iPhones, in the language each has the game in, and each kind only for those who
+ * turned it on:
  * - when another team takes their land (LandAlerts). Losses are added up (kept in the database, so a
  *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
  *   too often, and never at night where the player's phone is;
@@ -100,12 +102,12 @@ export class LandAlerts {
       if (before && now - before.at < t.gapMs) continue;
       const { hour } = timeIn(devices[0].zone, now);
       if (hour < t.day[0] || hour >= t.day[1]) continue;
-      due.push(this.send(id, devices.map((d) => d.device), losses, before));
+      due.push(this.send(id, devices, losses, before));
     }
     await Promise.all(due);
   }
 
-  private async send(id: number, devices: string[], losses: ReturnType<Store['losses']>, before: LandAlert | null) {
+  private async send(id: number, devices: ReturnType<Store['pushDevices']>, losses: ReturnType<Store['losses']>, before: LandAlert | null) {
     this.sending.add(id);
     try {
       const biggest = losses.reduce((a, b) => (b.piece > a.piece ? b : a));
@@ -114,8 +116,8 @@ export class LandAlerts {
       // Counted as told before Apple answers, so pixels taken meanwhile go toward the next one.
       this.store.saveAlert(id, { at: this.now(), taken, x: biggest.x, y: biggest.y });
       this.store.clearLosses(id);
-      const note = { title: takenText(taken), body: 'Tap to see where, and go take them back.', kind: 'land' };
-      const results = await Promise.all(devices.map((d) => this.deliver(d, note)));
+      const note = (t: Words) => ({ title: takenText(taken, t), body: t('Tap to see where, and go take them back.'), kind: 'land' });
+      const results = await Promise.all(devices.map((d) => this.deliver(d.device, note(WORDS[d.lang]))));
       this.retryAt.delete(id);
       if (results.includes('sent') || !results.includes('later')) return;
       // Nobody was told: as if it hadn't been tried (unless the account went meanwhile).
@@ -135,9 +137,9 @@ export class LandAlerts {
   }
 
   /** An alert to try them out, to this phone. */
-  async test(device: string) {
+  async test(device: string, t: Words) {
     await new Promise((r) => setTimeout(r, this.timings.testMs));
-    return this.deliver(device, { title: 'Notifications are working', body: 'This is how they look on your iPhone.', kind: 'test' });
+    return this.deliver(device, { title: t('Notifications are working'), body: t('This is how they look on your iPhone.'), kind: 'test' });
   }
 }
 
@@ -168,17 +170,16 @@ export class StreakAlerts {
       const { day, hour } = timeIn(devices[0].zone, now);
       // Only if yesterday was the last: otherwise they drew today already, or it is over.
       if (s.last !== day - 1 || s.reminded === day || hour < from || hour >= until) continue;
-      due.push(this.send(s.id, s.days, day, devices.map((d) => d.device)));
+      due.push(this.send(s.id, s.days, day, devices));
     }
     await Promise.all(due);
   }
 
-  private async send(id: number, days: number, day: number, devices: string[]) {
+  private async send(id: number, days: number, day: number, devices: ReturnType<Store['pushDevices']>) {
     this.sending.add(id);
     try {
-      const note = { ...streakEndText(days), kind: 'streak' };
-      const results = await Promise.all(devices.map((d) => this.push.send(d, note)));
-      results.forEach((r, i) => r === 'gone' && this.store.dropPushDevice(devices[i]));
+      const results = await Promise.all(devices.map((d) => this.push.send(d.device, { ...streakEndText(days, WORDS[d.lang]), kind: 'streak' })));
+      results.forEach((r, i) => r === 'gone' && this.store.dropPushDevice(devices[i].device));
       if (results.includes('later') && !results.includes('sent')) {
         this.retryAt.set(id, this.now() + this.timings.retryMs);
         return;

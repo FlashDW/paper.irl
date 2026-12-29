@@ -12,7 +12,7 @@ export const TEAM_COLORS: Record<Team, number> = { red: 0xe53935, blue: 0x1e6fe5
  * (tests/colors.test.ts). Change one, and change it in client/src/styles.css too.
  */
 export const CLEAR_COLORS: Record<Team, number> = { red: 0xc92a20, blue: 0x1450b4, green: 0x46bd82, yellow: 0xffd633 };
-export const TEAM_NAMES: Record<Team, string> = { red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow' };
+export const TEAM_NAMES = { red: 'Red', blue: 'Blue', green: 'Green', yellow: 'Yellow' } as const satisfies Record<Team, string>;
 /** Teams as stored and sent compactly: 1–4 (0: not drawn). */
 export const TEAM_CODE: Record<Team, number> = { red: 1, blue: 2, green: 3, yellow: 4 };
 export const teamOfCode = (code: number): Team | undefined => TEAMS[code - 1];

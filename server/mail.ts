@@ -1,4 +1,6 @@
+import type { Lang } from '../shared/i18n.js';
 import type { Team } from '../shared/protocol.js';
+import { inLang, wordsFor } from './lang.js';
 import { card, mailPage, paragraph, type Card, type MailPage } from './mailLook.js';
 
 /**
@@ -45,11 +47,12 @@ export const logMailer: Mailer = async (m) => {
 /** What players typed: mail apps make links of anything like an address, and these shouldn't be tapped. */
 export const unlinked = (s: string) => s.replace(/\s+/g, ' ').replace(/[.:/@](?=\S)/g, '$&\u200b');
 
-/** Who an email is for. */
+/** Who an email is for, and the language to write to them in (not given: English). */
 export interface Reader {
   email: string;
   username: string;
   team: Team;
+  lang?: Lang;
 }
 
 /** An email about their account, with one button. `site` is the website's address. */
@@ -58,54 +61,63 @@ function linkMail(
   site: string,
   m: Pick<MailPage, 'subject' | 'preview' | 'picture' | 'title' | 'after'> & { lines: string[]; button: { text: string; url: string }; more?: Card; small: string },
 ): Mail {
+  const button = { ...m.button, url: inLang(m.button.url, to.lang) };
   return {
     to: to.email,
     subject: m.subject,
-    text: [...m.lines, `${m.button.text}: ${m.button.url}`, m.after, m.more && `${m.more.title}: ${m.more.text}`, m.small, '— paper.irl'].filter(Boolean).join('\n\n'),
-    html: mailPage({ ...m, site, reader: to, body: m.lines.map(paragraph).join('\n'), more: m.more && card(site, m.more) }),
+    text: [...m.lines, `${button.text}: ${button.url}`, m.after, m.more && `${m.more.title}: ${m.more.text}`, m.small, '— paper.irl'].filter(Boolean).join('\n\n'),
+    html: mailPage({ ...m, button, site, reader: to, body: m.lines.map(paragraph).join('\n'), more: m.more && card(site, m.more) }),
   };
 }
 
 /** `news`: whoever confirms their address gets news about the game too (newsMail.ts). */
-export const confirmMail = (to: Reader, site: string, url: string, news = false) =>
-  linkMail(to, site, {
-    subject: 'Confirm your email for paper.irl',
-    preview: 'Then you can log in with it, and reset your password if you forget it.',
-    picture: { file: 'confirm.jpg', shows: 'A map where a check mark has just been drawn.' },
-    title: 'Confirm your email',
-    lines: [`Hi ${unlinked(to.username)}, confirm this address to log in with it and to reset your password if you forget it.`],
-    button: { text: 'Confirm my email', url },
-    after: 'The link works for a day.',
-    more: news ? { square: 'bell', title: 'News about the game', text: 'Now and then we also email you what’s new. Each of those emails has a link to stop them.' } : undefined,
-    small: 'If you didn’t ask for this, ignore this email.',
+export function confirmMail(to: Reader, site: string, url: string, news = false) {
+  const t = wordsFor(to.lang);
+  return linkMail(to, site, {
+    subject: t('Confirm your email for paper.irl'),
+    preview: t('Then you can log in with it, and reset your password if you forget it.'),
+    picture: { file: 'confirm.jpg', shows: t('A map where a check mark has just been drawn.') },
+    title: t('Confirm your email'),
+    lines: [t('Hi {name}, confirm this address to log in with it and to reset your password if you forget it.', { name: unlinked(to.username) })],
+    button: { text: t('Confirm my email'), url },
+    after: t('The link works for a day.'),
+    more: news
+      ? { square: 'bell', title: t('News about the game'), text: t('Now and then we also email you what’s new. Each of those emails has a link to stop them.') }
+      : undefined,
+    small: t('If you didn’t ask for this, ignore this email.'),
   });
+}
 
 /**
  * Someone asked to use this address for an account when it is already another account's: the
  * owner hears about it (the person asking is told the same as for any address, so nobody can
  * find out who plays by trying addresses).
  */
-export const takenMail = (to: Reader, site: string) =>
-  linkMail(to, site, {
-    subject: 'Your email and paper.irl',
-    preview: 'This address already belongs to your account.',
-    title: 'You already have an account',
+export function takenMail(to: Reader, site: string) {
+  const t = wordsFor(to.lang);
+  return linkMail(to, site, {
+    subject: t('Your email and paper.irl'),
+    preview: t('This address already belongs to your account.'),
+    title: t('You already have an account'),
     lines: [
-      'Someone asked to use this email address for a paper.irl account, but it already belongs to your account, so nothing changed.',
-      'If that was you, log in to your account instead. Forgot your password? Use “Forgot password?” on the Log in tab.',
+      t('Someone asked to use this email address for a paper.irl account, but it already belongs to your account, so nothing changed.'),
+      t('If that was you, log in to your account instead. Forgot your password? Use “Forgot password?” on the Log in tab.'),
     ],
-    button: { text: 'Go to paper.irl', url: site },
-    small: 'If it wasn’t you, you can ignore this email.',
+    button: { text: t('Go to paper.irl'), url: site },
+    small: t('If it wasn’t you, you can ignore this email.'),
   });
+}
 
-export const resetMail = (to: Reader, site: string, url: string) =>
-  linkMail(to, site, {
-    subject: 'Reset your paper.irl password',
-    preview: 'Choose a new one. The link works for an hour.',
-    picture: { file: 'password.jpg', shows: 'A map where a key has just been drawn.' },
-    title: 'Reset your password',
-    lines: [`Hi ${unlinked(to.username)}, someone (hopefully you) asked to reset the password of your paper.irl account.`],
-    button: { text: 'Choose a new password', url },
-    after: 'The link works for an hour.',
-    small: 'If you didn’t ask for this, ignore this email: your password stays as it is.',
+export function resetMail(to: Reader, site: string, url: string) {
+  const t = wordsFor(to.lang);
+  return linkMail(to, site, {
+    subject: t('Reset your paper.irl password'),
+    preview: t('Choose a new one. The link works for an hour.'),
+    picture: { file: 'password.jpg', shows: t('A map where a key has just been drawn.') },
+    title: t('Reset your password'),
+    lines: [t('Hi {name}, someone (hopefully you) asked to reset the password of your paper.irl account.', { name: unlinked(to.username) })],
+    button: { text: t('Choose a new password'), url },
+    after: t('The link works for an hour.'),
+    small: t('If you didn’t ask for this, ignore this email: your password stays as it is.'),
   });
+}

@@ -1,3 +1,5 @@
+import { isLang, LANGS, LANGUAGES } from '../../shared/i18n';
+import { chooseLang, chosenLang, lang, t } from './lang';
 import { Switch } from './Switch';
 import { setColorBlind, useColorBlind } from './teamColors';
 
@@ -6,15 +8,34 @@ export function DisplaySettings() {
   const colorBlind = useColorBlind();
   return (
     <div className="logins">
-      <h4>Display</h4>
+      <h4>{t('Display')}</h4>
       <div className="login-row switch-row">
         <span className="switch-text">
-          <span id="color-blind" className="login-name">Color-blind mode</span>
-          <span id="color-blind-what" className="small muted">Team colors that are easier to tell apart, and a shape for each team.</span>
+          <span id="color-blind" className="login-name">{t('Color-blind mode')}</span>
+          <span id="color-blind-what" className="small muted">{t('Team colors that are easier to tell apart, and a shape for each team.')}</span>
         </span>
         <Switch on={colorBlind} onFlip={setColorBlind} labelledBy="color-blind" describedBy="color-blind-what" />
       </div>
+      <div className="login-row switch-row">
+        <label htmlFor="language" className="login-name">{t('Language')}</label>
+        <select id="language" className="choice" value={chosenLang() ?? ''} onChange={(e) => chooseLang(isLang(e.target.value) ? e.target.value : null)}>
+          <option value="">{t('Same as your iPhone')}</option>
+          {LANGS.map((l) => (
+            <option key={l} value={l} lang={l}>{LANGUAGES[l]}</option>
+          ))}
+        </select>
+      </div>
     </div>
+  );
+}
+
+/** On the website: the same page in the other language. */
+export function LanguageLink() {
+  const other = LANGS.find((l) => l !== lang())!;
+  return (
+    <a className="pill-btn lang-btn" href={`/?lang=${other}`} hrefLang={other} lang={other} aria-label={LANGUAGES[other]} title={LANGUAGES[other]}>
+      {other.toUpperCase()}
+    </a>
   );
 }
 
@@ -23,9 +44,9 @@ export function ColorHelp() {
   const on = useColorBlind();
   return (
     <p className="small muted color-help">
-      {on ? 'Color-blind mode is on.' : 'Hard to tell the teams’ colors apart?'}{' '}
+      {on ? t('Color-blind mode is on.') : t('Hard to tell the teams’ colors apart?')}{' '}
       <button type="button" className="link inline" onClick={() => setColorBlind(!on)}>
-        {on ? 'Turn it off' : 'Turn on color-blind mode'}
+        {on ? t('Turn it off') : t('Turn on color-blind mode')}
       </button>
     </p>
   );

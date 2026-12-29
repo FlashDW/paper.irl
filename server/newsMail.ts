@@ -1,4 +1,5 @@
 import type { Store } from './db.js';
+import { inLang, wordsFor } from './lang.js';
 import { unlinked, type Mail, type Mailer, type Reader } from './mail.js';
 import { card, mailPage, paragraph } from './mailLook.js';
 import type { News } from './news.js';
@@ -140,9 +141,21 @@ const wasRefused = (e: unknown) => {
 };
 
 /** What a player gets: the news, which account it came for, and a link that stops these (`stop`). */
-export function newsMail(n: News, to: Reader, site: string, stop: string): Mail {
-  const hello = `Hi ${unlinked(to.username)}, ${n.intro}`;
-  const small = `${n.note ? `${n.note} ` : ''}You get news about paper.irl because this address is on your account, ${unlinked(to.username)}.`;
+export function newsMail(news: News, to: Reader, site: string, stop: string): Mail {
+  // All of it in their language, if the news has it.
+  const own = to.lang === 'es' ? news.es : undefined;
+  const lang = own ? to.lang : 'en';
+  const t = wordsFor(lang);
+  const n: News = {
+    ...news,
+    ...own,
+    button: news.button && { ...news.button, text: own?.button ?? news.button.text },
+    picture: news.picture && { ...news.picture, shows: own?.shows ?? news.picture.shows },
+  };
+  const name = unlinked(to.username);
+  const hello = t('Hi {name}, {news}', { name, news: n.intro });
+  const small = `${n.note ? `${n.note} ` : ''}${t('You get news about paper.irl because this address is on your account, {name}.', { name })}`;
+  const link = { text: t('Stop these emails'), url: inLang(stop, lang) };
   return {
     to: to.email,
     subject: n.subject,
@@ -153,19 +166,19 @@ export function newsMail(n: News, to: Reader, site: string, stop: string): Mail 
       n.button && `${n.button.text}: ${n.button.url}`,
       n.after,
       '— paper.irl',
-      `${small}\nStop these emails: ${stop}`,
+      `${small}\n${link.text}: ${link.url}`,
     ]
       .filter(Boolean)
       .join('\n\n'),
     html: mailPage({
       ...n,
       site,
-      reader: to,
+      reader: { ...to, lang },
       body: [paragraph(hello), ...n.body.map((part) => (typeof part === 'string' ? paragraph(part) : part.map((c) => card(site, c)).join('\n')))].join('\n'),
       small,
-      link: { text: 'Stop these emails', url: stop },
+      link,
     }),
     // The Unsubscribe button mail apps show next to the sender: tapping it sends what the page's button does.
-    headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    headers: { 'List-Unsubscribe': `<${link.url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   };
 }

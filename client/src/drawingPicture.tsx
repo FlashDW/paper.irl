@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { SHAPE_INSIDE, SHAPE_TRAIL } from '../../shared/drawing';
 import { colorToHex } from '../../shared/grid';
 import { TEAM_COLORS, TEAM_NAMES, type Team } from '../../shared/protocol';
-import { howFar, plural } from './text';
+import { t } from './lang';
+import { howFar, pixelsText } from './text';
 import type { Walk } from './trip';
 
 /**
@@ -98,8 +99,8 @@ export function drawingPicture({ rows, team, username, walk }: { rows: string[];
   write(username, W - MARGIN, 120, 600, 42, INK_2, 480);
   ctx.textAlign = 'left';
 
-  write(plural(walk.painted, 'pixel'), MARGIN - 5, 1106, 800, 128, INK);
-  write(`of the real world, colored in for Team ${TEAM_NAMES[team]}`, MARGIN, 1178, 500, 44, INK_2);
+  write(pixelsText(walk.painted), MARGIN - 5, 1106, 800, 128, INK);
+  write(t('of the real world, colored in for Team {team}', { team: t(TEAM_NAMES[team]) }), MARGIN, 1178, 500, 44, INK_2);
   write(howFar(walk), MARGIN, 1262, 700, 48, INK);
   return canvas;
 }

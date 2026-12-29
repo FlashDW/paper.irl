@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { listText } from '../../shared/alerts';
 import { lngLatToCell, type Cell } from '../../shared/grid';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { TEAMS, TEAM_NAMES, type Team } from '../../shared/protocol';
 import type { CanvasMap, Pad } from './canvasMap';
 import { ColorHelp } from './Display';
 import { IconAlert, IconReplay, IconWalk } from './icons';
+import { t } from './lang';
+import { rich } from './rich';
+import { pixelsText } from './text';
 import { demoScene, type DemoScene } from './tutorialDemo';
 import { buzz } from './native';
 import { canDrawInBackground } from './backgroundTrip';
@@ -22,7 +26,7 @@ const STEPS: StepId[] = ['welcome', 'you', 'move', 'take', 'loop', 'board', 'saf
 const MAP_STEPS = new Set<StepId>(['you', 'move', 'take', 'loop']);
 /** Steps that point at one of the game's buttons (which show again for them). */
 const SPOTS: Partial<Record<StepId, string>> = {
-  board: '.top-actions button[aria-label="Leaderboard"]',
+  board: '.top-actions .board-btn',
   go: '.draw-btn.start',
 };
 /** Where the demo plays when your location is not known and the map shows no place in particular: a block in Barcelona. */
@@ -58,8 +62,8 @@ export function Tutorial({
   const [index, setIndex] = useState(0);
   const id = STEPS[index];
   const rival: Team = team === 'red' ? 'blue' : 'red';
-  const others = TEAMS.filter((t) => t !== team).map((t) => TEAM_NAMES[t]);
-  const T = TEAM_NAMES[team];
+  const others = TEAMS.filter((other) => other !== team).map((other) => t(TEAM_NAMES[other]));
+  const T = t(TEAM_NAMES[team]);
 
   const startView = useRef<SavedView | null>(null);
   if (!startView.current && map?.isReady()) startView.current = map.view();
@@ -210,10 +214,10 @@ export function Tutorial({
     if (!sel) return setSpot(null);
     const measure = () => setSpot(document.querySelector(sel)?.getBoundingClientRect() ?? null);
     measure();
-    const t = setTimeout(measure, 250); // after the buttons fade back in
+    const later = setTimeout(measure, 250); // after the buttons fade back in
     window.addEventListener('resize', measure);
     return () => {
-      clearTimeout(t);
+      clearTimeout(later);
       window.removeEventListener('resize', measure);
     };
   }, [id]);
@@ -237,23 +241,25 @@ export function Tutorial({
           <div className="tour-badge" aria-hidden>
             <span />
           </div>
-          <p className="tour-kicker">Welcome to paper.irl</p>
-          <h1 id="tour-title">You're on Team {T}</h1>
+          <p className="tour-kicker">{t('Welcome to paper.irl')}</p>
+          <h1 id="tour-title">{t('You’re on Team {team}', { team: T })}</h1>
           <p className="tour-lead">
-            {friend && <b>{friend} invited you, so you’re on the same team. </b>}
-            {T} is racing {others.slice(0, -1).join(', ')} and {others[others.length - 1]} to color the real world, one pixel at a time.
-            Here's how to play: it takes about 30 seconds.
+            {friend && <b>{t('{friend} invited you, so you’re on the same team.', { friend })} </b>}
+            {t('{team} is racing {others} to color the real world, one pixel at a time. Here’s how to play: it takes about 30 seconds.', {
+              team: T,
+              others: listText(others, t),
+            })}
           </p>
           <button ref={primary} className="tour-cta" onClick={next}>
-            Show me how
+            {t('Show me how')}
           </button>
           <button className="tour-skip-link" onClick={() => finish(false)}>
-            Skip, I'll figure it out
+            {t('Skip, I’ll figure it out')}
           </button>
           <p className="tour-fine">
             {friend
-              ? `Once you’ve drawn ${INVITE_PIXELS} pixels, you and ${friend} both get ${FRIEND_XP} XP.`
-              : 'New players join the team with the fewest players, to keep things even.'}
+              ? t('Once you’ve drawn {n} pixels, you and {friend} both get {xp} XP.', { n: INVITE_PIXELS, friend, xp: FRIEND_XP })
+              : t('New players join the team with the fewest players, to keep things even.')}
           </p>
         </div>
       </div>
@@ -264,7 +270,7 @@ export function Tutorial({
   const h = typeof window === 'undefined' ? 800 : window.innerHeight;
   // Under a button at the bottom (Start drawing), the card sits above it.
   const cardStyle: CSSProperties | undefined = spot && spotSel && spot.top > h / 2 ? { bottom: Math.round(h - spot.top + 14) } : undefined;
-  const filledText = scene.current ? `+${scene.current.filled.toLocaleString()} pixels` : '';
+  const filledText = scene.current ? `+${pixelsText(scene.current.filled)}` : '';
   const step = index; // 1…7
   const steps = STEPS.length - 1;
 
@@ -276,7 +282,7 @@ export function Tutorial({
           className="tour-spot"
           style={{ left: spot.left - 6, top: spot.top - 6, width: spot.width + 12, height: spot.height + 12 }}
           onClick={() => (id === 'go' ? finish(true) : next())}
-          aria-label={id === 'go' ? 'Start drawing' : 'Next'}
+          aria-label={id === 'go' ? t('Start drawing') : t('Next')}
           tabIndex={-1}
         />
       )}
@@ -285,10 +291,10 @@ export function Tutorial({
       {/* Labels that follow the demo on the map. */}
       <div ref={youTag} className={`tour-pin you${id === 'you' ? ' on' : ''}`} aria-hidden>
         <span className="tour-ring" />
-        <span className="tour-tag">You</span>
+        <span className="tour-tag">{t('You')}</span>
       </div>
       <div ref={rivalTag} className={`tour-pin rival ${rival}${id === 'take' ? ' on' : ''}`} aria-hidden>
-        <span className="tour-tag">Team {TEAM_NAMES[rival]}</span>
+        <span className="tour-tag">{t('Team {team}', { team: t(TEAM_NAMES[rival]) })}</span>
       </div>
       <div ref={loopTag} className={`tour-pin loop${id === 'loop' && flooded ? ' on' : ''}`} aria-hidden>
         <span className="tour-tag big">{filledText}</span>
@@ -296,13 +302,13 @@ export function Tutorial({
 
       <div ref={card} className="tour-card" style={cardStyle} role="dialog" aria-modal="true" aria-labelledby="tour-title">
         <div className="tour-top">
-          <div className="tour-progress" role="progressbar" aria-valuemin={1} aria-valuemax={steps} aria-valuenow={step} aria-label={`Step ${step} of ${steps}`}>
+          <div className="tour-progress" role="progressbar" aria-valuemin={1} aria-valuemax={steps} aria-valuenow={step} aria-label={t('Step {n} of {total}', { n: step, total: steps })}>
             {STEPS.slice(1).map((s, i) => (
               <span key={s} className={i < step ? 'done' : ''} />
             ))}
           </div>
           <button className="tour-skip" onClick={() => finish(false)}>
-            Skip
+            {t('Skip')}
           </button>
         </div>
         <div key={id} className="tour-body">
@@ -312,25 +318,25 @@ export function Tutorial({
           {id === 'go' ? (
             <>
               <button className="tour-secondary" onClick={() => finish(false)}>
-                Look around first
+                {t('Look around first')}
               </button>
               <button ref={primary} className="tour-next" onClick={() => finish(true)}>
                 <IconWalk />
-                Start drawing
+                {t('Start drawing')}
               </button>
             </>
           ) : (
             <>
               <button className="tour-back" onClick={back} disabled={step <= 1}>
-                Back
+                {t('Back')}
               </button>
               {MAP_STEPS.has(id) && id !== 'you' && (
-                <button className="tour-again" onClick={() => setReplays((n) => n + 1)} aria-label="Watch again" title="Watch again">
+                <button className="tour-again" onClick={() => setReplays((n) => n + 1)} aria-label={t('Watch again')} title={t('Watch again')}>
                   <IconReplay />
                 </button>
               )}
               <button ref={primary} className="tour-next" onClick={next}>
-                Next
+                {t('Next')}
               </button>
             </>
           )}
@@ -355,36 +361,38 @@ function StepContent({
   flooded: boolean;
   filledText: string;
 }) {
-  const T = TEAM_NAMES[team];
+  const T = t(TEAM_NAMES[team]);
+  /** Your team's color in a text, in that color. */
+  const inColor = { team: T, color: (words: ReactNode) => <b className="tour-team">{words}</b> };
   switch (id) {
     case 'you':
       return (
         <>
-          <h2 id="tour-title">This is you</h2>
+          <h2 id="tour-title">{t('This is you')}</h2>
           <p>
-            Your dot follows you around the real world, and only you can see it. Other players only see which team
-            colored each pixel, never who.
-            {!located && <> (Here it's on an example street until your device shares where you are.)</>}
+            {t('Your dot follows you around the real world, and only you can see it. Other players only see which team colored each pixel, never who.')}
+            {!located && ` ${t('(Here it’s on an example street until your device shares where you are.)')}`}
           </p>
         </>
       );
     case 'move':
       return (
         <>
-          <h2 id="tour-title">Move to draw</h2>
+          <h2 id="tour-title">{t('Move to draw')}</h2>
           <p>
-            Tap <b>Start drawing</b> and get going: walk, run, cycle or ride as a passenger. Every pixel you pass turns{' '}
-            <b className="tour-team">{T}</b>.
+            {rich('Tap <b>Start drawing</b> and get going: walk, run, cycle or ride as a passenger. Every pixel you pass turns <color>{team}</color>.', inColor)}
           </p>
         </>
       );
     case 'take':
       return (
         <>
-          <h2 id="tour-title">Paint over other teams</h2>
+          <h2 id="tour-title">{t('Paint over other teams')}</h2>
           <p>
-            Cross Team {TEAM_NAMES[rival]}'s pixels, or anyone else's, and they turn <b className="tour-team">{T}</b>. They can
-            win them back the same way, so keep an eye on your turf.
+            {rich('Cross Team {rival}’s pixels, or anyone else’s, and they turn <color>{team}</color>. They can win them back the same way, so keep an eye on your turf.', {
+              ...inColor,
+              rival: t(TEAM_NAMES[rival]),
+            })}
           </p>
           <ColorHelp />
         </>
@@ -392,60 +400,48 @@ function StepContent({
     case 'loop':
       return (
         <>
-          <h2 id="tour-title">Close a loop</h2>
+          <h2 id="tour-title">{t('Close a loop')}</h2>
           <p>
-            Get back to your color and everything inside turns <b className="tour-team">{T}</b> at once. Your earlier trails and
-            your teammates' count too, and a loop can be any size: a block, a park, a whole town.
+            {rich('Get back to your color and everything inside turns <color>{team}</color> at once. Your earlier trails and your teammates’ count too, and a loop can be any size: a block, a park, a whole town.', inColor)}
           </p>
           <p className={`tour-gain${flooded ? ' on' : ''}`} aria-live="polite">
-            {flooded ? `${filledText} for Team ${T}!` : ' '}
+            {flooded ? t('{pixels} for Team {team}!', { pixels: filledText, team: T }) : ' '}
           </p>
         </>
       );
     case 'board':
       return (
         <>
-          <h2 id="tour-title">Climb the leaderboards</h2>
-          <p>
-            See who holds the most in your neighbourhood, city, country and the whole world. You earn achievements and level
-            up as you play.
-          </p>
+          <h2 id="tour-title">{t('Climb the leaderboards')}</h2>
+          <p>{t('See who holds the most in your neighborhood, city, country and the whole world. You earn achievements and level up as you play.')}</p>
         </>
       );
     case 'safety':
       return (
         <>
-          <h2 id="tour-title">Before you head out</h2>
+          <h2 id="tour-title">{t('Before you head out')}</h2>
           <ul className="tour-list">
             <li>
               <span className="tour-li-icon" aria-hidden>
                 <IconAlert />
               </span>
-              {canDrawInBackground ? (
-                <span>
-                  <b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.
-                </span>
-              ) : (
-                <span>
-                  <b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.
-                </span>
-              )}
+              <span>
+                {canDrawInBackground
+                  ? rich('<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.')
+                  : rich('<b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
+              </span>
             </li>
             <li>
               <span className="tour-li-icon" aria-hidden>
                 <IconEye />
               </span>
-              <span>
-                <b>Watch where you're going</b>, not your phone.
-              </span>
+              <span>{rich('<b>Watch where you’re going</b>, not your phone.')}</span>
             </li>
             <li>
               <span className="tour-li-icon" aria-hidden>
                 <IconCar />
               </span>
-              <span>
-                <b>In a car, let a passenger hold the phone.</b> Never use it while driving.
-              </span>
+              <span>{rich('<b>In a car, let a passenger hold the phone.</b> Never use it while driving.')}</span>
             </li>
           </ul>
         </>
@@ -453,10 +449,9 @@ function StepContent({
     case 'go':
       return (
         <>
-          <h2 id="tour-title">You're ready</h2>
+          <h2 id="tour-title">{t('You’re ready')}</h2>
           <p>
-            Tap <b>Start drawing</b> whenever you're out and about, and watch your trail turn <b className="tour-team">{T}</b>.
-            You can see this tour again from your profile.
+            {rich('Tap <b>Start drawing</b> whenever you’re out and about, and watch your trail turn <color>{team}</color>. You can see this tour again from your profile.', inColor)}
           </p>
         </>
       );

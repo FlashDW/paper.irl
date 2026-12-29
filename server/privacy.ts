@@ -4,31 +4,35 @@
  * contact address set in CONTACT_EMAIL. Keep it true to what the code does when that changes.
  */
 import { esc } from './html.js';
-import { articlePage, type Site } from './pages.js';
+import { articlePage, type Article } from './pages.js';
+import { privacyInSpanish } from './privacy.es.js';
+import type { Site } from './site.js';
 
-const UPDATED = 'December 29, 2026';
+const UPDATED = '2026-12-29';
 
-/**
- * `alerts`: this server can send alerts (land taken, a streak about to end). `ownerMail`: it emails
- * whoever looks after the game about reports, and a summary every week. `news`: it emails players news
- * about the game (newsMail.ts).
- */
-export function privacyPage({
-  contact,
-  alerts = false,
-  ownerMail = false,
-  news = false,
-  ...site
-}: Site & { contact?: string; alerts?: boolean; ownerMail?: boolean; news?: boolean }): string {
-  const reach = contact
-    ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
-    : 'contact the person who runs this game';
-  return articlePage(
-    { ...site, title: 'Privacy policy · paper.irl', about: 'What paper.irl keeps about its players, why, and who else sees it.', path: '/privacy' },
-    `<h1>Privacy policy</h1>
-<p class="updated">Last updated ${UPDATED}</p>
+export interface PrivacyFacts {
+  /** A link to the address for questions (missing: there is none). */
+  contact?: string;
+  /** This server can send alerts (land taken, a streak about to end). */
+  alerts?: boolean;
+  /** It emails whoever looks after the game about reports, and a summary every week. */
+  ownerMail?: boolean;
+  /** It emails players news about the game (newsMail.ts). */
+  news?: boolean;
+}
 
-<p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
+export function privacyPage({ contact, alerts, ownerMail, news, ...site }: Site & PrivacyFacts): string {
+  const facts = { contact: contact && `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`, alerts, ownerMail, news };
+  return articlePage(site, '/privacy', site.t.lang === 'es' ? privacyInSpanish(facts) : privacy(facts), UPDATED);
+}
+
+/** (Its Spanish is in privacy.es.ts: change both.) */
+function privacy({ contact, alerts, ownerMail, news }: PrivacyFacts): Article {
+  const reach = contact ? `email ${contact}` : 'contact the person who runs this game';
+  return {
+    title: 'Privacy policy',
+    about: 'What paper.irl keeps about its players, why, and who else sees it.',
+    body: `<p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
 your team's color. This page explains what the game and its website keep about you, why, and who else sees it.
 There are no ads and no tracking, and nothing about you is sold or shared for marketing.</p>
 
@@ -80,7 +84,7 @@ the app doesn't use your location in the background.</p>
     takes one, it still works for logging in and for invitations you've sent. Other players don't see
     them (except on an invitation you sent with one); whoever looks after the game does.</li>
   <li><strong>Your email, if you add one:</strong> once you confirm it, so you can log in with it and
-    reset a forgotten password. The links we email for that are stored only as hashes and stop working
+    reset a forgotten password, and the language to write to you in. The links we email for that are stored only as hashes and stop working
     after a day (confirming) or an hour (resetting a password).${
       news
         ? ` Now and then we also email you news
@@ -108,10 +112,11 @@ the app doesn't use your location in the background.</p>
     alerts
       ? `
   <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
-    notifications, which alerts you want, and your time zone, so that they come at the right time of day.
+    notifications, which alerts you want, and your language and time zone, so that they come in the
+    right one and at the right time of day.
     With the alert for your land on, also how many of your pixels other teams took since the last one,
     when, and the spot on the map where they took the most, so the app can show it to you. Turning
-    alerts off or logging out deletes your iPhone's address and time zone.</li>`
+    alerts off or logging out deletes your iPhone's address, language and time zone.</li>`
       : ''
   }
 </ul>
@@ -180,5 +185,5 @@ think a child under 13 has made an account, ${reach} and it will be deleted.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, this page is updated and the date at the top changes with it.</p>`,
-  );
+  };
 }

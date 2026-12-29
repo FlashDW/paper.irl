@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Logo } from './icons';
+import { t } from './lang';
 
 /** If the interface crashes, show a way back instead of a blank page. Painted pixels are safe on the server. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -18,9 +19,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div className="fatal">
         <Logo size={28} />
-        <p>Something went wrong. Your pixels are safe.</p>
+        <p>{t('Something went wrong. Your pixels are safe.')}</p>
         <button className="primary" onClick={() => location.reload()}>
-          Reload
+          {t('Reload')}
         </button>
         <p className="small muted">{this.state.error.message}</p>
       </div>

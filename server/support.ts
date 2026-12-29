@@ -5,12 +5,37 @@
  */
 import { everyStore, joinLink } from '../shared/links.js';
 import { esc } from './html.js';
-import { articlePage, type Site } from './pages.js';
+import { articlePage, type Article } from './pages.js';
+import type { Site } from './site.js';
+import { supportInSpanish } from './support.es.js';
 import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
 
-export function supportPage({ contact, email, ...site }: Site & { contact?: string; email: boolean }): string {
-  // Without email on this server, the log-in screen has no "Forgot password?": the owner sends a
-  // link instead (Owner tools on the player's profile).
+export interface SupportFacts {
+  /** A link to the address for questions (missing: there is none). */
+  contact?: string;
+  /**
+   * Whether this server sends email. Without, the log-in screen has no "Forgot password?": the owner
+   * sends a link instead (Owner tools on the player's profile).
+   */
+  email: boolean;
+  /** The app's App Store page. */
+  store?: string;
+  /** Where the players' own pages are (paperirl.com/join/). */
+  join?: string;
+}
+
+export function supportPage({ contact, email, ...site }: Site & Pick<SupportFacts, 'contact' | 'email'>): string {
+  const facts = {
+    email,
+    contact: contact && `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`,
+    store: site.appStoreUrl && esc(everyStore(site.appStoreUrl)),
+    join: site.site ? esc(joinLink(site.site, '').replace(/^https?:\/\//, '')) : undefined,
+  };
+  return articlePage(site, '/support', site.t.lang === 'es' ? supportInSpanish(facts) : support(facts));
+}
+
+/** (Its Spanish is in support.es.ts: change both.) */
+function support({ contact, email, store, join }: SupportFacts): Article {
   const forgot = email
     ? `If your account has a confirmed email, use “Forgot password?” on the log-in screen. If it
     doesn't, get in touch (below): once it's clear the account is yours, you'll get a link to set a
@@ -18,26 +43,22 @@ export function supportPage({ contact, email, ...site }: Site & { contact?: stri
     : `If you joined with Google or Apple, or connected them, log in with that and set a new password
     in your profile. Otherwise get in touch (below): once it's clear the account is yours, you'll get
     a link to set a new password.`;
-  const reach = contact
-    ? `Email <a href="mailto:${esc(contact)}">${esc(contact)}</a> and say which username it's about.`
-    : 'Contact the person who runs this game, and say which username it’s about.';
-  const store = site.appStoreUrl
+  const app = store
     ? `
-<p>paper.irl is a free app for iPhone: <a href="${esc(everyStore(site.appStoreUrl))}">get it on the App Store</a>.</p>`
+<p>paper.irl is a free app for iPhone: <a href="${store}">get it on the App Store</a>.</p>`
     : '';
-  const page = site.site
+  const page = join
     ? ` You also have a page of your own to
-send people to: <strong>${esc(joinLink(site.site, '').replace(/^https?:\/\//, ''))}</strong> and your username.`
+send people to: <strong>${join}</strong> and your username.`
     : '';
-  return articlePage(
-    { ...site, title: 'Help · paper.irl', about: 'How to play paper.irl, and answers about your location, your account, and other players.', path: '/support' },
-    `<h1>Help</h1>
-
-<h2>How to play</h2>
+  return {
+    title: 'Help',
+    about: 'How to play paper.irl, and answers about your location, your account, and other players.',
+    body: `<h2>How to play</h2>
 <p>You're on one of four teams. Tap <strong>Start drawing</strong> and walk, run or ride (as a
 passenger): your path is drawn on the map in your team's color. Come back to your own trail to close
 a loop, and everything inside it becomes your team's. You can lock your phone and put it away while
-you move (see below).</p>${store}
+you move (see below).</p>${app}
 
 <h2>Drawing with the phone locked</h2>
 <p>Drawing goes on when you lock your phone or switch to another app, until you
@@ -74,6 +95,10 @@ a triangle for Red, a square for Blue, a circle for Green and a diamond for Yell
 start if your iPhone is set to Differentiate Without Color. On the website, the switch is at the bottom
 of the leaderboard.</p>
 
+<h2>Language</h2>
+<p>From version 1.4, paper.irl comes in English and in Spanish. It goes by your iPhone's language, and you
+can pick another one under Display in your profile. On the website, it goes by your browser's.</p>
+
 <h2>My location isn't working</h2>
 <ul>
   <li>Settings → Privacy &amp; Security → Location Services: on.</li>
@@ -102,6 +127,8 @@ them (reports are looked at, usually within a day) or <strong>Block</strong> the
 name from you.</p>
 
 <h2>Contact</h2>
-<p>${reach}</p>`,
-  );
+<p>${
+      contact ? `Email ${contact} and say which username it's about.` : 'Contact the person who runs this game, and say which username it’s about.'
+    }</p>`,
+  };
 }

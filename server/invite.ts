@@ -3,9 +3,10 @@ import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
 import { everyStore, joinLink } from '../shared/links.js';
 import { TEAMS, TEAM_COLORS, TEAM_NAMES, type PlayerStats, type Team } from '../shared/protocol.js';
 import { esc } from './html.js';
-import { BRAND, LINKS, type Site } from './pages.js';
+import { inLang } from './lang.js';
+import { BRAND } from './pages.js';
 import { qrSvg } from './qr.js';
-import { pageHead } from './site.js';
+import { pageAt, pageHead, pageLinks, type Site } from './site.js';
 
 /**
  * A player's own page to invite friends with, at /join/ and their username: who wants you on which
@@ -27,34 +28,37 @@ const MOSAIC = (() => {
   }).join('');
 })();
 
-const PLACES = ['', '2nd', '3rd', 'last'];
-/** How their team is doing, to get someone going ('' before anyone has drawn). */
-function standing(team: Team, teams: Record<Team, number>): string {
-  if (!TEAMS.some((t) => teams[t])) return '';
-  const ahead = TEAMS.filter((t) => teams[t] > teams[team]).length;
-  const name = `Team ${TEAM_NAMES[team]}`;
-  return ahead ? `${name} is ${PLACES[ahead]} right now, and could use your help.` : `${name} is in the lead right now. Help keep it that way.`;
-}
+/** How their team is doing (by how many are ahead of it), to get someone going. */
+const STANDING = [
+  'Team {team} is in the lead right now. Help keep it that way.',
+  'Team {team} is 2nd right now, and could use your help.',
+  'Team {team} is 3rd right now, and could use your help.',
+  'Team {team} is last right now, and could use your help.',
+] as const;
 
 export function invitePage({ from, teams, ...site }: Site & { from: PlayerStats; teams: Record<Team, number> }): string {
+  const { t } = site;
   const name = esc(from.username);
-  const team = `Team ${TEAM_NAMES[from.team]}`;
+  const team = t(TEAM_NAMES[from.team]);
   const store = site.appStoreUrl && esc(everyStore(site.appStoreUrl));
-  const link = site.site ? joinLink(site.site, from.username) : null;
-  const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+  const path = joinLink('', from.username);
+  const link = site.site ? inLang(site.site + path, t.lang) : null;
+  const ahead = TEAMS.filter((other) => teams[other] > teams[from.team]).length;
+  // (Nothing before anyone has drawn.)
+  const standing = TEAMS.some((other) => teams[other]) ? t(STANDING[ahead], { team }) : '';
   return `<!doctype html>
-<html lang="en">
+<html lang="${t.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="${colorToHex(TEAM_COLORS[from.team])}">
 ${pageHead({
   ...site,
-  title: `${from.username} wants you on ${team}`,
-  about: `Join ${from.username} on paper.irl, the game where you color in the real world by moving around it. You both get ${FRIEND_XP} XP.`,
-  path: joinLink('', from.username),
-  picture: `/invite-${from.team}.jpg`,
-  pictureAlt: `Join me on ${team}: a map with a loop filling in with ${from.team}.`,
+  title: t('{name} wants you on Team {team}', { name: from.username, team }),
+  about: t('Join {name} on paper.irl, the game where you color in the real world by moving around it. You both get {xp} XP.', { name: from.username, xp: FRIEND_XP }),
+  path,
+  picture: `/invite-${from.team}`,
+  pictureAlt: t('Join me on Team {team}: a map with a loop filling in with its color.', { team }),
   unlisted: true,
 })}
 <style>
@@ -114,32 +118,32 @@ ${pageHead({
 <body>
 <header class="hero">
 <div class="mosaic" aria-hidden="true">${MOSAIC}</div>
-<a class="brand" href="/">${BRAND}</a>
+<a class="brand" href="${pageAt(site, '/')}">${BRAND}</a>
 <div class="badge" aria-hidden="true">${esc(from.username[0].toUpperCase())}</div>
-<h1>${name} wants you on ${team}</h1>
-${from.owned ? `<p class="stats">Level ${from.level} · holds ${plural(from.owned, 'pixel')}</p>` : ''}
-<p class="about">Color in the real world: walk, run, or ride to draw, and close a loop to fill it in. ${standing(from.team, teams)}</p>
+<h1>${t('{name} wants you on Team {team}', { name, team })}</h1>
+${from.owned ? `<p class="stats">${t('Level {level} · holds {n} {n|pixel|pixels}', { level: from.level, n: from.owned })}</p>` : ''}
+<p class="about">${t('Color in the real world: walk, run, or ride to draw, and close a loop to fill it in.')} ${standing}</p>
 ${
   store && link
-    ? `<div class="code">${qrSvg(link)}<span><b>Open this on your iPhone</b>Point its camera at the code.<br><a href="${store}">See it on the App Store</a></span></div>
+    ? `<div class="code">${qrSvg(link)}<span><b>${t('Open this on your iPhone')}</b>${t('Point its camera at the code.')}<br><a href="${store}">${t('See it on the App Store')}</a></span></div>
 `
     : ''
 }<div class="phone">
-${store ? `<a class="get" href="${store}">Get it on the App Store</a>\n<p class="fine">Free, for iPhone</p>` : '<p class="about"><b>It’s coming to the App Store.</b></p>'}
+${store ? `<a class="get" href="${store}">${t('Get it on the App Store')}</a>\n<p class="fine">${t('Free, for iPhone')}</p>` : `<p class="about"><b>${t('It’s coming to the App Store.')}</b></p>`}
 </div>
 </header>
 <main class="how">
 <div class="card">
-<h2>How to join ${name}</h2>
+<h2>${t('How to join {name}', { name })}</h2>
 <ol>
-<li data-n="1"><b>Get the app</b> and make an account.</li>
-<li data-n="2">While signing up, tap <b>Invited by a friend?</b> and enter this username:
-<div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>Copy</button></div></li>
-<li data-n="3"><b>Start drawing.</b> You’re on ${team} together, and once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP.</li>
+<li data-n="1">${t('<b>Get the app</b> and make an account.')}</li>
+<li data-n="2">${t('While signing up, tap <b>Invited by a friend?</b> and enter this username:')}
+<div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>${t('Copy')}</button></div></li>
+<li data-n="3">${t('<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.', { team, n: INVITE_PIXELS, xp: FRIEND_XP }).replace(' XP', '&nbsp;XP')}</li>
 </ol>
 </div>
-<a class="map" href="/">See the live map</a>
-<p class="links">${LINKS}</p>
+<a class="map" href="${pageAt(site, '/')}">${t('See the live map')}</a>
+<p class="links">${pageLinks(site, path)}</p>
 </main>
 <script>
 var copy = document.getElementById('copy');
@@ -147,8 +151,8 @@ if (navigator.clipboard) {
   copy.hidden = false;
   copy.addEventListener('click', function () {
     navigator.clipboard.writeText(document.getElementById('name').textContent).then(function () {
-      copy.textContent = 'Copied';
-      setTimeout(function () { copy.textContent = 'Copy'; }, 2000);
+      copy.textContent = '${t('Copied')}';
+      setTimeout(function () { copy.textContent = '${t('Copy')}'; }, 2000);
     }, function () {});
   });
 }

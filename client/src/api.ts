@@ -19,40 +19,51 @@ import type {
 } from '../../shared/protocol';
 
 import type { AlertKind, LandAlert } from '../../shared/alerts';
+import { lang, t } from './lang';
 import { SERVER, viewOnly } from './native';
 
 const TOKEN_KEY = 'paperirl.token';
 
 export const getToken = () => (viewOnly ? null : localStorage.getItem(TOKEN_KEY));
-export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
+export const setToken = (token: string) => localStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
 /** What players see when the game's server doesn't answer: no connection, or the server is down. */
-export const UNREACHABLE = 'Can’t reach paper.irl. Check your internet connection and try again.';
+const UNREACHABLE = 'Can’t reach paper.irl. Check your internet connection and try again.';
 
-const unreachable = (cause: unknown) => Object.assign(new Error(UNREACHABLE), { cause });
+const unreachable = (cause: unknown) => Object.assign(new Error(t(UNREACHABLE)), { cause });
 
 /** The player a report or one of the owner's tools is about (see PlayerStats.key). */
 type Meant = Pick<PlayerStats, 'username' | 'key'>;
 const meant = ({ username, key }: Meant) => ({ username, key });
 
+/** An address on the server, with the language to answer in. (Without one it's English, as for older apps.) */
+const inLang = (path: string) => (lang() === 'en' ? path : `${path}${path.includes('?') ? '&' : '?'}lang=${lang()}`);
+
 /**
  * A request to the game's server. With no answer at all, the error says so plainly (browsers only
  * say "Failed to fetch" or "Load failed"); a request cancelled on purpose stays an AbortError.
+ * What the server says about it comes in the language shown.
  */
 const request = (path: string, init?: RequestInit) =>
-  fetch(SERVER + path, init).catch((e: unknown) => {
+  fetch(SERVER + inLang(path), init).catch((e: unknown) => {
     throw init?.signal?.aborted ? e : unreachable(e);
   });
+
+/**
+ * The server said no: its message, and which `field` of what was sent it is about, if one. `expired`:
+ * signing in with Google or Apple took too long, and has to start again.
+ */
+export type ServerError = Error & { status?: number; field?: string; expired?: boolean };
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
-    const { error, field } = body as { error?: string; field?: string };
+    const { error, field, expired } = body as { error?: string; field?: string; expired?: boolean };
     // 502 to 504 without the server's own message: the host couldn't reach the game's server.
     const gateway = r.status >= 502 && r.status <= 504;
-    const err = new Error(error ?? (gateway ? UNREACHABLE : `Request failed (${r.status})`));
-    throw Object.assign(err, { status: r.status, field });
+    const err = new Error(error ?? (gateway ? t(UNREACHABLE) : t('Request failed ({status})', { status: r.status })));
+    throw Object.assign(err, { status: r.status, field, expired }) satisfies ServerError;
   }
   // A reply cut short (e.g. its request was cancelled) is an error, not an empty answer, and one
   // that isn't the server's (e.g. a Wi-Fi network's sign-in page) means it wasn't reached.

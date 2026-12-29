@@ -5,6 +5,7 @@ import { ALERT_KINDS, OWNER_ALERTS, type AlertKind } from '../../shared/alerts';
 import { localZone } from '../../shared/streak';
 import { api } from './api';
 import { noticeWhenStopped } from './backgroundTrip';
+import { t, useLang } from './lang';
 import { isApp } from './native';
 
 /**
@@ -60,10 +61,10 @@ function phoneAddress(): Promise<string> {
       for (const h of hooks) void h.then((l) => l.remove());
       then();
     };
-    const failed = () => done(() => reject(new Error("Couldn't change your notifications. Check your connection and try again.")));
+    const failed = () => done(() => reject(new Error(t('Couldn’t change your notifications. Check your connection and try again.'))));
     const timer = setTimeout(failed, 20_000);
     const hooks = [
-      PushNotifications.addListener('registration', (t) => done(() => resolve(t.value))),
+      PushNotifications.addListener('registration', (r) => done(() => resolve(r.value))),
       PushNotifications.addListener('registrationError', failed),
     ];
     Promise.all(hooks).then(() => PushNotifications.register()).catch(failed);
@@ -92,7 +93,7 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
   const register = useCallback(
     async (about?: AlertKind[]) => {
       const device = await phoneAddress();
-      if (!token || who.current !== token) throw new Error('Logged out.');
+      if (!token || who.current !== token) throw new Error(t('You’re logged out.'));
       const now = about ?? wanted();
       if (now.length) await api.alerts.on(token, device, localZone(), now);
     },
@@ -127,7 +128,8 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
     kinds.includes(kind) && chosen[kind] === null && state(kind) === 'off' && permission !== null && permission !== 'denied';
 
   const whenStopped = state('stopped') === 'on';
-  useEffect(() => noticeWhenStopped(whenStopped), [whenStopped]);
+  const lang = useLang(); // (the app keeps the notice's words, for when it needs them)
+  useEffect(() => noticeWhenStopped(whenStopped), [whenStopped, lang]);
 
   const turnOn = useCallback(
     async (kind: NoticeKind) => {

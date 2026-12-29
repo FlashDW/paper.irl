@@ -12,20 +12,20 @@ import type {
   Team,
 } from '../../shared/protocol';
 import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
-import { formatDistance } from '../../shared/levels';
 import type { Alerts, NoticeKind } from './alerts';
 import { api, type SignInProof } from './api';
 import { ColorHelp, DisplaySettings } from './Display';
 import { FriendsCard } from './Friends';
 import { IconClose, IconHelp, TeamDot } from './icons';
+import { countryName, pageLink, t, type PlainKey } from './lang';
 import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
+import { rich } from './rich';
 import { SignInButton } from './SignInButtons';
 import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
 import { SERVER, viewOnly } from './native';
 import { Switch } from './Switch';
 import { useColorBlind } from './teamColors';
-
-const fmt = (n: number) => n.toLocaleString();
+import { distanceText, num } from './text';
 
 export function Sheet({
   title,
@@ -58,7 +58,7 @@ export function Sheet({
         </div>
         <div className="sheet-actions">
           {actions}
-          <button className="icon-btn ghost" onClick={onClose} aria-label="Close">
+          <button className="icon-btn ghost" onClick={onClose} aria-label={t('Close')}>
             <IconClose />
           </button>
         </div>
@@ -71,17 +71,17 @@ export function Sheet({
 
 /** The four teams' pixels: a bar split between them, and each team's count (leader first). */
 export function TeamScore({ teams }: { teams: Record<Team, number> }) {
-  const total = TEAMS.reduce((n, t) => n + teams[t], 0);
+  const total = TEAMS.reduce((n, team) => n + teams[team], 0);
   const order = [...TEAMS].sort((a, b) => teams[b] - teams[a]);
   return (
     <div className="team-score">
       <div className="team-score-bar" aria-hidden>
-        {total ? TEAMS.map((t) => <span key={t} className={t} style={{ width: `${(teams[t] / total) * 100}%` }} />) : <span className="none" />}
+        {total ? TEAMS.map((team) => <span key={team} className={team} style={{ width: `${(teams[team] / total) * 100}%` }} />) : <span className="none" />}
       </div>
       <div className="team-score-labels">
-        {order.map((t) => (
-          <span key={t}>
-            <TeamDot team={t} /> {TEAM_NAMES[t]} <b>{fmt(teams[t])}</b>
+        {order.map((team) => (
+          <span key={team}>
+            <TeamDot team={team} /> {t(TEAM_NAMES[team])} <b>{num(teams[team])}</b>
           </span>
         ))}
       </div>
@@ -91,7 +91,7 @@ export function TeamScore({ teams }: { teams: Record<Team, number> }) {
 
 // (On the website, only the big ones: it doesn't know where you are, and doesn't show strangers who
 // draws in which neighbourhood.)
-const SCOPE_TABS: { id: BoardScope; label: string }[] = [
+const SCOPE_TABS: { id: BoardScope; label: PlainKey }[] = [
   ...(viewOnly
     ? []
     : ([
@@ -101,43 +101,46 @@ const SCOPE_TABS: { id: BoardScope; label: string }[] = [
   { id: 'country', label: 'Country' },
   { id: 'world', label: 'World' },
 ];
-const PERIOD_TABS: { id: Period; label: string }[] = [
+const PERIOD_TABS: { id: Period; label: PlainKey }[] = [
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
   { id: 'month', label: 'Month' },
   { id: 'year', label: 'Year' },
   { id: 'all', label: 'All time' },
 ];
-const PERIOD_TEXT: Record<Period, string> = {
+const PERIOD_TEXT: Record<Exclude<Period, 'all'>, PlainKey> = {
   day: 'in the past day',
   week: 'in the past week',
   month: 'in the past 30 days',
   year: 'in the past year',
-  all: '',
 };
-const AREA_WORD: Record<'hood' | 'city' | 'country', string> = { hood: 'neighbourhood', city: 'city', country: 'country' };
+const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<Exclude<BoardScope, 'world'>, PlainKey>;
 
 /** Says which area a board is for, or why it has none yet. */
 function AreaLine({ scope, board, state }: { scope: Exclude<BoardScope, 'world'>; board: Leaderboard | null; state: BoardState }) {
-  const word = AREA_WORD[scope];
-  if (state === 'error' && !board) return <span className="muted">Couldn't load this leaderboard.</span>;
-  if (!board) return <span className="muted">Finding your {word}…</span>;
+  const word = t(AREA_WORD[scope]);
+  if (state === 'error' && !board) return <span className="muted">{t('Couldn’t load this leaderboard.')}</span>;
+  if (!board) return <span className="muted">{t('Finding your {word}…', { word })}</span>;
   const area = board.area;
   if (!area) return null;
-  if (area.id) return <span className="area-title">{area.name}</span>;
+  if (area.id) return <span className="area-title">{scope === 'country' ? countryName(area.id, area.name) : area.name}</span>;
   const status = area.status;
   const why =
     status === 'pending'
-      ? `Looking up your ${word} on OpenStreetMap…`
+      ? t('Looking up your {word} on OpenStreetMap…', { word })
       : status === 'failed'
-        ? `Couldn't reach OpenStreetMap to find your ${word}. Trying again shortly.`
+        ? t('Couldn’t reach OpenStreetMap to find your {word}. Trying again shortly.', { word })
         : status === 'off'
           ? scope === 'hood'
             ? null
-            : `${word[0].toUpperCase()}${word.slice(1)} leaderboards are turned off on this server.`
+            : scope === 'city'
+              ? t('City leaderboards are turned off on this server.')
+              : t('Country leaderboards are turned off on this server.')
           : scope === 'hood'
-            ? 'OpenStreetMap has no neighbourhood or town boundary here.'
-            : `OpenStreetMap has no ${word} here.`;
+            ? t('OpenStreetMap has no neighborhood or town boundary here.')
+            : scope === 'city'
+              ? t('OpenStreetMap has no city here.')
+              : t('OpenStreetMap has no country here.');
   return (
     <>
       <span className="area-title">{area.name}</span>
@@ -189,36 +192,41 @@ export function LeaderboardPanel({
   // Equal scores share a rank (1, 1, 3), matching the rank on profiles.
   const ranks: number[] = [];
   rows.forEach((r, i) => ranks.push(i > 0 && r.value === rows[i - 1].value ? ranks[i - 1] : i + 1));
-  const when = PERIOD_TEXT[period];
+  const when = period === 'all' ? '' : t(PERIOD_TEXT[period]);
   const you = board?.you;
-  const players = board
-    ? scope === 'world' && period === 'all'
-      ? `${fmt(board.players)} ${board.players === 1 ? 'player' : 'players'} on paper.irl`
-      : [fmt(board.players), board.players === 1 ? 'player' : 'players', 'drew', scope === 'world' ? '' : 'here', when].filter(Boolean).join(' ')
-    : null;
+  const n = board?.players ?? 0;
+  const players = !board
+    ? null
+    : scope === 'world'
+      ? when
+        ? t('{n} {n|player|players} drew {when}', { n, when })
+        : t('{n} {n|player|players} on paper.irl', { n })
+      : when
+        ? t('{n} {n|player|players} drew here {when}', { n, when })
+        : t('{n} {n|player|players} drew here', { n });
   // Your own place stays in sight, however far down the list you are.
   const mine = me && you && (
     <div className="board-me">
       <span className="name">
-        You <LevelTag level={me.level} />
+        {t('You')} <LevelTag level={me.level} />
       </span>
-      <span className="muted">{you.rank ? `#${fmt(you.rank)}` : '—'}</span>
-      <span className="value">{fmt(you.value)}</span>
+      <span className="muted">{you.rank ? `#${num(you.rank)}` : '—'}</span>
+      <span className="value">{num(you.value)}</span>
     </div>
   );
   return (
-    <Sheet title="Leaderboard" subtitle="Who holds the most pixels" onClose={onClose} footer={mine}>
-      <div className="tabs scopes" role="tablist" aria-label="Area">
-        {SCOPE_TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={scope === t.id} className={scope === t.id ? 'active' : ''} onClick={() => onScope(t.id)}>
-            {t.label}
+    <Sheet title={t('Leaderboard')} subtitle={t('Who holds the most pixels')} onClose={onClose} footer={mine}>
+      <div className="tabs scopes" role="tablist" aria-label={t('Area')}>
+        {SCOPE_TABS.map(({ id, label }) => (
+          <button key={id} role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => onScope(id)}>
+            {t(label)}
           </button>
         ))}
       </div>
-      <div className="periods" role="radiogroup" aria-label="Time frame">
-        {PERIOD_TABS.map((t) => (
-          <button key={t.id} role="radio" aria-checked={period === t.id} className={period === t.id ? 'active' : ''} onClick={() => onPeriod(t.id)}>
-            {t.label}
+      <div className="periods" role="radiogroup" aria-label={t('Time frame')}>
+        {PERIOD_TABS.map(({ id, label }) => (
+          <button key={id} role="radio" aria-checked={period === id} className={period === id ? 'active' : ''} onClick={() => onPeriod(id)}>
+            {t(label)}
           </button>
         ))}
       </div>
@@ -229,12 +237,12 @@ export function LeaderboardPanel({
             <span className="area-actions">
               {board?.area?.id && (
                 <button className="link small-link" onClick={onShowOnMap}>
-                  Show on map
+                  {t('Show on map')}
                 </button>
               )}
               {picked && !viewOnly && (
                 <button className="link small-link" onClick={onBackToMine}>
-                  Back to your {AREA_WORD[scope]}
+                  {t('Back to your {word}', { word: t(AREA_WORD[scope]) })}
                 </button>
               )}
             </span>
@@ -246,14 +254,14 @@ export function LeaderboardPanel({
       {(board || state === 'loading' || !viewOnly) && (
         <p className="muted small">
           {period === 'all'
-            ? 'Pixels each player holds right now: ones they drew that no other team has drawn over since.'
-            : `Pixels each player still holds that they drew ${when}.`}
+            ? t('Pixels each player holds right now: ones they drew that no other team has drawn over since.')
+            : t('Pixels each player still holds that they drew {when}.', { when })}
         </p>
       )}
       <ol className={`board${state === 'loading' && board ? ' stale' : ''}`}>
-        {!board && state === 'loading' && <li className="empty muted">Loading…</li>}
+        {!board && state === 'loading' && <li className="empty muted">{t('Loading…')}</li>}
         {board && rows.length === 0 && (
-          <li className="empty muted">{period === 'all' ? 'No pixels here yet. Be the first.' : `Nobody has drawn here ${when}. Be the first.`}</li>
+          <li className="empty muted">{period === 'all' ? t('No pixels here yet. Be the first.') : t('Nobody has drawn here {when}. Be the first.', { when })}</li>
         )}
         {rows.map((r, i) => (
           <li key={r.username} className={r.username === me?.username ? 'me' : ''}>
@@ -262,7 +270,7 @@ export function LeaderboardPanel({
               <span className="name">
                 <TeamDot team={r.team} />
                 {r.username !== me?.username && isBlocked(blocked, r) ? (
-                  <span className="blocked-name">Blocked player</span>
+                  <span className="blocked-name">{t('Blocked player')}</span>
                 ) : (
                   <>
                     <span className="who">{r.username}</span>
@@ -270,7 +278,7 @@ export function LeaderboardPanel({
                   </>
                 )}
               </span>
-              <span className="value">{fmt(r.value)}</span>
+              <span className="value">{num(r.value)}</span>
             </button>
           </li>
         ))}
@@ -278,9 +286,9 @@ export function LeaderboardPanel({
       {players && <p className="muted small center">{players}</p>}
       {scope !== 'world' && (
         <p className="muted small map-hint">
-          {mapNote ?? `Tap any ${AREA_WORD[scope]} on the map to see its leaderboard.`}
-          {!mapNote && ' Each is colored by the team with the most pixels there.'}
-          {viewOnly && ' The app also has leaderboards for cities and neighborhoods.'}
+          {mapNote ??
+            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[scope]) })} ${t('Each is colored by the team with the most pixels there.')}`}
+          {viewOnly && ` ${t('The app also has leaderboards for cities and neighborhoods.')}`}
         </p>
       )}
       {scope !== 'world' && mapStatus && (
@@ -298,11 +306,11 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (locked) return <p className="small muted own-name">The game’s owner gave you this username, so you can’t change it.</p>;
+  if (locked) return <p className="small muted own-name">{t('The game’s owner gave you this username, so you can’t change it.')}</p>;
   if (draft === null) {
     return (
       <button className="link small-link own-name" onClick={() => setDraft(username)}>
-        Change username
+        {t('Change username')}
       </button>
     );
   }
@@ -326,7 +334,7 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
   return (
     <form className="pw-form own-name-form" onSubmit={submit}>
       <label className="small" htmlFor="new-username">
-        <b>New username</b>
+        <b>{t('New username')}</b>
       </label>
       <input
         id="new-username"
@@ -350,14 +358,14 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
         </p>
       )}
       <p id="new-username-note" className="small muted">
-        3–20 letters, numbers, dots, dashes or underscores. You can change it twice a day. Someone else can take your old one.
+        {t('3–20 letters, numbers, dots, dashes or underscores. You can change it twice a day. Someone else can take your old one.')}
       </p>
       <div className="pw-actions">
         <button className="secondary" disabled={busy || draft.trim().length < 3 || draft.trim() === username}>
-          {busy ? 'Saving…' : 'Save'}
+          {busy ? t('Saving…') : t('Save')}
         </button>
         <button type="button" className="link" onClick={close}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>
@@ -383,7 +391,7 @@ function DeleteAccount({
   if (!open) {
     return (
       <button className="link danger small-link" onClick={() => setOpen(true)}>
-        Delete account…
+        {t('Delete account…')}
       </button>
     );
   }
@@ -402,22 +410,21 @@ function DeleteAccount({
   return (
     <form className="pw-form delete-account" onSubmit={submit}>
       <p className="small">
-        <strong>Delete your account?</strong> Your pixels come off the map, and your account, trips, achievements, email
-        and sign-ins are erased for good. This can't be undone.
+        {rich('<b>Delete your account?</b> Your pixels come off the map, and your account, trips, achievements, email and sign-ins are erased for good. This can’t be undone.')}
       </p>
       {hasPassword ? (
         <input
           type="password"
-          placeholder="Your password"
-          aria-label="Your password"
+          placeholder={t('Your password')}
+          aria-label={t('Your password')}
           value={proof}
           onChange={(e) => setProof(e.target.value)}
           autoComplete="current-password"
         />
       ) : (
         <input
-          placeholder={`Type ${username} to confirm`}
-          aria-label="Your username"
+          placeholder={t('Type {name} to confirm', { name: username })}
+          aria-label={t('Your username')}
           value={proof}
           onChange={(e) => setProof(e.target.value)}
           autoCapitalize="none"
@@ -428,7 +435,7 @@ function DeleteAccount({
       {error && <p className="small error">{error}</p>}
       <div className="pw-actions">
         <button className="danger-btn" disabled={busy || !proof.trim()}>
-          {busy ? 'Deleting…' : 'Delete my account'}
+          {busy ? t('Deleting…') : t('Delete my account')}
         </button>
         <button
           type="button"
@@ -439,7 +446,7 @@ function DeleteAccount({
             setError('');
           }}
         >
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>
@@ -472,10 +479,10 @@ function PasswordForm({
       const r = await api.setPassword(token, next, hasPassword ? current : undefined);
       onDone(
         r.signedOutOthers
-          ? 'Password changed. Your other devices were logged out.'
+          ? t('Password changed. Your other devices were logged out.')
           : hasPassword
-            ? 'Password changed.'
-            : 'Password saved. You can now log in on your other devices.',
+            ? t('Password changed.')
+            : t('Password saved. You can now log in on your other devices.'),
       );
     } catch (err) {
       setError((err as Error).message);
@@ -485,13 +492,13 @@ function PasswordForm({
   };
   return (
     <form className="pw-form" onSubmit={submit}>
-      {nudge && <p className="small notice">Set a password so you can log in to this account on your other devices.</p>}
+      {nudge && <p className="small notice">{t('Set a password so you can log in to this account on your other devices.')}</p>}
       {hasPassword && (
-        <input type="password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+        <input type="password" placeholder={t('Current password')} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
       )}
       <input
         type="password"
-        placeholder={hasPassword ? 'New password' : 'Password (6+ characters)'}
+        placeholder={hasPassword ? t('New password') : t('Password (6+ characters)')}
         value={next}
         onChange={(e) => setNext(e.target.value)}
         autoComplete="new-password"
@@ -499,11 +506,11 @@ function PasswordForm({
       {error && <p className="small error">{error}</p>}
       <div className="pw-actions">
         <button className="secondary" disabled={busy || next.length < 6 || (hasPassword && !current)}>
-          {busy ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
+          {busy ? t('Saving…') : hasPassword ? t('Change password') : t('Set password')}
         </button>
         {onCancel && (
           <button type="button" className="link" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
         )}
       </div>
@@ -511,7 +518,7 @@ function PasswordForm({
   );
 }
 
-const NOTICE_TEXT: Record<NoticeKind, { when: string; what: string }> = {
+const NOTICE_TEXT: Record<NoticeKind, { when: PlainKey; what: PlainKey }> = {
   land: {
     when: 'Your land is taken',
     what: 'When another team takes some of your pixels: at most every few hours, and never at night.',
@@ -553,10 +560,10 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
   const test = async () => {
     setTesting(true);
     setError('');
-    setNote('Lock your phone now: the test comes in about 5 seconds.');
+    setNote(t('Lock your phone now: the test comes in about 5 seconds.'));
     try {
       await api.alerts.test(token);
-      setNote('The test is sent.');
+      setNote(t('The test is sent.'));
     } catch (e) {
       setNote('');
       setError((e as Error).message);
@@ -568,13 +575,14 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
   const testable = canTest && alerts.kinds.some((k) => k !== 'stopped' && alerts.state(k) === 'on');
   return (
     <div className="logins">
-      <h4>Notifications</h4>
+      <h4>{t('Notifications')}</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
       {alerts.kinds.some((k) => alerts.state(k) === 'blocked') && (
         <p className="small notice" role="status">
-          Your iPhone doesn’t let paper.irl send notifications.{' '}
-          <a className="link inline" href="app-settings:">Open its settings</a>, tap <b>Notifications</b> and allow them.
+          {rich('Your iPhone doesn’t let paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
+            open: (words) => <a className="link inline" href="app-settings:">{words}</a>,
+          })}
         </p>
       )}
       {alerts.kinds.map((kind) => {
@@ -582,8 +590,8 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
         return (
           <div key={kind} className="login-row switch-row">
             <span className="switch-text">
-              <span id={`notice-${kind}`} className="login-name">{when}</span>
-              <span id={`notice-${kind}-what`} className="small muted">{what}</span>
+              <span id={`notice-${kind}`} className="login-name">{t(when)}</span>
+              <span id={`notice-${kind}-what`} className="small muted">{t(what)}</span>
             </span>
             <Switch
               on={flipping?.kind === kind ? flipping.on : alerts.state(kind) === 'on'}
@@ -597,7 +605,7 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
       })}
       {testable && (
         <button className="link small-link notice-test" disabled={testing} onClick={() => void test()}>
-          Send a test notification
+          {t('Send a test notification')}
         </button>
       )}
     </div>
@@ -639,46 +647,46 @@ function LoginMethods({
     }
   };
   const sendLink = (email: string) =>
-    act(() => api.setEmail(token, email), `We sent a link to ${email}. Open it to confirm your email.`, () => setEditingEmail(false));
+    act(() => api.setEmail(token, email), t('We sent a link to {email}. Open it to confirm your email.', { email }), () => setEditingEmail(false));
   const connect = (p: LoginProvider, proof: SignInProof) =>
-    act(() => api.linkLogin(token, p, proof), `${PROVIDER_NAMES[p]} is connected. You can log in with it from now on.`);
+    act(() => api.linkLogin(token, p, proof), t('{name} is connected. You can log in with it from now on.', { name: PROVIDER_NAMES[p] }));
   const providers = (['google', 'apple'] as const).filter((p) => account.logins.includes(p) || signIn?.[p]);
   const emailShown = !!(signIn?.email || account.email || account.pendingEmail);
   const noWayIn = !account.hasPassword && !account.logins.length;
   return (
     <div className="logins">
-      <h4>Logging in</h4>
+      <h4>{t('Logging in')}</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
 
       {emailShown && (
         <div className="login-row">
           <div className="login-head">
-            <span className="login-name">Email</span>
+            <span className="login-name">{t('Email')}</span>
             {!editingEmail && (
               <span className="login-actions">
                 {signIn?.email && (
                   <button className="link small-link" disabled={busy} onClick={() => { setDraft(account.pendingEmail ?? ''); setEditingEmail(true); setNote(''); setError(''); }}>
-                    {account.email || account.pendingEmail ? 'Change' : 'Add'}
+                    {account.email || account.pendingEmail ? t('Change') : t('Add')}
                   </button>
                 )}
                 {account.email && (
-                  <button className="link small-link" disabled={busy} onClick={() => act(() => api.setEmail(token, null), 'Your email is removed.')}>
-                    Remove
+                  <button className="link small-link" disabled={busy} onClick={() => act(() => api.setEmail(token, null), t('Your email is removed.'))}>
+                    {t('Remove')}
                   </button>
                 )}
               </span>
             )}
           </div>
           <span className="small muted login-what">
-            {account.email ?? 'None yet. Add one to reset your password if you forget it, and to get news about the game.'}
+            {account.email ?? t('None yet. Add one to reset your password if you forget it, and to get news about the game.')}
           </span>
           {account.pendingEmail && !editingEmail && (
             <p className="small notice login-pending">
-              Waiting for you to confirm <b>{account.pendingEmail}</b>: open the link we sent there.{' '}
-              <button className="link inline" disabled={busy} onClick={() => sendLink(account.pendingEmail!)}>Send again</button>
+              {rich('Waiting for you to confirm <b>{email}</b>: open the link we sent there.', { email: account.pendingEmail })}{' '}
+              <button className="link inline" disabled={busy} onClick={() => sendLink(account.pendingEmail!)}>{t('Send again')}</button>
               {' · '}
-              <button className="link inline" disabled={busy} onClick={() => act(() => api.cancelEmail(token), 'Cancelled.')}>Cancel</button>
+              <button className="link inline" disabled={busy} onClick={() => act(() => api.cancelEmail(token), t('Cancelled.'))}>{t('Cancel')}</button>
             </p>
           )}
           {editingEmail && (
@@ -694,7 +702,7 @@ function LoginMethods({
                 autoFocus
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={t('you@example.com')}
                 maxLength={254}
                 autoComplete="email"
                 autoCapitalize="off"
@@ -702,10 +710,10 @@ function LoginMethods({
               />
               <div className="pw-actions">
                 <button className="secondary" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.trim())}>
-                  {busy ? 'Sending…' : 'Send confirmation link'}
+                  {busy ? t('Sending…') : t('Send confirmation link')}
                 </button>
                 <button type="button" className="link" onClick={() => setEditingEmail(false)}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </div>
             </form>
@@ -725,14 +733,14 @@ function LoginMethods({
                   <button
                     className="link small-link"
                     disabled={busy}
-                    onClick={() => act(() => api.unlinkLogin(token, p), `${PROVIDER_NAMES[p]} is disconnected.`)}
+                    onClick={() => act(() => api.unlinkLogin(token, p), t('{name} is disconnected.', { name: PROVIDER_NAMES[p] }))}
                   >
-                    Disconnect
+                    {t('Disconnect')}
                   </button>
                 </span>
               )}
             </div>
-            <span className="small muted login-what">{on ? 'Connected' : `Not connected. Connect it to log in with ${PROVIDER_NAMES[p]} too.`}</span>
+            <span className="small muted login-what">{on ? t('Connected') : t('Not connected. Connect it to log in with {name} too.', { name: PROVIDER_NAMES[p] })}</span>
             {!on && id && (
               <div className={`login-connect${busy ? ' busy' : ''}`}>
                 <SignInButton provider={p} clientId={id} onProof={(proof) => connect(p, proof)} onError={setError} />
@@ -744,16 +752,16 @@ function LoginMethods({
 
       <div className="login-row">
         <div className="login-head">
-          <span className="login-name">Password</span>
+          <span className="login-name">{t('Password')}</span>
           {!noWayIn && !showPw && (
             <span className="login-actions">
               <button className="link small-link" onClick={() => { setShowPw(true); setNote(''); setError(''); }}>
-                {account.hasPassword ? 'Change' : 'Set one'}
+                {account.hasPassword ? t('Change') : t('Set one')}
               </button>
             </span>
           )}
         </div>
-        {!noWayIn && !showPw && <span className="small muted login-what">{account.hasPassword ? 'Set' : 'None'}</span>}
+        {!noWayIn && !showPw && <span className="small muted login-what">{account.hasPassword ? t('Set') : t('None')}</span>}
         {(noWayIn || showPw) && (
           <PasswordForm
             token={token}
@@ -775,7 +783,7 @@ function LoginMethods({
 
 type Say = (text: string, tone?: 'ok' | 'info' | 'error') => void;
 
-const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+const REPORT_REASONS: { id: ReportReason; label: PlainKey }[] = [
   { id: 'name', label: 'Offensive username' },
   { id: 'cheating', label: 'Cheating (faking their location)' },
   { id: 'other', label: 'Something else' },
@@ -815,18 +823,18 @@ function ReportForm({ token, player, onSent, onCancel }: { token: string; player
   return (
     <form className="pw-form report-form" onSubmit={submit}>
       <p className="small">
-        <strong>Report this player?</strong> Tell us what's wrong. Reports are private: the player isn't told who sent one.
+        {rich('<b>Report this player?</b> Tell us what’s wrong. Reports are private: the player isn’t told who sent one.')}
       </p>
-      <div className="report-reasons" role="radiogroup" aria-label="Why">
+      <div className="report-reasons" role="radiogroup" aria-label={t('Why')}>
         {REPORT_REASONS.map((r) => (
           <label key={r.id}>
-            <input type="radio" name="reason" checked={reason === r.id} onChange={() => setReason(r.id)} /> {r.label}
+            <input type="radio" name="reason" checked={reason === r.id} onChange={() => setReason(r.id)} /> {t(r.label)}
           </label>
         ))}
       </div>
       <textarea
-        placeholder="Anything else we should know? (optional)"
-        aria-label="Note"
+        placeholder={t('Anything else we should know? (optional)')}
+        aria-label={t('Note')}
         maxLength={300}
         rows={3}
         value={note}
@@ -835,10 +843,10 @@ function ReportForm({ token, player, onSent, onCancel }: { token: string; player
       {error && <p className="small error">{error}</p>}
       <div className="pw-actions">
         <button className="secondary" disabled={busy || !reason}>
-          {busy ? 'Sending…' : 'Send report'}
+          {busy ? t('Sending…') : t('Send report')}
         </button>
         <button type="button" className="link" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>
@@ -863,7 +871,7 @@ function PlayerActions({
     <div className="player-actions">
       {sent && (
         <p className="small ok-note" role="status">
-          Thanks. Your report was sent{blocked ? '.' : '. You can also block this player to hide their name from you.'}
+          {blocked ? t('Thanks. Your report was sent.') : t('Thanks. Your report was sent. You can also block this player to hide their name from you.')}
         </p>
       )}
       {reporting && token ? (
@@ -881,20 +889,20 @@ function PlayerActions({
         <div className="pw-actions">
           {token && !sent && (
             <button className="link small-link" onClick={() => setReporting(true)}>
-              Report…
+              {t('Report…')}
             </button>
           )}
           <button className="link small-link" onClick={() => setBlocked(player, !blocked)}>
-            {blocked ? 'Unblock' : 'Block'}
+            {blocked ? t('Unblock') : t('Block')}
           </button>
         </div>
       )}
-      {!token && <p className="small muted">Log in to report a player.</p>}
+      {!token && <p className="small muted">{t('Log in to report a player.')}</p>}
       {!reporting && (
         <p className="small muted">
           {blocked
-            ? 'You blocked this player: their name is hidden from you on this device.'
-            : 'Blocking hides their name from you on this device. They are not told.'}
+            ? t('You blocked this player: their name is hidden from you on this device.')
+            : t('Blocking hides their name from you on this device. They are not told.')}
         </p>
       )}
     </div>
@@ -1258,12 +1266,12 @@ export function ProfilePanel({
   const s = isMe ? me : other;
   return (
     <Sheet
-      title={isMe ? 'Your profile' : 'Player'}
+      title={isMe ? t('Your profile') : t('Player')}
       onClose={onClose}
       actions={
         isMe &&
         token && (
-          <button className="icon-btn ghost help-btn" onClick={onTutorial} aria-label="How to play" title="How to play">
+          <button className="icon-btn ghost help-btn" onClick={onTutorial} aria-label={t('How to play')} title={t('How to play')}>
             <IconHelp />
           </button>
         )
@@ -1275,11 +1283,11 @@ export function ProfilePanel({
           <div className={`avatar ${s.team}`} aria-hidden>
             {blocked ? '?' : s.username.slice(0, 1).toUpperCase()}
           </div>
-          <h3>{blocked ? 'Blocked player' : s.username}</h3>
+          <h3>{blocked ? t('Blocked player') : s.username}</h3>
           {isMe && token && me?.account && <Username username={me.username} locked={!!me.account.nameLocked} onRename={onRename} />}
           <span className={`team-badge ${s.team}`}>
             {shapes && <TeamDot team={s.team} />}
-            Team {TEAM_NAMES[s.team]}
+            {t('Team {team}', { team: t(TEAM_NAMES[s.team]) })}
           </span>
           {isMe && me?.progress ? (
             <LevelCard counts={me.progress} />
@@ -1290,15 +1298,17 @@ export function ProfilePanel({
           {isMe && me && token && <FriendsCard me={me} token={token} config={config} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
           <div className="stats">
             <div className="stat">
-              <span className="stat-value">{fmt(s.owned)}</span>
-              <span className="stat-label">Pixels held</span>
-              <span className="stat-rank">{s.owned > 0 ? `#${fmt(s.rank)}${players ? ` of ${fmt(players)}` : ''}` : 'Not ranked yet'}</span>
+              <span className="stat-value">{num(s.owned)}</span>
+              <span className="stat-label">{t('Pixels held')}</span>
+              <span className="stat-rank">
+                {s.owned === 0 ? t('Not ranked yet') : players ? t('#{rank} of {n}', { rank: s.rank, n: players }) : `#${num(s.rank)}`}
+              </span>
             </div>
             {isMe && me?.progress && (
               <div className="stat">
-                <span className="stat-value">{formatDistance(me.progress.distance)}</span>
-                <span className="stat-label">Travelled while drawing</span>
-                <span className="stat-rank">{fmt(me.progress.painted)} pixels drawn</span>
+                <span className="stat-value">{distanceText(me.progress.distance)}</span>
+                <span className="stat-label">{t('Traveled while drawing')}</span>
+                <span className="stat-rank">{t('{n} {n|pixel|pixels} drawn', { n: me.progress.painted })}</span>
               </div>
             )}
           </div>
@@ -1319,17 +1329,17 @@ export function ProfilePanel({
           )}
           {isMe && (
             <p className="small muted privacy-note">
-              Nobody can see which pixels are yours: the map only shows each pixel's team. Leaderboards list how many you hold.{' '}
-              <a className="link inline" href={`${SERVER}/privacy`} target="_blank" rel="noopener">
-                Privacy policy
+              {t('Nobody can see which pixels are yours: the map only shows each pixel’s team. Leaderboards list how many you hold.')}{' '}
+              <a className="link inline" href={SERVER + pageLink('/privacy')} target="_blank" rel="noopener">
+                {t('Privacy policy')}
               </a>
               {' · '}
-              <a className="link inline" href={`${SERVER}/terms`} target="_blank" rel="noopener">
-                Terms of use
+              <a className="link inline" href={SERVER + pageLink('/terms')} target="_blank" rel="noopener">
+                {t('Terms of use')}
               </a>
               {' · '}
-              <a className="link inline" href={`${SERVER}/support`} target="_blank" rel="noopener">
-                Help
+              <a className="link inline" href={SERVER + pageLink('/support')} target="_blank" rel="noopener">
+                {t('Help')}
               </a>
             </p>
           )}
@@ -1339,7 +1349,7 @@ export function ProfilePanel({
               <DisplaySettings />
               {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
               {me?.account && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
-              <button className="link danger" onClick={onSignOut}>Log out on this device</button>
+              <button className="link danger" onClick={onSignOut}>{t('Log out on this device')}</button>
               {me?.account && (
                 <DeleteAccount token={token} username={me.username} hasPassword={me.account.hasPassword} onDeleted={onDeleted} />
               )}

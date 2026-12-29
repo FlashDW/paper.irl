@@ -27,7 +27,7 @@ export interface News {
   /** Across the top: a file in site/email/ (scripts/link-pictures.mjs draws a version's), and what it shows. */
   picture?: { file: string; shows: string };
   title: string;
-  /** What comes after “Hi <name>,” on the same line, so it begins with a small letter. */
+  /** What comes after “Hi <name>,” (or “Hola, <name>:”) on the same line, so it begins with a small letter. */
   intro: string;
   /** The rest: paragraphs, and what's new (a card for each thing). */
   body: readonly (string | readonly Card[])[];
@@ -36,7 +36,10 @@ export interface News {
   after?: string;
   /** Goes before the small print, which says why they get it and has the link to stop these. */
   note?: string;
+  /** All of its words in Spanish, for those who have the game in it (not given: they get it in English). */
+  es?: InSpanish;
 }
+type InSpanish = Pick<News, 'subject' | 'preview' | 'title' | 'intro' | 'body' | 'after' | 'note'> & { shows?: string; button?: string };
 
 export const NEWS: readonly News[] = [
   {

@@ -24,15 +24,16 @@ import {
 } from '../../shared/protocol';
 import { takenText } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
-import { api, clearToken, getToken, setToken } from './api';
+import { api, clearToken, getToken, setToken, type ServerError } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import countriesUrl from '../../shared/countries.json?url';
 import { DevPanel } from './DevPanel';
+import { LanguageLink } from './Display';
 import { drawingPicture, DrawingThumb } from './drawingPicture';
-import { ACHIEVEMENTS, earned, formatDistance, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
+import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
-import { celebrationText } from './Levels';
+import { celebrationText, levelLine } from './Levels';
 import { invite, inviteOffer } from './Friends';
 import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo, TeamChip } from './icons';
 import { Onboarding } from './Onboarding';
@@ -54,7 +55,7 @@ import {
   loadTrip,
   RESUME_MAX_MS,
   saveTrip,
-  stoppedText,
+  STOPPED_TEXT,
   type Fix,
   type Recorded,
   type SavedTrip,
@@ -64,9 +65,11 @@ import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecor
 import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
 import { ratingAsked, ratingDue } from './rating';
+import { lang, locale, pageLink, t, useLang } from './lang';
+import { rich } from './rich';
 import { startupMark } from './startupLog';
 import { useColorBlind } from './teamColors';
-import { howFar, plural } from './text';
+import { distanceText, howFar, loopsText, num, pixelsText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
@@ -88,7 +91,6 @@ const worthCard = (w: Walk) => w.painted >= 10 || w.loops > 0;
 const NO_WALK: Walk = { painted: 0, meters: 0, loops: 0 };
 /** Held-back fixes are sent this many at a time, each lot drawn before the next goes. */
 const HELD_BATCH = 200;
-const BACKGROUND_WALK = 'Drawing in where you went while paper.irl was in the background.';
 /** A link from one of the game's emails that opened this page (taken out of the address). */
 const EMAIL_LINK = takeEmailLink();
 
@@ -170,13 +172,26 @@ function leaderOf(scores: Record<Team, number> | undefined): Team | '' {
 }
 /** What the app drew while it was in the background (`more`: and the rest is being drawn in now). */
 const lockedWalkText = (w: Walk, more: boolean) =>
-  `While paper.irl was in the background: ${plural(w.painted, 'pixel')} · ${howFar(w)}.${more ? ' Drawing in the rest.' : ''}`;
+  t('While paper.irl was in the background: {what}.', { what: drewText(w) }) + (more ? ` ${t('Drawing in the rest.')}` : '');
+/** "1,284 pixels · 976 m · 1 loop" */
+const drewText = (w: Walk) => `${pixelsText(w.painted)} · ${howFar(w)}`;
+const teamText = (team: Team) => t('Team {team}', { team: t(TEAM_NAMES[team]) });
 /** "40 seconds", "3 minutes", "1 hour 5 minutes" */
 function awayText(seconds: number) {
-  if (seconds < 60) return plural(seconds, 'second');
+  if (seconds < 60) return t('{n} {n|second|seconds}', { n: seconds });
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return plural(minutes, 'minute');
-  return `${plural(Math.floor(minutes / 60), 'hour')}${minutes % 60 ? ` ${plural(minutes % 60, 'minute')}` : ''}`;
+  if (minutes < 60) return minutesText(minutes);
+  return t('{n} {n|hour|hours}', { n: Math.floor(minutes / 60) }) + (minutes % 60 ? ` ${minutesText(minutes % 60)}` : '');
+}
+const minutesText = (n: number) => t('{n} {n|minute|minutes}', { n });
+/** For a trip that was cut off: "Drawing stopped when paper.irl closed 3 minutes ago (120 pixels · 800 m so far). Carry on with this trip?" */
+function resumeText({ at, walk }: SavedTrip, stoppedFirst: boolean) {
+  const time = awayText(Math.max(1, Math.round((Date.now() - at) / 1000)));
+  const drew = `${pixelsText(walk.painted)} · ${distanceText(walk.meters)}`;
+  const sofar = walk.painted || walk.meters ? ` (${t('{what} so far', { what: drew })})` : '';
+  return stoppedFirst
+    ? rich('<b>Drawing stopped</b> {time} ago{sofar}. Carry on with this trip?', { time, sofar })
+    : rich('<b>Drawing stopped</b> when paper.irl closed {time} ago{sofar}. Carry on with this trip?', { time, sofar });
 }
 
 /** The update screen's details if this app is older than the server works with (ServerConfig.app), else null. */
@@ -190,10 +205,10 @@ function useToday(): number {
   const [today, setToday] = useState(() => localDay());
   useEffect(() => {
     const look = () => setToday(localDay());
-    const t = setInterval(look, 30_000);
+    const timer = setInterval(look, 30_000);
     document.addEventListener('visibilitychange', look);
     return () => {
-      clearInterval(t);
+      clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
     };
   }, []);
@@ -201,6 +216,7 @@ function useToday(): number {
 }
 
 export function App() {
+  const language = useLang(); // (in another one, everything here is drawn again)
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [configError, setConfigError] = useState(false);
   /** This app is older than the server works with (see ServerConfig.app): its App Store page, if given. */
@@ -315,8 +331,8 @@ export function App() {
   useEffect(appReady, []);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.tone === 'error' ? 3200 : 2400);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), toast.tone === 'error' ? 3200 : 2400);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   /** Your streak as it stands today. */
@@ -350,7 +366,7 @@ export function App() {
     setAlertsBusy(true);
     try {
       const now = await alerts.turnOn(kind);
-      if (now === 'on') say(kind === 'streak' ? 'The reminder is on.' : 'Notifications are on.', 'ok');
+      if (now === 'on') say(kind === 'streak' ? t('The reminder is on.') : t('Notifications are on.'), 'ok');
       else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
       setOffer(null);
     } catch (e) {
@@ -367,7 +383,7 @@ export function App() {
       inviteOffer.close();
       setOffer(null);
     } catch {
-      say('Couldn’t open the share sheet. Try again.', 'error');
+      say(t('Couldn’t open the share sheet. Try again.'), 'error');
     }
   };
   /** An alert that was tapped, to show what it is about once the game is up: where your land was taken, or a player. */
@@ -413,8 +429,8 @@ export function App() {
   }, [me]);
   useEffect(() => {
     if (!celebration) return;
-    const t = setTimeout(() => setCelebration(null), 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCelebration(null), 6000);
+    return () => clearTimeout(timer);
   }, [celebration]);
 
   // ---- what you just drew, and sharing a picture of it ----
@@ -428,7 +444,7 @@ export function App() {
     if (!done || !token || !connected) return;
     let current = true;
     const show = (rows: (before: string[] | null) => string[] | null) => current && setDone((d) => d && { ...d, rows: rows(d.rows) });
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       api.drawing(token, done.trip).then(
         // (Never a picture with a piece missing. The card says how much it was anyway.)
         ({ rows, meters }) => show(() => (meters < walk.meters ? [] : rows)),
@@ -437,7 +453,7 @@ export function App() {
     }, 200);
     return () => {
       current = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [done?.trip, token, connected, walk]);
   useEffect(() => {
@@ -451,9 +467,9 @@ export function App() {
     setSharing(true);
     try {
       const picture = drawingPicture({ rows: done.rows, team: done.team, username: me.username, walk });
-      if (await share({ title: 'My drawing on paper.irl', image: picture.toDataURL('image/png').split(',')[1] })) setDone(null);
+      if (await share({ title: t('My drawing on paper.irl'), image: picture.toDataURL('image/png').split(',')[1] })) setDone(null);
     } catch {
-      say('Couldn’t open the share sheet. Try again.', 'error');
+      say(t('Couldn’t open the share sheet. Try again.'), 'error');
     } finally {
       setSharing(false);
     }
@@ -466,12 +482,12 @@ export function App() {
   const showsDone = !!done;
   useEffect(() => {
     if (!rateSoon || !calm) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setRateSoon(false);
       if (document.visibilityState !== 'visible') return; // (the next good one, then)
       void askForRating().then((ok) => ok && ratingAsked());
     }, showsDone ? 12_000 : 4000); // (time to share it first)
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [rateSoon, calm, showsDone]);
 
   // ---- bootstrap ----
@@ -541,8 +557,8 @@ export function App() {
   const followName = useCallback(({ username, account }: Pick<PlayerStats, 'username' | 'account'>) => {
     const before = live.current.me?.username;
     if (!before || before === username) return;
-    if (username === asked.current) say(`Your username is now ${username}.`, 'ok');
-    else say(`${account?.nameLocked ? 'The game’s owner changed your username to' : 'Your username was changed to'} ${username}.`);
+    if (username === asked.current) say(t('Your username is now {name}.', { name: username }), 'ok');
+    else say(account?.nameLocked ? t('The game’s owner changed your username to {name}.', { name: username }) : t('Your username was changed to {name}.', { name: username }));
     setPanel((p) => (p?.kind === 'profile' && p.username === before ? { ...p, username } : p));
   }, []);
   const changeName = async (to: string) => {
@@ -556,8 +572,8 @@ export function App() {
 
   useEffect(() => {
     if (!token) return;
-    api.me(token).then(setMe, (e: Error) => {
-      if (/Unknown player/.test(e.message)) signOut();
+    api.me(token).then(setMe, (e: ServerError) => {
+      if (e.status === 401) signOut(); // (there's no such account any more)
     });
   }, [token]);
 
@@ -567,7 +583,7 @@ export function App() {
     if (EMAIL_LINK?.kind !== 'confirm') return;
     let gone = false;
     confirmEmailOnce(EMAIL_LINK.link).then(
-      (r) => !gone && say(`Email confirmed: ${r.email}`, 'ok'),
+      (r) => !gone && say(t('Email confirmed: {email}', { email: r.email }), 'ok'),
       (e: Error) => !gone && say(e.message, 'error'),
     );
     return () => {
@@ -620,13 +636,15 @@ export function App() {
   // Color-blind mode, switched on or off: the map shows its colors and shapes (see teamColors.ts).
   const colorBlind = useColorBlind();
   useEffect(() => cm.current?.setColors(), [colorBlind]);
+  useEffect(() => cm.current?.setLanguage(), [language]);
 
   // ---- realtime ----
   useEffect(() => {
     if (!config) return;
     // Visitors connect without a token: they see live pixels and boards, but cannot draw. (Each time
-    // it connects, the server is told the time zone the phone is in by then: streaks go by its days.)
-    const auth = (tell: (data: object) => void) => tell(token ? { token, zone: localZone() } : {});
+    // it connects, the server is told the time zone the phone is in by then: streaks go by its days.
+    // And the language, for what the server says: it connects again when that changes.)
+    const auth = (tell: (data: object) => void) => tell({ lang: lang(), ...(token && { token, zone: localZone() }) });
     const opts = { auth, transports: ['websocket', 'polling'] };
     const s = SERVER ? io(SERVER, opts) : io(opts);
     socket.current = s;
@@ -654,7 +672,7 @@ export function App() {
       // location effect then sends where you are, as soon as `connected` is set).
       if (live.current.drawing) s.emit('draw', { on: true, trip: trip.current });
       void sendHeld(s).then((sent) => {
-        if (sent > 1 && live.current.drawing && Date.now() - drainedAt.current > 60_000) say('Back online. Drawing the path you took while offline.', 'ok');
+        if (sent > 1 && live.current.drawing && Date.now() - drainedAt.current > 60_000) say(t('Back online. Drawing the path you took while offline.'), 'ok');
       });
     });
     s.on('disconnect', (reason) => {
@@ -681,21 +699,21 @@ export function App() {
     s.on('friend', ({ username, counted }: FriendNews) => {
       setFriendNews((n) => n + 1);
       if (counted) lastFriend.current = username; // (your new count comes next, and is celebrated)
-      else if (username) say(`${username} joined your team!`, 'ok');
+      else if (username) say(t('{name} joined your team!', { name: username }), 'ok');
     });
     s.on('leaderboard', (l: Leaderboard) => setWorld(l));
     s.on('overview', () => cm.current?.refreshOverview());
     s.on('loopFilled', ({ filled }: { filled: number }) => {
-      if (!filled) return say('Your big loop is filled in. Everything inside was already your team’s.');
+      if (!filled) return say(t('Your big loop is filled in. Everything inside was already your team’s.'));
       setWalk((w) => ({ ...w, painted: w.painted + filled, loops: w.loops + 1 }));
-      say(`Your big loop is filled in: ${plural(filled, 'pixel')}!`, 'ok');
+      say(t('Your big loop is filled in: {pixels}!', { pixels: pixelsText(filled) }), 'ok');
     });
     return () => {
       s.close();
       socket.current = null;
       setConnected(false);
     };
-  }, [token, config]);
+  }, [token, config, language]);
 
   /**
    * Saves the trip in progress on this device, so it can carry on after a reload (see trip.ts). Not
@@ -783,9 +801,9 @@ export function App() {
       filled += d.filled ?? 0;
       filling += d.filling ?? 0;
     }
-    if (filling) say(`Big loop closed! Filling in about ${plural(filling, 'pixel')}…`, 'ok');
-    else if (filled) say(`Loop closed! ${plural(filled, 'pixel')} filled in.`, 'ok');
-    else if (loops) say('Loop closed. Everything inside was already your team’s.');
+    if (filling) say(t('Big loop closed! Filling in about {pixels}…', { pixels: pixelsText(filling) }), 'ok');
+    else if (filled) say(t('Loop closed! {pixels} filled in.', { pixels: pixelsText(filled) }), 'ok');
+    else if (loops) say(t('Loop closed. Everything inside was already your team’s.'));
   };
   const sendLocation = useCallback(
     (g: GeoState) =>
@@ -847,8 +865,8 @@ export function App() {
     send();
     // Keep the server's idea of where you are fresh (and, while drawing, the trail joined up when
     // standing still, so it doesn't start a new stretch).
-    const t = setInterval(send, 45_000);
-    return () => clearInterval(t);
+    const timer = setInterval(send, 45_000);
+    return () => clearInterval(timer);
   }, [connected, geoKey]);
 
   /** The refresh button: a fresh fix from the device, sent to the server, and the map follows. */
@@ -860,17 +878,17 @@ export function App() {
     if (g.status !== 'ok') {
       setRefreshing(false);
       if (g.status === 'denied') setPanel({ kind: 'location' });
-      else if (g.status === 'locating') say("Couldn't get a fresh location yet. Try again in a moment (it is quicker outdoors).", 'error');
-      else say('Location is unavailable on this device.', 'error');
+      else if (g.status === 'locating') say(t('Couldn’t get a fresh location yet. Try again in a moment (it is quicker outdoors).'), 'error');
+      else say(t('Location is unavailable on this device.'), 'error');
       return;
     }
     const r = await sendLocation(g);
     setRefreshing(false);
-    if (!r) return say('Reconnecting… try again in a moment.', 'error');
+    if (!r) return say(t('Reconnecting… try again in a moment.'), 'error');
     if (!r.ok) return say(r.reason, 'error');
     setFollow(true);
     cm.current?.flyTo(g.lng, g.lat);
-    say('Location updated.', 'ok');
+    say(t('Location updated.'), 'ok');
   };
 
   /** Location help's Try again: a fresh fix (which also asks again, where the browser still may). */
@@ -887,7 +905,7 @@ export function App() {
     setPanel(null);
     setFollow(true);
     cm.current?.flyTo(geo.lng, geo.lat);
-    say(live.current.drawing ? 'Location is on. Drawing where you go.' : 'Location is on. Tap Start drawing to draw where you go.', 'ok');
+    say(live.current.drawing ? t('Location is on. Drawing where you go.') : t('Location is on. Tap Start drawing to draw where you go.'), 'ok');
   }, [helpOpen, geo.status]);
   // Coming back from the phone's settings with the help open, look again.
   useEffect(() => {
@@ -921,7 +939,7 @@ export function App() {
       setFollow(false);
       const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
       cm.current?.flyTo(lng, lat);
-      setLandCard({ text: takenText(alert.taken), at: alert.at });
+      setLandCard({ text: takenText(alert.taken, t), at: alert.at });
     } catch (e) {
       flewHome.current = flew;
       say((e as Error).message, 'error');
@@ -1007,7 +1025,7 @@ export function App() {
       countDrawn(r.drawn, false, true);
       persistTrip();
       sayRecorded(r);
-      if (r.stopped) stopDrawing(stoppedText(r.stopped));
+      if (r.stopped) stopDrawing(t(STOPPED_TEXT[r.stopped]));
     }
     catchUp();
   };
@@ -1017,12 +1035,12 @@ export function App() {
     if (more || r.drawn.length) drainedAt.current = Date.now();
     const w = addSteps(NO_WALK, r.drawn);
     if (w.painted || w.meters) say(lockedWalkText(w, more), 'ok');
-    else if (more) say(BACKGROUND_WALK, 'ok');
+    else if (more) say(t('Drawing in where you went while paper.irl was in the background.'), 'ok');
   };
   useEffect(() => {
     if (!paused) return;
-    const t = setTimeout(() => setPaused(null), 15_000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setPaused(null), 15_000);
+    return () => clearTimeout(timer);
   }, [paused]);
 
   // ---- drawing ----
@@ -1062,7 +1080,7 @@ export function App() {
             setResumable(going);
           } else clearTrip();
           if (r.stopped) {
-            say(stoppedText(r.stopped));
+            say(t(STOPPED_TEXT[r.stopped]));
             setStoppedFirst(true);
           }
           offerNotice();
@@ -1097,12 +1115,12 @@ export function App() {
   // A trip cut off by a reload can be carried on for a while, then the offer goes.
   useEffect(() => {
     if (!resumable) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setResumable(null);
       clearTrip();
       stopRecording();
     }, Math.max(0, resumable.at + RESUME_MAX_MS - Date.now()));
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [resumable]);
   // (Only for the account that was drawing it.)
   useEffect(() => {
@@ -1118,7 +1136,7 @@ export function App() {
     if (!auto) askForCompass(); // iPhones ask first, and only from a tap
     if (!token) return setJoin('create');
     const s = socket.current;
-    if (!s?.connected) return say('Reconnecting… try again in a moment.', 'error');
+    if (!s?.connected) return say(t('Reconnecting… try again in a moment.'), 'error');
     if (geo.status === 'denied' || geo.status === 'unavailable') return setPanel({ kind: 'location' });
     if (!resume) {
       trip.current = Date.now();
@@ -1141,7 +1159,7 @@ export function App() {
         setDrawing(false);
         live.current.drawing = false;
         if (resume) setResumable(resume);
-        return say(err ? 'No answer from the server. Try again.' : r.ok ? '' : r.error, 'error');
+        return say(err ? t('No answer from the server. Try again.') : r.ok ? '' : r.error, 'error');
       }
       if (!live.current.drawing) return; // (stopped meanwhile)
       // In the app, drawing goes on while it's in the background (the phone locked, say).
@@ -1189,7 +1207,7 @@ export function App() {
       say(message);
       return offerNotice();
     }
-    if (!worthCard(walk)) say(walk.painted || walk.meters ? `Stopped drawing. You drew ${plural(walk.painted, 'pixel')} · ${howFar(walk)}.` : 'Stopped drawing.', 'ok');
+    if (!worthCard(walk)) say(walk.painted || walk.meters ? t('Stopped drawing. You drew {what}.', { what: drewText(walk) }) : t('Stopped drawing.'), 'ok');
     if (!walk.painted) return;
     // One question at a time: what they think of the game, or whether they want an alert or a friend.
     const rate = canAskForRating && ratingDue(walk);
@@ -1273,10 +1291,10 @@ export function App() {
     };
     setBoardState('loading');
     load();
-    const t = setInterval(load, 10_000);
+    const timer = setInterval(load, 10_000);
     return () => {
       ctrl.abort();
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [boardOpen, liveWorld, scope, period, areaKey, token, pickedId]);
   useEffect(() => {
@@ -1286,7 +1304,7 @@ export function App() {
   // Outlines already downloaded, by "scope:id" (they rarely change).
   const outlines = useRef(new Map<string, { outline: Outline; bbox: BBox }>());
   useEffect(() => {
-    if (areaScope === 'country' && !countries) loadCountries().then(setCountries, () => say("Couldn't load the country borders.", 'error'));
+    if (areaScope === 'country' && !countries) loadCountries().then(setCountries, () => say(t('Couldn’t load the country borders.'), 'error'));
   }, [areaScope, countries]);
   // The areas in view (and their team totals), reloaded when the map moves and every 15 s.
   useEffect(() => {
@@ -1397,10 +1415,10 @@ export function App() {
   const startReplay = async () => {
     const m = cm.current;
     if (!m) return;
-    if (zoom < LIVE_MIN_ZOOM - 1.5) return say('Zoom in closer to replay an area.');
+    if (zoom < LIVE_MIN_ZOOM - 1.5) return say(t('Zoom in closer to replay an area.'));
     try {
       const { edits, truncated } = await api.edits(m.visibleCells());
-      if (!edits.length) return say('Nothing has been drawn here yet.');
+      if (!edits.length) return say(t('Nothing has been drawn here yet.'));
       setPanel(null);
       setFollow(false);
       const plan = planReplay(edits);
@@ -1442,9 +1460,9 @@ export function App() {
     const m = cm.current;
     if (!m || replay || z < LIVE_MIN_ZOOM) return;
     const p = m.getPixel(cell.x, cell.y);
-    if (!getToken()) return say(p ? `Team ${TEAM_NAMES[p.team]}` : `Not drawn yet. ${viewOnly ? 'Get the app' : 'Sign up'} to draw it by going there.`);
-    if (!p) return say('Not drawn yet. Go here while drawing to make it yours.');
-    say(p.team === me?.team ? `Team ${TEAM_NAMES[p.team]} (your team)` : `Team ${TEAM_NAMES[p.team]}`);
+    if (p) return say(p.team === me?.team ? t('Team {team} (your team)', { team: t(TEAM_NAMES[p.team]) }) : teamText(p.team));
+    if (getToken()) say(t('Not drawn yet. Go here while drawing to make it yours.'));
+    else say(viewOnly ? t('Not drawn yet. Get the app to draw it by going there.') : t('Not drawn yet. Sign up to draw it by going there.'));
   }
 
   const goHome = () => {
@@ -1453,7 +1471,7 @@ export function App() {
       setFollow(true);
       cm.current.flyTo(geo.lng, geo.lat);
     } else if (geo.status === 'denied' || geo.status === 'unavailable') setPanel({ kind: 'location' });
-    else say(hereError || 'Still finding your location…');
+    else say(hereError || t('Still finding your location…'));
   };
 
   // ---- dev: simulated location ----
@@ -1478,14 +1496,14 @@ export function App() {
   let status: { text: string; action?: () => void } | null = null;
   if (token && config && !replay) {
     const help = () => setPanel({ kind: 'location' });
-    if (geo.status === 'denied') status = { text: 'Location is off. Tap to turn it on', action: help };
-    else if (geo.status === 'unavailable') status = { text: 'Can’t find your location. Tap for help', action: help };
-    else if (!connected && drawing) status = { text: 'No connection. Keep going: your route is saved and drawn in when you’re back online' };
-    else if (!connected) status = { text: 'Connecting…' };
-    else if (geo.status !== 'ok') status = { text: 'Finding your location…' };
+    if (geo.status === 'denied') status = { text: t('Location is off. Tap to turn it on'), action: help };
+    else if (geo.status === 'unavailable') status = { text: t('Can’t find your location. Tap for help'), action: help };
+    else if (!connected && drawing) status = { text: t('No connection. Keep going: your route is saved and drawn in when you’re back online') };
+    else if (!connected) status = { text: t('Connecting…') };
+    else if (geo.status !== 'ok') status = { text: t('Finding your location…') };
     else if (hereError) status = { text: devEnabled ? `${hereError} Try “Simulate location”.` : hereError };
     else if (drawing && note) status = { text: note };
-    else if (drawing && !follow) status = { text: 'Back to you', action: goHome };
+    else if (drawing && !follow) status = { text: t('Back to you'), action: goHome };
   }
   // A rough fix (Wi-Fi on a laptop) is worth knowing about, but not worth a banner.
   const roughFix = geo.status === 'ok' && !geo.simulated && geo.accuracy > 60 ? Math.round(geo.accuracy) : null;
@@ -1496,13 +1514,11 @@ export function App() {
     return (
       <div className="fatal">
         <Logo size={28} />
-        <p>This version of paper.irl is out of date.</p>
-        <p className="small muted">
-          Update it from the App Store to keep playing. Your account and everything you’ve drawn stay as they are.
-        </p>
+        <p>{t('This version of paper.irl is out of date.')}</p>
+        <p className="small muted">{t('Update it from the App Store to keep playing. Your account and everything you’ve drawn stay as they are.')}</p>
         {outdated.storeUrl && (
           <a className="primary update-link" href={outdated.storeUrl} target="_blank" rel="noopener">
-            Open the App Store
+            {t('Open the App Store')}
           </a>
         )}
       </div>
@@ -1513,11 +1529,11 @@ export function App() {
     return (
       <div className="fatal">
         <Logo size={28} />
-        <p>Connecting to the paper.irl server…</p>
+        <p>{t('Connecting to the paper.irl server…')}</p>
         <p className="small muted">
           {playedAtHome
             ? 'It may still be starting. Keep the paper.irl window open on the computer running the game.'
-            : 'Check that you’re online. Trying again…'}
+            : t('Check that you’re online. Trying again…')}
         </p>
       </div>
     );
@@ -1528,7 +1544,7 @@ export function App() {
       <div ref={mapEl} className="map" />
       {noMap && (
         <p className="no-map">
-          {isApp ? 'The map can’t be shown right now. Close paper.irl and open it again.' : 'This browser can’t show the map. Try another one, or a newer version of it.'}
+          {isApp ? t('The map can’t be shown right now. Close paper.irl and open it again.') : t('This browser can’t show the map. Try another one, or a newer version of it.')}
         </p>
       )}
 
@@ -1538,17 +1554,18 @@ export function App() {
           <span>paper.irl</span>
         </div>
         <div className="top-actions">
-          <button className="pill-btn" onClick={() => setPanel(boardOpen ? null : { kind: 'leaderboard' })} aria-label="Leaderboard">
+          <button className="pill-btn board-btn" onClick={() => setPanel(boardOpen ? null : { kind: 'leaderboard' })} aria-label={t('Leaderboard')}>
             <IconBoard />
-            <span className="hide-md">Leaderboard</span>
+            <span className="hide-md">{t('Leaderboard')}</span>
           </button>
+          {viewOnly && <LanguageLink />}
           {viewOnly ? (
             // (On a phone there's one at the bottom, unless a panel covers it.)
             <GetAppButton className={`pill-btn join-btn${panel ? '' : ' wide-only'}`} storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
           ) : (
             !token && (
               <button className="pill-btn join-btn" onClick={() => setJoin('create')}>
-                Sign up
+                {t('Sign up')}
               </button>
             )
           )}
@@ -1556,17 +1573,17 @@ export function App() {
             <button
               className="pill-btn me-chip"
               onClick={() => setPanel(panel?.kind === 'profile' && panel.username === me.username ? null : { kind: 'profile', username: me.username })}
-              aria-label="Your profile"
+              aria-label={t('Your profile')}
             >
               <span className="me-avatar-wrap">
                 <span className={`me-avatar ${me.team}`}>{me.username[0].toUpperCase()}</span>
-                <span className="me-level" title={`Level ${me.level}`} aria-label={`Level ${me.level}`}>{me.level}</span>
+                <span className="me-level" title={levelLine(me.level)} aria-label={levelLine(me.level)}>{me.level}</span>
               </span>
               {me.account && !me.account.hasPassword && !me.account.logins.length && (
-                <span className="nudge-dot" title="Set a password to play on your other devices" />
+                <span className="nudge-dot" title={t('Set a password to play on your other devices')} />
               )}
               <span className="me-name hide-md">{me.username}</span>
-              <span className="me-count" title="Pixels you hold">{me.owned.toLocaleString()}</span>
+              <span className="me-count" title={t('Pixels you hold')}>{num(me.owned)}</span>
             </button>
           )}
         </div>
@@ -1608,26 +1625,27 @@ export function App() {
           {!replay && (
             <div className="bottom-buttons">
               {pixelMeters !== null && zoom >= SCALE_MIN_ZOOM && (
-                <span className="scale-note" title={roughFix ? 'Your location is approximate. Phones with GPS are more precise.' : undefined}>
-                  1 pixel ≈ {pixelMeters} m{roughFix && <> · location ±{roughFix} m</>}
+                <span className="scale-note" title={roughFix ? t('Your location is approximate. Phones with GPS are more precise.') : undefined}>
+                  {t('1 pixel ≈ {m} m', { m: pixelMeters })}
+                  {roughFix && ` · ${t('location ±{m} m', { m: roughFix })}`}
                 </span>
               )}
-              <button className="icon-btn" onClick={startReplay} aria-label="Time-lapse" title="Time-lapse of this area">
+              <button className="icon-btn" onClick={startReplay} aria-label={t('Time-lapse')} title={t('Time-lapse of this area')}>
                 <IconReplay />
               </button>
               {token && (
                 <button
                   className={`icon-btn${refreshing ? ' spinning' : ''}`}
                   onClick={refreshLocation}
-                  aria-label="Refresh your location"
-                  title="Refresh your location"
+                  aria-label={t('Refresh your location')}
+                  title={t('Refresh your location')}
                   aria-busy={refreshing}
                 >
                   <IconRefresh />
                 </button>
               )}
               {token && (
-                <button className={`icon-btn locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label="Go to where you are" title="Go to where you are">
+                <button className={`icon-btn locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label={t('Go to where you are')} title={t('Go to where you are')}>
                   <IconLocate />
                 </button>
               )}
@@ -1638,7 +1656,7 @@ export function App() {
           <div className="replay-bar">
             <button
               className="icon-btn ghost"
-              aria-label={replay.playing ? 'Pause' : 'Play'}
+              aria-label={replay.playing ? t('Pause') : t('Play')}
               onClick={() =>
                 setReplay((r) => r && { ...r, playing: !r.playing, pos: !r.playing && r.pos >= r.plan.total ? 0 : r.pos })
               }
@@ -1651,27 +1669,27 @@ export function App() {
                 min={0}
                 max={Math.ceil(replay.plan.total)}
                 value={Math.round(replay.pos)}
-                aria-label="Time-lapse position"
+                aria-label={t('Time-lapse position')}
                 onChange={(e) => setReplay((r) => r && { ...r, pos: Number(e.target.value), playing: false })}
               />
               <div className="replay-meta">
-                <span>{replayEdit ? new Date(replayEdit[3]).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
+                <span>{replayEdit ? new Date(replayEdit[3]).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
                 <span>
-                  {replayCount.toLocaleString()} / {replay.plan.edits.length.toLocaleString()} edits{replay.truncated ? ' (latest only)' : ''}
+                  {t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
+                  {replay.truncated && ` ${t('(latest only)')}`}
                 </span>
               </div>
             </div>
-            <button className="icon-btn ghost" aria-label="Close time-lapse" onClick={stopReplay}>
+            <button className="icon-btn ghost" aria-label={t('Close time-lapse')} onClick={stopReplay}>
               <IconClose />
             </button>
           </div>
         ) : viewOnly ? (
           <div className="guest-bar view-only">
             <div className="guest-text">
-              <b>You’re watching the live map</b>
+              <b>{t('You’re watching the live map')}</b>
               <span className="muted">
-                Four teams are coloring in the real world. Zoom in on a glowing spot to see what’s been drawn, and get the app to
-                draw too.
+                {t('Four teams are coloring in the real world. Zoom in on a glowing spot to see what’s been drawn, and get the app to draw too.')}
               </span>
               {/* (Its room is kept until the numbers are in, so nothing moves.) */}
               <div style={world ? undefined : { visibility: 'hidden' }}>
@@ -1680,24 +1698,24 @@ export function App() {
             </div>
             <div className="guest-actions">
               <GetAppButton className="primary" storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
-              <a className="secondary" href="/support">
-                How to play
+              <a className="secondary" href={pageLink('/support')}>
+                {t('How to play')}
               </a>
             </div>
           </div>
         ) : !token ? (
           <div className="guest-bar">
             <div className="guest-text">
-              <b>You're looking around</b>
-              <span className="muted">Make a free account to join a team and color the map wherever you go.</span>
+              <b>{t('You’re looking around')}</b>
+              <span className="muted">{t('Make a free account to join a team and color the map wherever you go.')}</span>
               {world && <TeamScore teams={world.teams} />}
             </div>
             <div className="guest-actions">
               <button className="primary" onClick={() => setJoin('create')}>
-                Sign up
+                {t('Sign up')}
               </button>
               <button className="secondary" onClick={() => setJoin('login')}>
-                Log in
+                {t('Log in')}
               </button>
             </div>
           </div>
@@ -1707,15 +1725,21 @@ export function App() {
               <div className="keep-open resume" role="status">
                 <IconBell />
                 <span>
-                  <b>{landCard.text}</b>
-                  {landCard.at !== null && ` around here, ${awayText(Math.max(60, Math.round((Date.now() - landCard.at) / 1000)))} ago`}.
+                  {landCard.at === null ? (
+                    <b>{landCard.text}.</b>
+                  ) : (
+                    rich('<b>{what}</b> around here, {time} ago.', {
+                      what: landCard.text,
+                      time: awayText(Math.max(60, Math.round((Date.now() - landCard.at) / 1000))),
+                    })
+                  )}
                 </span>
                 {landCard.at === null && (
                   <button className="resume-btn" onClick={() => void showLostLand()}>
-                    Show me
+                    {t('Show me')}
                   </button>
                 )}
-                <button className="keep-open-close" onClick={() => setLandCard(null)} aria-label="Dismiss">
+                <button className="keep-open-close" onClick={() => setLandCard(null)} aria-label={t('Dismiss')}>
                   <IconClose />
                 </button>
               </div>
@@ -1724,17 +1748,17 @@ export function App() {
               <div className="keep-open resume" role="status">
                 {done.rows?.length !== 0 && <DrawingThumb rows={done.rows} team={done.team} />}
                 <span>
-                  <b>You drew {plural(walk.painted, 'pixel')}</b>
+                  <b>{t('You drew {pixels}', { pixels: pixelsText(walk.painted) })}</b>
                   <br />
                   {howFar(walk)}
                 </span>
                 {canShare && done.rows?.length !== 0 && (
                   <button className="resume-btn" disabled={!done.rows} onClick={() => void shareDrawing()}>
                     <IconShare />
-                    Share
+                    {t('Share')}
                   </button>
                 )}
-                <button className="keep-open-close" onClick={() => setDone(null)} aria-label="Dismiss">
+                <button className="keep-open-close" onClick={() => setDone(null)} aria-label={t('Dismiss')}>
                   <IconClose />
                 </button>
               </div>
@@ -1742,25 +1766,17 @@ export function App() {
             {!drawing && !done && !landCard && !resumable && offer && canOffer(offer) && (
               <div className="keep-open resume" role="status">
                 {offer === 'streak' ? <Flame lit size={22} /> : offer === 'friend' ? <IconFriends /> : <IconBell />}
-                {offer === 'land' ? (
-                  <span>
-                    <b>Get a notification</b> when another team takes your land?
-                  </span>
-                ) : offer === 'stopped' ? (
-                  <span>
-                    <b>Drawing stopped by itself.</b> Get a notification if that happens again?
-                  </span>
-                ) : offer === 'streak' ? (
-                  <span>
-                    <b>{streak.days} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?
-                  </span>
-                ) : (
-                  <span>
-                    <b>Play with a friend?</b> They join your team, and you both get {FRIEND_XP} XP.
-                  </span>
-                )}
+                <span>
+                  {offer === 'land'
+                    ? rich('<b>Get a notification</b> when another team takes your land?')
+                    : offer === 'stopped'
+                      ? rich('<b>Drawing stopped by itself.</b> Get a notification if that happens again?')
+                      : offer === 'streak'
+                        ? rich('<b>{n} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?', { n: streak.days })
+                        : rich('<b>Play with a friend?</b> They join your team, and you both get {xp} XP.', { xp: FRIEND_XP })}
+                </span>
                 <button className="resume-btn" disabled={alertsBusy} onClick={() => void (offer === 'friend' ? inviteFriend() : turnOnAlerts(offer))}>
-                  {offer === 'friend' ? 'Invite' : 'Turn on'}
+                  {offer === 'friend' ? t('Invite') : t('Turn on')}
                 </button>
                 <button
                   className="keep-open-close"
@@ -1769,7 +1785,7 @@ export function App() {
                     else alerts.decline(offer);
                     setOffer(null);
                   }}
-                  aria-label="Not now"
+                  aria-label={t('Not now')}
                 >
                   <IconClose />
                 </button>
@@ -1778,21 +1794,14 @@ export function App() {
             {!drawing && resumable && (
               <div className="keep-open resume" role="status">
                 <IconWalk />
-                <span>
-                  <b>Drawing stopped</b> {stoppedFirst ? '' : 'when paper.irl closed '}
-                  {awayText(Math.max(1, Math.round((Date.now() - resumable.at) / 1000)))} ago
-                  {resumable.walk.painted || resumable.walk.meters
-                    ? ` (${plural(resumable.walk.painted, 'pixel')} · ${formatDistance(resumable.walk.meters)} so far)`
-                    : ''}
-                  . Carry on with this trip?
-                </span>
+                <span>{resumeText(resumable, stoppedFirst)}</span>
                 <button className="resume-btn" onClick={() => startDrawing(resumable)}>
-                  Resume
+                  {t('Resume')}
                 </button>
                 <button
                   className="keep-open-close"
                   onClick={() => leaveTrip(resumable)}
-                  aria-label="Dismiss"
+                  aria-label={t('Dismiss')}
                 >
                   <IconClose />
                 </button>
@@ -1803,25 +1812,22 @@ export function App() {
                 <div key={paused.id} className="keep-open paused" role="alert">
                   <IconAlert />
                   <span>
-                    <b>Drawing paused</b> for {awayText(paused.seconds)} while paper.irl was in the background. Keep it
-                    open to draw your whole route.
+                    {rich('<b>Drawing paused</b> for {time} while paper.irl was in the background. Keep it open to draw your whole route.', {
+                      time: awayText(paused.seconds),
+                    })}
                   </span>
-                  <button className="keep-open-close" onClick={() => setPaused(null)} aria-label="Dismiss">
+                  <button className="keep-open-close" onClick={() => setPaused(null)} aria-label={t('Dismiss')}>
                     <IconClose />
                   </button>
                 </div>
               ) : (
                 <div className="keep-open" role="note">
                   {inBackground ? <IconWalk /> : <IconAlert />}
-                  {inBackground ? (
-                    <span>
-                      <b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.
-                    </span>
-                  ) : (
-                    <span>
-                      <b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.
-                    </span>
-                  )}
+                  <span>
+                    {inBackground
+                      ? rich('<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.')
+                      : rich('<b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
+                  </span>
                 </div>
               ))}
             <div className={`draw-bar${drawing ? ' on' : ''}`}>
@@ -1830,17 +1836,15 @@ export function App() {
                   <span className="draw-team">
                     <TeamChip team={me.team} />
                     {drawing ? (
-                      <span>
-                        <b>Drawing</b> · Team {TEAM_NAMES[me.team]}
-                      </span>
+                      <span>{rich('<b>Drawing</b> · Team {team}', { team: t(TEAM_NAMES[me.team]) })}</span>
                     ) : (
-                      <b>Team {TEAM_NAMES[me.team]}</b>
+                      <b>{teamText(me.team)}</b>
                     )}
                     {streak.days > 0 && (
                       <button
                         className={`streak-chip${streak.done ? ' on' : ''}`}
                         onClick={() => setPanel({ kind: 'profile', username: me.username })}
-                        aria-label={`${streak.days}-day streak${streak.done ? '' : '. Draw today to keep it going'}`}
+                        aria-label={streak.done ? t('{n}-day streak', { n: streak.days }) : t('{n}-day streak. Draw today to keep it going', { n: streak.days })}
                       >
                         <Flame lit={streak.done} />
                         {streak.days}
@@ -1848,15 +1852,15 @@ export function App() {
                     )}
                   </span>
                 ) : (
-                  <span className="muted">Loading…</span>
+                  <span className="muted">{t('Loading…')}</span>
                 )}
                 {drawing ? (
                   <span className="draw-stats" aria-live="polite">
-                    <b>{plural(walk.painted, 'pixel')}</b> · <b>{formatDistance(walk.meters)}</b>
+                    <b>{pixelsText(walk.painted)}</b> · <b>{distanceText(walk.meters)}</b>
                     {walk.loops > 0 && (
                       <>
                         {' '}
-                        · <b>{plural(walk.loops, 'loop')}</b>
+                        · <b>{loopsText(walk.loops)}</b>
                       </>
                     )}
                   </span>
@@ -1867,12 +1871,12 @@ export function App() {
               {drawing ? (
                 <button className="draw-btn stop" onClick={() => stopDrawing()}>
                   <IconStop />
-                  Stop
+                  {t('Stop')}
                 </button>
               ) : (
                 <button className={`draw-btn start ${me?.team ?? ''}`} onClick={() => startDrawing()} disabled={!me}>
                   <IconWalk />
-                  Start drawing
+                  {t('Start drawing')}
                 </button>
               )}
             </div>
@@ -1902,14 +1906,20 @@ export function App() {
           picked={!!pickedId}
           onBackToMine={() => setPicked(null)}
           onShowOnMap={() => scope !== 'world' && void showArea(scope, shownBoard?.area)}
-          mapNote={areaData?.scope === scope && areaData.zoomIn ? `Zoom in to see ${scope === 'hood' ? 'neighbourhood' : 'city'} borders.` : null}
+          mapNote={
+            areaData?.scope === scope && areaData.zoomIn
+              ? scope === 'hood'
+                ? t('Zoom in to see neighborhood borders.')
+                : t('Zoom in to see city borders.')
+              : null
+          }
           mapStatus={
             scope !== 'hood' || areaData?.scope !== 'hood' || areaData.zoomIn
               ? null
               : areaData.pending
-                ? 'Loading the neighbourhoods here… The first look at a new place can take a minute or two.'
+                ? t('Loading the neighborhoods here… The first look at a new place can take a minute or two.')
                 : areaData.failed
-                  ? "Some neighbourhoods here couldn't be loaded yet: the free map server is busy. Trying again soon."
+                  ? t('Some neighborhoods here couldn’t be loaded yet: the free map server is busy. Trying again soon.')
                   : null
           }
           me={me}
@@ -1934,7 +1944,7 @@ export function App() {
           onSignOut={signOut}
           onDeleted={() => {
             signOut();
-            say('Your account was deleted.', 'ok');
+            say(t('Your account was deleted.'), 'ok');
           }}
           config={config}
           friendNews={friendNews}
@@ -1973,7 +1983,7 @@ export function App() {
             setToken(r.token);
             setTok(r.token);
             setJoin(null);
-            say(`Password changed. You're logged in as ${r.username}.`, 'ok');
+            say(t('Password changed. You’re logged in as {name}.', { name: r.username }), 'ok');
           }}
         />
       )}

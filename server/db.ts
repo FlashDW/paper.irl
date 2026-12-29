@@ -43,6 +43,7 @@ import {
 } from './blocks.js';
 import { PLACE_TILE_LEVEL } from './places.js';
 import type { AlertKind, LandAlert } from '../shared/alerts.js';
+import type { Lang } from '../shared/i18n.js';
 import type { Streak } from '../shared/streak.js';
 
 export interface Player {
@@ -255,11 +256,12 @@ const SCHEMA = `
     value INTEGER NOT NULL
   ) WITHOUT ROWID;
   -- A player's email address, once they have confirmed it (by a link sent to it): for logging in
-  -- with it and resetting a forgotten password.
+  -- with it and resetting a forgotten password. 'lang': the language to write to it in.
   CREATE TABLE IF NOT EXISTS emails (
     player_id    INTEGER PRIMARY KEY REFERENCES players(id),
     email        TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    confirmed_at INTEGER NOT NULL
+    confirmed_at INTEGER NOT NULL,
+    lang         TEXT NOT NULL DEFAULT 'en'
   );
   -- Signing in with Google or Apple: which account each of their accounts opens ('subject': the
   -- provider's id for it).
@@ -331,15 +333,16 @@ const SCHEMA = `
     stopped_at INTEGER
   );
   -- iPhones that get alerts: the address Apple gave the phone ('device'), its time zone (for none at
-  -- night), what it wants them about ('kinds': see shared/alerts.ts, separated by spaces), and the
-  -- login on it (as in sessions), which it goes with: once logged out, no more alerts.
+  -- night) and language, what it wants them about ('kinds': see shared/alerts.ts, separated by spaces),
+  -- and the login on it (as in sessions), which it goes with: once logged out, no more alerts.
   CREATE TABLE IF NOT EXISTS push_devices (
     session    TEXT PRIMARY KEY,
     device     TEXT NOT NULL UNIQUE,
     player_id  INTEGER NOT NULL REFERENCES players(id),
     zone       TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    kinds      TEXT NOT NULL DEFAULT 'land'
+    kinds      TEXT NOT NULL DEFAULT 'land',
+    lang       TEXT NOT NULL DEFAULT 'en'
   ) WITHOUT ROWID;
   CREATE TRIGGER IF NOT EXISTS push_devices_logout AFTER DELETE ON sessions
     BEGIN DELETE FROM push_devices WHERE session = OLD.token; END;
@@ -547,9 +550,10 @@ export class Store {
       clearWeek: p('DELETE FROM week_start'),
       startWeek: p('INSERT INTO week_start (player_id, painted) SELECT id, ? FROM players WHERE id = ?'),
       emailOf: p('SELECT email FROM emails WHERE player_id = ?'),
-      playerByEmail: p('SELECT pl.id, pl.username, pl.team FROM emails e JOIN players pl ON pl.id = e.player_id WHERE e.email = ?'),
-      setEmail: p(`INSERT INTO emails (player_id, email, confirmed_at) VALUES (?, ?, ?)
-                   ON CONFLICT (player_id) DO UPDATE SET email = excluded.email, confirmed_at = excluded.confirmed_at`),
+      playerByEmail: p('SELECT pl.id, pl.username, pl.team, e.lang FROM emails e JOIN players pl ON pl.id = e.player_id WHERE e.email = ?'),
+      setEmail: p(`INSERT INTO emails (player_id, email, confirmed_at, lang) VALUES (?, ?, ?, ?)
+                   ON CONFLICT (player_id) DO UPDATE SET email = excluded.email, confirmed_at = excluded.confirmed_at, lang = excluded.lang`),
+      emailLang: p('UPDATE emails SET lang = ?1 WHERE player_id = ?2 AND lang <> ?1'),
       removeEmail: p('DELETE FROM emails WHERE player_id = ?'),
       loginsOf: p('SELECT provider FROM logins WHERE player_id = ? ORDER BY provider'),
       playerByLogin: p('SELECT pl.id, pl.username, pl.team FROM logins l JOIN players pl ON pl.id = l.player_id WHERE l.provider = ? AND l.subject = ?'),
@@ -568,7 +572,7 @@ export class Store {
                        ORDER BY created_at DESC LIMIT 1`),
       newsReaders: p(`SELECT COUNT(*) AS n FROM emails e LEFT JOIN news_links l ON l.player_id = e.player_id
                       WHERE l.stopped_at IS NULL`),
-      nextNewsReader: p(`SELECT pl.id, pl.username, pl.team, e.email FROM emails e JOIN players pl ON pl.id = e.player_id
+      nextNewsReader: p(`SELECT pl.id, pl.username, pl.team, e.email, e.lang FROM emails e JOIN players pl ON pl.id = e.player_id
                          LEFT JOIN news_links l ON l.player_id = e.player_id
                          WHERE e.player_id > ? AND e.player_id <= ? AND l.stopped_at IS NULL ORDER BY e.player_id LIMIT 1`),
       addNewsLink: p('INSERT INTO news_links (player_id, token) VALUES (?, ?) ON CONFLICT (player_id) DO NOTHING'),
@@ -587,8 +591,9 @@ export class Store {
       playersAfter: p('SELECT id, username, team FROM players WHERE id > ? ORDER BY id'),
       newestPlayers: p(`SELECT pl.username, pl.team, COALESCE(o.owned, 0) AS owned, pl.created_at AS joined
                         FROM players pl LEFT JOIN ownership o ON o.player_id = pl.id ORDER BY pl.id DESC LIMIT ?`),
-      addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at, kinds) VALUES (?, ?, ?, ?, ?, ?)'),
-      devices: p("SELECT device, zone FROM push_devices WHERE player_id = ? AND ' ' || kinds || ' ' LIKE ? ORDER BY created_at DESC"),
+      addDevice: p('INSERT OR REPLACE INTO push_devices (session, device, player_id, zone, created_at, kinds, lang) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+      deviceLang: p('UPDATE push_devices SET lang = ?1 WHERE session = ?2 AND lang <> ?1'),
+      devices: p("SELECT device, zone, lang FROM push_devices WHERE player_id = ? AND ' ' || kinds || ' ' LIKE ? ORDER BY created_at DESC"),
       dropDevice: p('DELETE FROM push_devices WHERE device = ?'),
       dropSessionDevice: p('DELETE FROM push_devices WHERE session = ?'),
       sessionDevice: p('SELECT device FROM push_devices WHERE session = ?'),
@@ -755,8 +760,11 @@ export class Store {
       const noStreaks = !hasTable('streaks');
       this.db.exec(SCHEMA + INDEXES);
       if (noStreaks) this.db.exec(STREAKS_FROM_DAYS);
-      const kinds = (this.db.prepare('PRAGMA table_info(push_devices)').all() as { name: string }[]).some((c) => c.name === 'kinds');
-      if (!kinds) this.db.exec("ALTER TABLE push_devices ADD COLUMN kinds TEXT NOT NULL DEFAULT 'land'");
+      // (Added since these tables were made, which an earlier version of the server doesn't mind.)
+      for (const [table, column, otherwise] of [['push_devices', 'kinds', 'land'], ['push_devices', 'lang', 'en'], ['emails', 'lang', 'en']]) {
+        const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+        if (!columns.some((c) => c.name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT '${otherwise}'`);
+      }
       if (version === 4 && hasTable('pixels')) {
         this.q = this.prepareQueries();
         this.convertPixels();
@@ -1171,16 +1179,22 @@ export class Store {
   }
 
   /** The player with this confirmed email address (any letter case). */
-  playerByEmail(email: string): Player | undefined {
-    return this.q.playerByEmail.get(email) as Player | undefined;
+  playerByEmail(email: string): (Player & { lang: Lang }) | undefined {
+    return this.q.playerByEmail.get(email) as (Player & { lang: Lang }) | undefined;
   }
 
-  /** Sets the player's confirmed email (false if another player has it). */
-  setEmail(playerId: number, email: string): boolean {
+  /** Sets the player's confirmed email (false if another player has it), and the language to write to it in. */
+  setEmail(playerId: number, email: string, lang: Lang = 'en'): boolean {
     const owner = this.playerByEmail(email);
     if (owner && owner.id !== playerId) return false;
-    this.q.setEmail.run(playerId, email, Date.now());
+    this.q.setEmail.run(playerId, email, Date.now(), lang);
     return true;
+  }
+
+  /** The language a player has the game in now (on this login's phone): news by email and alerts there come in it too. */
+  speaks(playerId: number, token: string, lang: Lang) {
+    this.q.emailLang.run(lang, playerId);
+    this.q.deviceLang.run(lang, hashToken(token));
   }
 
   removeEmail(playerId: number) {
@@ -1196,7 +1210,7 @@ export class Store {
 
   /** The first of them after player number `after`, up to `upTo`. */
   nextNewsReader(after: number, upTo: number) {
-    return this.q.nextNewsReader.get(after, upTo) as { id: number; username: string; team: Team; email: string } | undefined;
+    return this.q.nextNewsReader.get(after, upTo) as { id: number; username: string; team: Team; email: string; lang: Lang } | undefined;
   }
 
   /** The secret in the link that stops a player's news. */
@@ -1283,16 +1297,16 @@ export class Store {
 
   // ---------- alerts (see server/alerts.ts) ----------
   /**
-   * This login's phone gets alerts about `kinds` (and nothing else) from now on, at this address from
-   * Apple (which one login has at a time).
+   * This login's phone gets alerts about `kinds` (and nothing else) from now on, in this language, at
+   * this address from Apple (which one login has at a time).
    */
-  addPushDevice(token: string, device: string, playerId: number, zone: string, kinds: AlertKind[] = ['land']) {
-    this.q.addDevice.run(hashToken(token), device, playerId, zone, Date.now(), kinds.join(' '));
+  addPushDevice(token: string, device: string, playerId: number, zone: string, kinds: AlertKind[] = ['land'], lang: Lang = 'en') {
+    this.q.addDevice.run(hashToken(token), device, playerId, zone, Date.now(), kinds.join(' '), lang);
   }
 
   /** A player's phones that want alerts of a kind, the newest first. */
   pushDevices(playerId: number, kind: AlertKind = 'land') {
-    return this.q.devices.all(playerId, `% ${kind} %`) as { device: string; zone: string }[];
+    return this.q.devices.all(playerId, `% ${kind} %`) as { device: string; zone: string; lang: Lang }[];
   }
 
   hasPushDevice(playerId: number, kind: AlertKind = 'land'): boolean {

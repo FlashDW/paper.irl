@@ -1,5 +1,6 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import type { LoginProvider } from './db.js';
+import type { PlainKey } from './lang.js';
 
 /**
  * Signing in with Google or Apple. The browser (or the iPhone app) gets a signed ID token from
@@ -49,7 +50,12 @@ const fetchKeys: FetchKeys = async (url) => {
   return (await r.json()) as { keys: Jwk[] };
 };
 
-export class SignInError extends Error {}
+/** `why`: what to tell whoever is signing in. */
+export class SignInError extends Error {
+  constructor(readonly why: PlainKey) {
+    super(why);
+  }
+}
 
 const part = (s: string) => JSON.parse(Buffer.from(s, 'base64url').toString('utf8')) as Record<string, unknown>;
 
@@ -106,7 +112,7 @@ export class IdTokens {
   /** The account an ID token is for; throws SignInError if it isn't genuine, for this game, or valid. */
   async verify(provider: LoginProvider, token: unknown): Promise<Identity> {
     const ours = this.clientIds[provider];
-    if (!ours.length) throw new SignInError(`Signing in with ${provider === 'google' ? 'Google' : 'Apple'} is not set up here.`);
+    if (!ours.length) throw new SignInError('That sign-in is not set up here.');
     if (typeof token !== 'string' || token.length > 8192) throw new SignInError('That sign-in is not valid.');
     const [h, p, sig] = token.split('.');
     let header: Record<string, unknown>, claims: Record<string, unknown>;

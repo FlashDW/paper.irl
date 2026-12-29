@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AuthResult } from '../../shared/protocol';
 import { api } from './api';
 import { IconClose, Logo } from './icons';
+import { t } from './lang';
 
 /** A link from one of the game's emails: set a new password, or confirm an email address. */
 export type EmailLink = { kind: 'reset' | 'confirm'; link: string };
@@ -50,30 +51,30 @@ export function ResetPassword({ link, onDone, onClose }: { link: string; onDone:
   };
   return (
     <div className="modal-backdrop">
-      <form className="modal" onSubmit={submit} aria-label="Set a new password">
-        <button type="button" className="icon-btn ghost modal-close" onClick={onClose} aria-label="Close">
+      <form className="modal" onSubmit={submit} aria-label={t('Set a new password')}>
+        <button type="button" className="icon-btn ghost modal-close" onClick={onClose} aria-label={t('Close')}>
           <IconClose />
         </button>
         <div className="brand big">
           <Logo size={28} />
           <span>paper.irl</span>
         </div>
-        <h2 className="modal-title">Set a new password</h2>
-        <p className="lead">You'll be logged in here, and logged out on your other devices until you log in again with it.</p>
+        <h2 className="modal-title">{t('Set a new password')}</h2>
+        <p className="lead">{t('You’ll be logged in here, and logged out on your other devices until you log in again with it.')}</p>
         <label className="field">
-          <span>New password</span>
+          <span>{t('New password')}</span>
           <input
             autoFocus
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            placeholder={t('At least 6 characters')}
             autoComplete="new-password"
           />
         </label>
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy || password.length < 6}>
-          {busy ? 'Saving…' : 'Save and log in'}
+          {busy ? t('Saving…') : t('Save and log in')}
         </button>
       </form>
     </div>

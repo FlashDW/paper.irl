@@ -13,7 +13,7 @@ import {
   parseRecorded,
   parseTrip,
   STOPPED_NOTICE,
-  stoppedText,
+  STOPPED_TEXT,
   type Fix,
   type SavedTrip,
 } from '../client/src/trip.js';
@@ -79,7 +79,7 @@ test("the app's recording is read back as fixes for its trip, leaving out anythi
   assert.deepEqual(parseRecorded({ trip: 5, recording: false, stopped: 'still', fixes: [] }), { trip: 5, recording: false, stopped: 'still', ...none });
   assert.deepEqual(parseRecorded({ trip: 5, stopped: 'bored' }), { trip: 5, recording: false, ...none });
   assert.deepEqual(parseRecorded(null), { trip: 0, recording: false, ...none });
-  for (const reason of ['still', 'time', 'full', 'denied'] as const) assert.match(stoppedText(reason), /^Drawing stopped/);
+  for (const reason of ['still', 'time', 'full', 'denied'] as const) assert.match(STOPPED_TEXT[reason], /^Drawing stopped/);
 });
 
 test('a notification for every way drawing can stop by itself, short enough to be read whole on a locked phone', () => {

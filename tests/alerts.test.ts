@@ -12,6 +12,7 @@ import { JoinAlerts, LandAlerts, StreakAlerts } from '../server/alerts.js';
 import { APP_BUNDLE_ID, readAppleKey } from '../server/apple.js';
 import { createApp, OWNER } from '../server/app.js';
 import { Store } from '../server/db.js';
+import { WORDS } from '../server/lang.js';
 import { dayBySun, knownZone, timeIn } from '../server/zones.js';
 import { ApplePush, type PushNote, type PushResult } from '../server/push.js';
 import { joinedText, takenText } from '../shared/alerts.js';
@@ -24,9 +25,9 @@ const phone = (n: number) => String(n).padStart(64, 'a');
 const row = (y: number, n: number, x = 1000): Cell[] => Array.from({ length: n }, (_, i) => ({ x: x + i, y }));
 
 test('the wording: who took how much, the most first', () => {
-  assert.equal(takenText({ red: 312 }), 'Red took 312 of your pixels');
-  assert.equal(takenText({ red: 10, blue: 1200 }), 'Blue and Red took 1,210 of your pixels');
-  assert.equal(takenText({ red: 3, blue: 2, yellow: 5 }), 'Yellow, Red and Blue took 10 of your pixels');
+  assert.equal(takenText({ red: 312 }, WORDS.en), 'Red took 312 of your pixels');
+  assert.equal(takenText({ red: 10, blue: 1200 }, WORDS.en), 'Blue and Red took 1,210 of your pixels');
+  assert.equal(takenText({ red: 3, blue: 2, yellow: 5 }, WORDS.en), 'Yellow, Red and Blue took 10 of your pixels');
 });
 
 // ---------- when they are sent ----------

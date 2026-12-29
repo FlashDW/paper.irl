@@ -4,20 +4,24 @@
  * Served by the server like the privacy policy (see privacy.ts).
  */
 import { esc } from './html.js';
-import { articlePage, type Site } from './pages.js';
+import { articlePage, type Article } from './pages.js';
+import type { Site } from './site.js';
+import { termsInSpanish } from './terms.es.js';
 
-const UPDATED = 'December 28, 2026';
+const UPDATED = '2026-12-28';
 
+/** `contact`: the address for questions (missing: there is none). */
 export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
-  const reach = contact
-    ? `email <a href="mailto:${esc(contact)}">${esc(contact)}</a>`
-    : 'contact the person who runs this game';
-  return articlePage(
-    { ...site, title: 'Terms of use · paper.irl', about: 'The rules of paper.irl: staying safe, playing fair, and being kind.', path: '/terms' },
-    `<h1>Terms of use</h1>
-<p class="updated">Last updated ${UPDATED}</p>
+  const link = contact && `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
+  return articlePage(site, '/terms', site.t.lang === 'es' ? termsInSpanish(link) : terms(link), UPDATED);
+}
 
-<p>paper.irl is a game played outdoors: you color the map for your team by walking, running or
+/** (Its Spanish is in terms.es.ts: change both.) */
+function terms(contact?: string): Article {
+  return {
+    title: 'Terms of use',
+    about: 'The rules of paper.irl: staying safe, playing fair, and being kind.',
+    body: `<p>paper.irl is a game played outdoors: you color the map for your team by walking, running or
 riding with the game open. By making an account you agree to these rules. If you don't, please
 don't make an account.</p>
 
@@ -59,10 +63,10 @@ the map may be cleared, for example after testing. To the extent the law allows,
 run paper.irl are not liable for any loss or harm from using it.</p>
 
 <h2>Contact</h2>
-<p>Questions, or something to report that the game doesn't cover? ${reach}.</p>
+<p>Questions, or something to report that the game doesn't cover? ${contact ? `Email ${contact}` : 'Contact the person who runs this game'}.</p>
 
 <h2>Changes</h2>
 <p>If these terms change, this page is updated and the date at the top changes with it. Playing
 after a change means you accept the new terms.</p>`,
-  );
+  };
 }

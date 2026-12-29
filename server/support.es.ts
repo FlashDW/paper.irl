@@ -1,0 +1,101 @@
+import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
+import type { Article } from './pages.js';
+import type { SupportFacts } from './support.js';
+
+/** The help page in Spanish: what support.ts says, part by part (tests/languages.test.ts compares the two). */
+export function supportInSpanish({ contact, email, store, join }: SupportFacts): Article {
+  const forgot = email
+    ? `Si tu cuenta tiene un correo confirmado, usa “¿Olvidaste tu contraseña?” en la pantalla de
+    inicio de sesión. Si no, escríbenos (abajo): cuando esté claro que la cuenta es tuya, recibirás un enlace
+    para crear una contraseña nueva.`
+    : `Si entraste con Google o Apple, o los conectaste, inicia sesión así y crea una contraseña
+    nueva en tu perfil. Si no, escríbenos (abajo): cuando esté claro que la cuenta es tuya, recibirás un
+    enlace para crear una contraseña nueva.`;
+  const app = store
+    ? `
+<p>paper.irl es una app gratis para iPhone: <a href="${store}">descárgala en el App Store</a>.</p>`
+    : '';
+  const page = join
+    ? ` También tienes una página propia para
+compartir: <strong>${join}</strong> y tu nombre de usuario.`
+    : '';
+  return {
+    title: 'Ayuda',
+    about: 'Cómo se juega a paper.irl, y respuestas sobre tu ubicación, tu cuenta y los demás jugadores.',
+    body: `<h2>Cómo se juega</h2>
+<p>Estás en uno de los cuatro equipos. Toca <strong>Dibujar</strong> y camina, corre o viaja (si conduce otra
+persona): por donde pasas se dibuja en el mapa con el color de tu equipo. Vuelve a tu propio rastro para cerrar
+un circuito, y todo lo que quede dentro pasa a ser de tu equipo. Puedes bloquear el teléfono y guardarlo
+mientras te mueves (mira abajo).</p>${app}
+
+<h2>Dibujar con el teléfono bloqueado</h2>
+<p>El dibujo sigue cuando bloqueas el teléfono o cambias a otra app, hasta que tocas <strong>Detener</strong>.
+Mientras tanto, tu iPhone muestra que paper.irl está usando tu ubicación (una burbuja azul o una flecha en la
+parte de arriba de la pantalla). Tu rastro se dibuja sobre la marcha, más o menos cada 10 segundos, y los demás
+jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras paper.irl de
+nuevo; al volver a la app, la barra cuenta lo que dibujaste mientras tanto. Se detiene solo tras una hora sin
+moverte o tras 10 horas, y también si cierras paper.irl en el selector de apps. Desde la versión 1.3, una
+notificación te avisa cuando pasa: tiene su interruptor en tu perfil. Basta con permitir la ubicación
+<strong>Al usar la app</strong>.</p>
+
+<h2>Rachas</h2>
+<p>Dibuja varios días seguidos y la llama que está junto a tu equipo los cuenta. Un día cuenta en cuanto
+dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a
+medianoche, según la hora del lugar donde estés. En tu perfil puedes activar un recordatorio para el final del
+día en que tu racha esté por terminar.</p>
+
+<h2>Jugar con amigos</h2>
+<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Al crear su cuenta en la
+app, esa persona toca “¿Alguien te invitó?” y escribe tu nombre de usuario: entra en tu equipo, y cuando haya
+dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
+perfil mientras no empiece a dibujar.</p>
+
+<h2>Compartir lo que dibujaste</h2>
+<p>Después de tocar <strong>Detener</strong>, una tarjeta muestra lo que dibujaste. Toca
+<strong>Compartir</strong> para enviar una imagen, o guárdala en tus fotos. Tiene la forma, tu nombre de usuario
+y cuánto dibujaste, sin mapa ni nombres de lugares. Aun así, alguien que conozca bien la zona podría reconocer
+la forma, así que piénsalo dos veces antes de publicar una que empiece en la puerta de tu casa.</p>
+
+<h2>Distinguir los colores de los equipos</h2>
+<p>Desde la versión 1.4, hay un <strong>Modo para daltonismo</strong> en tu perfil, en Pantalla. Usa colores más
+fáciles de distinguir y además le da a cada equipo una figura, en las listas y en el mapa: un triángulo para el
+Rojo, un cuadrado para el Azul, un círculo para el Verde y un rombo para el Amarillo. Está activado desde el
+principio si tu iPhone tiene activada la opción Diferenciar sin color. En el sitio web, el interruptor está al
+final de la clasificación.</p>
+
+<h2>Idioma</h2>
+<p>Desde la versión 1.4, paper.irl está en inglés y en español. Usa el idioma de tu iPhone, y puedes elegir otro
+en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
+
+<h2>Mi ubicación no funciona</h2>
+<ul>
+  <li>Configuración → Privacidad y seguridad → Localización: activada.</li>
+  <li>Configuración → Apps → paper.irl → Ubicación (en versiones anteriores de iOS, Configuración → paper.irl →
+    Ubicación): <strong>Al usar la app</strong>, con <strong>Ubicación precisa</strong> activada.</li>
+  <li>Sal al aire libre o acércate a una ventana: en interiores, tu posición puede tener mucho error.</li>
+</ul>
+<p>Cuando el juego no te encuentre, toca su mensaje sobre la ubicación para ver la ayuda paso a paso.</p>
+
+<h2>Mi cuenta</h2>
+<ul>
+  <li><strong>¿Olvidaste tu contraseña?</strong> ${forgot}</li>
+  <li><strong>Cambiar tu nombre de usuario:</strong> desde la versión 1.3 de la app, abre tu perfil y toca
+    “Cambiar nombre de usuario” debajo de tu nombre. Puedes hacerlo dos veces al día, y elegir cualquier nombre
+    que no tenga otro jugador. El anterior no se te reserva: alguien más puede tomarlo. Mientras nadie lo haga,
+    todavía puedes iniciar sesión con él, y las invitaciones que enviaste con él siguen funcionando. Si quien
+    administra el juego te puso un nombre sencillo porque el tuyo incumplía las
+    <a href="/terms">reglas</a>, no puedes cambiarlo tú; escríbenos (abajo).</li>
+  <li><strong>Eliminar tu cuenta:</strong> abre tu perfil y toca “Eliminar cuenta…” al final. Tu cuenta y todo
+    lo que dibujó se eliminan al momento.</li>
+</ul>
+
+<h2>Alguien es ofensivo</h2>
+<p>Toca su nombre en una clasificación para abrir su perfil. Ahí puedes <strong>reportar</strong> la cuenta (los
+reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre.</p>
+
+<h2>Contacto</h2>
+<p>${
+      contact ? `Escribe a ${contact} y di de qué nombre de usuario se trata.` : 'Ponte en contacto con quien administra este juego y di de qué nombre de usuario se trata.'
+    }</p>`,
+  };
+}
