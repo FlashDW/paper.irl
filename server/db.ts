@@ -568,7 +568,7 @@ export class Store {
                        ORDER BY created_at DESC LIMIT 1`),
       newsReaders: p(`SELECT COUNT(*) AS n FROM emails e LEFT JOIN news_links l ON l.player_id = e.player_id
                       WHERE l.stopped_at IS NULL`),
-      nextNewsReader: p(`SELECT pl.id, pl.username, e.email FROM emails e JOIN players pl ON pl.id = e.player_id
+      nextNewsReader: p(`SELECT pl.id, pl.username, pl.team, e.email FROM emails e JOIN players pl ON pl.id = e.player_id
                          LEFT JOIN news_links l ON l.player_id = e.player_id
                          WHERE e.player_id > ? AND e.player_id <= ? AND l.stopped_at IS NULL ORDER BY e.player_id LIMIT 1`),
       addNewsLink: p('INSERT INTO news_links (player_id, token) VALUES (?, ?) ON CONFLICT (player_id) DO NOTHING'),
@@ -1196,7 +1196,7 @@ export class Store {
 
   /** The first of them after player number `after`, up to `upTo`. */
   nextNewsReader(after: number, upTo: number) {
-    return this.q.nextNewsReader.get(after, upTo) as { id: number; username: string; email: string } | undefined;
+    return this.q.nextNewsReader.get(after, upTo) as { id: number; username: string; team: Team; email: string } | undefined;
   }
 
   /** The secret in the link that stops a player's news. */

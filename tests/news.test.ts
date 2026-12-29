@@ -1,13 +1,14 @@
 import { after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, type AppOptions } from '../server/app.js';
 import { Store } from '../server/db.js';
 import { resendMailer, type Mail } from '../server/mail.js';
 import { NEWS, type News } from '../server/news.js';
-import { NewsMail, type NewsTimings } from '../server/newsMail.js';
+import { newsMail, NewsMail, PICTURES, SQUARES, type NewsTimings, type Square } from '../server/newsMail.js';
+import { SITE_FILES } from '../server/site.js';
 
 // News for all players, by email: who gets it, once each, and how they stop it.
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-news-'));
@@ -21,10 +22,21 @@ const news = (more: Partial<News> = {}): News => ({
   to: 'everyone',
   until: '2027-01-10',
   subject: 'paper.irl 9 is out',
-  body: ['A new version is on the App Store:', ['Draw <faster>', 'Fill bigger loops'], 'See you outside!'],
+  preview: 'Bigger & faster.',
+  title: 'What’s new in 9',
+  intro: 'a new version is on the App Store.',
+  body: [
+    [
+      { square: 'name', title: 'Draw <faster>', text: 'Twice as fast.' },
+      { square: 'bell', title: 'Bigger loops', text: 'As big as you like.' },
+    ],
+    'See you outside!',
+  ],
   button: { text: 'Update paper.irl', url: 'https://apps.apple.com/app/id1' },
   ...more,
 });
+/** The addresses of the pictures in an email. */
+const pictures = (html: string) => [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
 
 const logs: string[] = [];
 for (const kind of ['log', 'warn'] as const) mock.method(console, kind, (line: string) => void logs.push(String(line)));
@@ -84,12 +96,12 @@ test('everyone with a confirmed email gets the news, once', async () => {
   assert.equal(sam.subject, 'paper.irl 9 is out');
   assert.equal(
     visible(sam.text),
-    `Hi sam.park,
+    `What’s new in 9
 
-A new version is on the App Store:
+Hi sam.park, a new version is on the App Store.
 
-• Draw <faster>
-• Fill bigger loops
+• Draw <faster>: Twice as fast.
+• Bigger loops: As big as you like.
 
 See you outside!
 
@@ -100,7 +112,6 @@ Update paper.irl: https://apps.apple.com/app/id1
 You get news about paper.irl because this address is on your account, sam.park.
 Stop these emails: ${stop}`,
   );
-  assert.match(sam.html, /<li[^>]*>Draw &#60;faster&#62;<\/li>/);
   assert.ok(sam.html.includes('href="https://apps.apple.com/app/id1"') && sam.html.includes(`href="${stop}"`));
   // (Mail apps would make a link of a name with a dot in it.)
   assert.doesNotMatch(sam.html + sam.text, /sam\.park/);
@@ -116,6 +127,33 @@ Stop these emails: ${stop}`,
   g.start();
   g.now += DAY;
   assert.deepEqual(await g.tick(), []);
+});
+
+test('the email looks like the app, and says everything without its pictures too', () => {
+  const mail = (more: Partial<News> = {}, team: 'red' | 'yellow' = 'red') =>
+    newsMail(news(more), { username: 'maple_fox', team, email: 'maple@example.com' }, SITE, `${SITE}/stop-emails/x`).html;
+  const full = mail({ picture: { file: '9.jpg', shows: 'A “9” on the map.' }, after: 'It may be there already.', note: 'The first one.' });
+  // The logo, the picture and the squares come from the website.
+  assert.deepEqual(pictures(full), ['logo.png', '9.jpg', 'name.png', 'bell.png'].map((file) => `${SITE}/email/${file}`));
+  // What they show is said in words, or stands next to them.
+  assert.equal(full.match(/<img /g)!.length, full.match(/<img [^>]* alt="/g)!.length);
+  assert.match(full, /<a href="https:\/\/apps\.apple\.com\/app\/id1"[^>]*><img [^>]* alt="A “9” on the map\."/, 'tapping the picture does what the button does');
+  // (Without its tags. What mail apps show in their list of emails comes first.)
+  const words = (html: string) => html.replace(/^[^]*<body[^>]*>/, '').replace(/<!--[^]*?-->|(?:&#847;&zwnj;&nbsp;)+/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.equal(
+    words(full),
+    'Bigger &#38; faster. paper.irl M What’s new in 9 Hi maple_fox, a new version is on the App Store. ' +
+      'Draw &#60;faster&#62; Twice as fast. Bigger loops As big as you like. See you outside! Update paper.irl It may be there already. ' +
+      'The first one. You get news about paper.irl because this address is on your account, maple_fox. Stop these emails',
+  );
+  // Their own square is the color of their team, as in the app.
+  assert.match(full, /background:#e53935;[^"]*color:#fff">M</);
+  assert.match(mail({}, 'yellow'), /background:#f2c200;[^"]*color:#3a2e00">M</);
+  // News of a few words, like when the game was down.
+  const short = mail({ body: [], button: undefined });
+  assert.deepEqual(pictures(short), [`${SITE}/email/logo.png`]);
+  assert.match(words(short), /App Store\. You get news/);
+  assert.doesNotMatch(short, /undefined|<p[^>]*><\/p>/);
 });
 
 test('without a connection it waits, and a restart goes on with whoever is left', async () => {
@@ -264,6 +302,12 @@ test('the link in the email stops it, only when its button is used', async () =>
     assert.equal(app.newsReaders(), 1);
     await app.sendNews();
     assert.equal(mails.length, 1);
+    // Its pictures are on the website, for mail apps to fetch.
+    for (const src of pictures(mails[0].html)) {
+      const r = await fetch(src.replace(SITE, url));
+      assert.deepEqual([r.status, r.headers.get('content-type')], [200, 'image/png'], src);
+      await r.arrayBuffer();
+    }
     const path = mails[0].headers!['List-Unsubscribe'].slice(1, -1).replace(SITE, '');
     const visit = async (to: string, init?: RequestInit) => {
       const r = await fetch(url + to, { redirect: 'manual', ...init });
@@ -360,7 +404,18 @@ test('the news in news.ts can be sent as it is', () => {
     assert.match(n.id, /^[a-z0-9][a-z0-9.-]{0,59}$/);
     assert.equal(new Date(n.until).toISOString().slice(0, 10), n.until, `${n.id}: until`);
     assert.ok(n.subject && n.subject.length <= 80, `${n.id}: a subject that fits`);
-    assert.ok(n.body.length && n.body.every((part) => part.length), `${n.id}: something to say`);
+    assert.ok(n.preview && n.preview.length <= 140, `${n.id}: a line for the list of emails`);
+    assert.match(n.intro, /^\p{Ll}/u, `${n.id}: the intro goes on after “Hi …,”`);
+    assert.ok(n.title && n.body.every((part) => part.length), `${n.id}: something to say`);
     if (n.button) assert.match(n.button.url, /^https:\/\/\S+$/);
+    // Its pictures are there, and don't take long to load.
+    const { html } = newsMail(n, { username: 'maple_fox', team: 'green', email: 'maple@example.com' }, SITE, `${SITE}/stop-emails/x`);
+    for (const src of pictures(html)) {
+      assert.ok(src.startsWith(`${SITE}${PICTURES}/`));
+      assert.ok(statSync(SITE_FILES + src.slice(SITE.length)).size < 200_000, src);
+    }
+    // (Gmail cuts off emails of more than about 100 KB.)
+    assert.ok(html.length < 60_000);
   }
+  for (const square of Object.keys(SQUARES) as Square[]) assert.ok(statSync(`${SITE_FILES}${PICTURES}/${square}.png`).size > 0);
 });

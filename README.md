@@ -287,7 +287,10 @@ account, or without one to `CONTACT_EMAIL`. If many reports come in, they share 
 the server sends each one by itself, half a minute after it starts with it (`server/newsMail.ts`). The
 steps:
 
-1. Add it to `server/news.ts` and run the tests (`npm test`).
+1. Add it to `server/news.ts` and run the tests (`npm test`). They look like the app: the logo and the
+   player's own square on top, then a picture, the title, what's new as cards with a square each, and
+   the black button. `node scripts/link-pictures.mjs 1.4` draws the picture for version 1.4 (its number,
+   on the map) into `site/email/`, where the other pictures of these emails are too.
 2. Look at it (`npx tsx scripts/news-preview.mts > preview.html`) and show it to the owner: once it is
    out it can't be taken back. With `to: 'owner'` it is sent to whoever looks after the game only, to
    try it out, and with `'everyone'` after that to all.

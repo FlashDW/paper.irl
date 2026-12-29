@@ -7,6 +7,11 @@
  *   node scripts/link-pictures.mjs
  *
  * Then put PICTURES_VERSION in server/site.ts up by one, so apps that show links fetch the new ones.
+ *
+ * With a version, it makes those of the email about that instead (site/email/, see server/news.ts): its
+ * number drawn on the map, and the logo and the squares next to what's new.
+ *
+ *   node scripts/link-pictures.mjs 1.3
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -25,14 +30,50 @@ const server = createServer((req, res) => {
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-page.on('pageerror', (e) => console.error(e));
-for (const team of [null, 'red', 'blue', 'green', 'yellow']) {
-  const out = `site/${team ? `invite-${team}` : 'preview'}.jpg`;
-  await page.goto(`http://127.0.0.1:${server.address().port}/scripts/link-pictures.html${team ? `?team=${team}` : ''}`);
+const at = `http://127.0.0.1:${server.address().port}`;
+/** The scene, as a file in site/. */
+async function picture(query, out, width, height) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', (e) => console.error(e));
+  await page.goto(`${at}/scripts/link-pictures.html${query}`);
   await page.waitForFunction(() => window.done, null, { timeout: 60_000 });
-  await page.screenshot({ path: join(root, out), type: 'jpeg', quality: 90 });
-  console.log(`Made ${out}`);
+  await page.screenshot({ path: join(root, 'site', out), type: 'jpeg', quality: 90 });
+  await page.close();
+  console.log(`Made site/${out}`);
+}
+
+/** The logo, and the squares: the app's own icons (client/src/icons.tsx), its level and its switch, in the logo's colors. */
+async function squares() {
+  const icon = (paths) => `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  const SQUARES = {
+    name: ['#e53935', icon('<path d="M4 20l1-4.2L16.3 4.5a2.26 2.26 0 0 1 3.2 3.2L8.2 19z"/><path d="M14 6.8l3.2 3.2"/>')],
+    level: ['#ffb300', '<b>5</b>'],
+    bell: ['#141414', icon('<path d="M6 16v-5.5a6 6 0 0 1 12 0V16l1.8 2.2H4.2z"/><path d="M10 21h4"/>')],
+    switch: ['#2e9d48', '<svg width="30" height="18" viewBox="0 0 30 18"><rect width="30" height="18" rx="9" fill="#fff"/><circle cx="21" cy="9" r="6.6" fill="#2e9d48"/></svg>'],
+    friends: ['#1e6fe5', icon('<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20v-1.5A3.5 3.5 0 0 1 6.5 15h6a3.5 3.5 0 0 1 3.5 3.5V20"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M21 20v-1.5a3.5 3.5 0 0 0-2.6-3.4"/>')],
+  };
+  // (Three times the size they show at, for iPhones.)
+  const page = await browser.newPage({ deviceScaleFactor: 3 });
+  await page.goto(`${at}/scripts/link-pictures.html?nothing`, { waitUntil: 'commit' });
+  await page.setContent(`<style>
+    @font-face { font-family: Inter; src: url(${at}/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2); font-weight: 100 900; }
+    body { margin: 0; } div { width: 44px; height: 44px; display: grid; place-items: center; } b { font: 800 23px/1 Inter; color: #3a2600; } #logo, #logo svg { width: 42px; height: 42px; }
+  </style><div id="logo">${readFileSync(join(root, 'site/icon.svg'), 'utf8')}</div>
+  ${Object.entries(SQUARES).map(([name, [color, inside]]) => `<div id="${name}" style="background: ${color}">${inside}</div>`).join('')}`);
+  await page.evaluate(() => document.fonts.load('800 23px Inter'));
+  for (const name of ['logo', ...Object.keys(SQUARES)]) {
+    await page.locator(`#${name}`).screenshot({ path: join(root, `site/email/${name}.png`) });
+    console.log(`Made site/email/${name}.png`);
+  }
+}
+
+const version = process.argv[2];
+if (version) {
+  await picture(`?version=${version}`, `email/${version}.jpg`, 1200, 640);
+  await squares();
+} else {
+  await picture('', 'preview.jpg', 1200, 630);
+  for (const team of ['red', 'blue', 'green', 'yellow']) await picture(`?team=${team}`, `invite-${team}.jpg`, 1200, 630);
 }
 await browser.close();
 server.close();

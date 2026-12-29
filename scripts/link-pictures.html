@@ -1,7 +1,8 @@
 <!doctype html>
 <meta charset="utf-8" />
 <!-- The picture that links to the website show: an invented town where a loop has just been closed, and
-     is filling in. Made into site/*.jpg by link-pictures.mjs; ?team=red is an invitation to that team. -->
+     is filling in. Made into site/*.jpg by link-pictures.mjs; ?team=red is an invitation to that team, and
+     ?version=1.3 the picture of an email about that version: its number, drawn on the map, and no words. -->
 <style>
   @font-face { font-family: Inter; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2); font-weight: 100 900; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -27,12 +28,14 @@
   import * as THREE from 'three';
   import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-  const invite = new URLSearchParams(location.search).get('team');
-  const ours = invite ?? 'blue';
+  const params = new URLSearchParams(location.search);
+  const invite = params.get('team'), version = params.get('version');
+  const ours = version ? 'red' : invite ?? 'blue';
   const COLORS = { blue: '#1e6fe5', red: '#e53935', green: '#2e9d48', yellow: '#f2c200' };
   const LIGHT = { blue: '#6cc4ff', red: '#ffb0a3', green: '#9be8a8', yellow: '#fff0a0' }[ours];
   // The scene is laid out for blue closing the loop: for another team, the two change places.
   [COLORS.blue, COLORS[ours]] = [COLORS[ours], COLORS.blue];
+  const as = (team) => (team === ours ? 'blue' : team === 'blue' ? ours : team);
 
   // ---- the words, on a wash of our color (or white) ----
   const shade = invite ? { red: '214,46,42', blue: '24,98,214', green: '36,140,62', yellow: '242,194,0' }[ours] : '255,255,255';
@@ -40,7 +43,8 @@
   document.getElementById('shade').style.background =
     `linear-gradient(96deg, rgba(${shade},${solid[0]}) 0%, rgba(${shade},${solid[1]}) 30%, rgba(${shade},${solid[2]}) 46%, rgba(${shade},0) 64%)`;
   document.getElementById('words').style.color = !invite ? '#141414' : ours === 'yellow' ? '#3a2e00' : '#fff';
-  document.querySelector('h1').textContent = invite ? `Join me on\nTeam ${ours[0].toUpperCase()}${ours.slice(1)}` : 'Color in the\nreal world';
+  if (version) for (const id of ['shade', 'words']) document.getElementById(id).remove();
+  else document.querySelector('h1').textContent = invite ? `Join me on\nTeam ${ours[0].toUpperCase()}${ours.slice(1)}` : 'Color in the\nreal world';
 
   // ---- who holds what: cells, x to the right and z toward us, (0, 0) in the middle ----
   const X = 100, Z0 = -95, Z1 = 62;
@@ -65,20 +69,60 @@
     const jx = jitter(n), jz = jitter(n + 9);
     for (let x = -X; x <= X; x++) for (let z = Z0; z <= Z1; z++) if (within(shape, x + 0.5 + jx(z), z + 0.5 + jz(x))) land.set(key(x, z), team);
   };
-  if (!invite) {
+  if (!invite && !version) {
     // (An invitation's words go on its team's color alone.)
     area(1, 'yellow', [[-100, -95], [-26, -95], [-22, -50], [-34, -27], [-62, -21], [-100, -27]]);
     area(6, 'green', [[-62, -62], [-30, -58], [-27, -40], [-44, -34]]);
     area(5, 'red', [[-100, 2], [-72, 0], [-60, 20], [-64, 62], [-100, 62]]);
   }
-  area(2, 'red', [[4, -95], [54, -95], [52, -48], [40, -29], [20, -27], [8, -42]]);
-  area(3, 'green', [[62, -70], [100, -76], [100, 0], [66, -3], [50, -20]]);
-  area(4, 'yellow', [[46, 22], [100, 10], [100, 62], [30, 62], [33, 38]]);
-  area(7, 'blue', [[-50, -8], [-25, -13], [-20, 2], [-13, 14], [-13, 30], [-22, 46], [-42, 46], [-54, 22]]);
+  if (version) {
+    // At the corners, as in the logo.
+    area(2, as('red'), [[-100, -95], [-12, -95], [-17, -40], [-31, -27], [-40, -15], [-100, -6]]);
+    area(3, as('yellow'), [[14, -95], [100, -95], [100, -2], [46, -7], [40, -17], [30, -25], [20, -33]]);
+    area(4, as('green'), [[-100, 2], [-39, 5], [-33, 13], [-28, 20], [-15, 23], [-12, 62], [-100, 62]]);
+    area(5, as('blue'), [[37, 3], [100, -1], [100, 62], [12, 62], [15, 23], [27, 20], [32, 11]]);
+  } else {
+    area(2, 'red', [[4, -95], [54, -95], [52, -48], [40, -29], [20, -27], [8, -42]]);
+    area(3, 'green', [[62, -70], [100, -76], [100, 0], [66, -3], [50, -20]]);
+    area(4, 'yellow', [[46, 22], [100, 10], [100, 62], [30, 62], [33, 38]]);
+    area(7, 'blue', [[-50, -8], [-25, -13], [-20, 2], [-13, 14], [-13, 30], [-22, 46], [-42, 46], [-54, 22]]);
+  }
 
-  // The trail that leaves our land and comes back to it.
+  // What the trail goes round, where it was closed, and the cells of a version's number.
+  const enclosed = [], number = new Set();
+  let you = [-12, 17];
+  const DIGITS = {
+    0: '.####. ##..## ##..## ##..## ##..## ##..## ##..## .####.', 1: '..## .### #### ..## ..## ..## ..## ..##',
+    2: '.####. ##..## ....## ...##. ..##.. .##... ##.... ######', 3: '.####. ##..## ....## ..###. ....## ....## ##..## .####.',
+    4: '...##. ..###. .####. ##.##. ###### ...##. ...##. ...##.', 5: '###### ##.... ##.... #####. ....## ....## ##..## .####.',
+    6: '.####. ##..## ##.... #####. ##..## ##..## ##..## .####.', 7: '###### ....## ....## ...##. ..##.. ..##.. ..##.. ..##..',
+    8: '.####. ##..## ##..## .####. ##..## ##..## ##..## .####.', 9: '.####. ##..## ##..## ##..## .##### ....## ##..## .####.',
+    '.': '.. .. .. .. .. .. ## ##',
+  };
+
+  // The trail that leaves our land and comes back to it (or goes round the last digit).
   const trail = [];
-  {
+  if (version) {
+    const S = 4, digits = [...version].map((c) => DIGITS[c].split(' '));
+    const top = -4 * S;
+    let left = -Math.round(digits.reduce((n, rows) => n + (rows[0].length + 1) * S, -S) / 2);
+    digits.forEach((rows, i) => {
+      const cells = new Set();
+      rows.forEach((row, r) => [...row].forEach((c, n) => {
+        if (c === '#') for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) cells.add(key(left + n * S + x, top + r * S + z));
+      }));
+      const last = i === digits.length - 1;
+      for (const k of cells) {
+        number.add(k);
+        const [x, z] = k.split(',').map(Number);
+        const edge = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => !cells.has(key(x + a, z + b))));
+        if (last) (edge ? trail : enclosed).push([x, z]);
+        else land.set(k, as(['blue', 'yellow', 'green'][i % 3]));
+      }
+      if (last) you = [left + 2, top + 2 * S + 1];
+      left += (rows[0].length + 1) * S;
+    });
+  } else {
     const corners = [[-30, -6], [-16, -11], [-9, -18], [3, -21], [15, -19], [24, -15], [28, -7], [26, 0], [31, 6], [27, 13], [16, 16], [6, 14], [-3, 18], [-20, 17]];
     trail.push(corners[0]);
     for (let i = 1; i < corners.length; i++) {
@@ -91,10 +135,8 @@
     }
   }
   const onTrail = new Set(trail.map(([x, z]) => key(x, z)));
-  const you = [-12, 17];
-  // What it encloses: whatever can't be reached from a corner of the town.
-  const enclosed = [];
-  {
+  if (!version) {
+    // It encloses whatever can't be reached from a corner of the town.
     const open = (x, z) => !onTrail.has(key(x, z)) && land.get(key(x, z)) !== 'blue';
     const seen = new Set([key(-X, Z0)]), next = [[-X, Z0]];
     while (next.length) {
@@ -119,8 +161,8 @@
   scene.background = new THREE.Color('#eef0f2');
   scene.fog = new THREE.Fog(scene.background, 190, 420);
   const camera = new THREE.PerspectiveCamera(33, innerWidth / innerHeight, 1, 600);
-  camera.position.set(-24.5, 62, 84);
-  camera.lookAt(-22, 0, 1);
+  camera.position.set(...(version ? [-6, 60, 43] : [-24.5, 62, 84]));
+  camera.lookAt(...(version ? [1, 0, 0] : [-22, 0, 1]));
   scene.add(new THREE.HemisphereLight('#ffffff', '#cfd6e4', 2.15));
   const sun = new THREE.DirectionalLight('#fff6e6', 1.75);
   sun.position.set(-70, 95, 34);
@@ -178,30 +220,46 @@
   }
 
   // ---- the pixels, as blocks ----
-  const HEIGHT = 1.5;
+  const HEIGHT = 1.5, TALL = version ? 1.75 : 1; // (a number stands out)
   const shades = (hex, by) => {
     const c = new THREE.Color(hex), hsl = {};
     c.getHSL(hsl);
     return c.setHSL(hsl.h, hsl.s, Math.min(1, hsl.l + by));
   };
   const blocks = [];
-  const block = (x, z, color, more = {}) => blocks.push({ x, z, color, up: 0, size: 1, tilt: 0, ...more });
-  for (const [k, team] of land) if (!onTrail.has(k)) block(...k.split(',').map(Number), shades(COLORS[team], (rand() - 0.5) * 0.022));
-  for (const [x, z] of trail) block(x, z, shades(COLORS.blue, 0.02));
+  const block = (x, z, color, more = {}) => blocks.push({ x, z, color, up: 0, size: 1, tilt: 0, tall: 1, ...more });
+  for (const [k, team] of land) if (!onTrail.has(k)) block(...k.split(',').map(Number), shades(COLORS[team], (rand() - 0.5) * 0.022), { tall: number.has(k) ? TALL : 1 });
+  for (const [x, z] of trail) block(x, z, shades(COLORS.blue, version ? 0 : 0.02), { tall: TALL });
   // The loop filling in, from where it was closed: its front is still in the air, with sparks.
   const sparks = [];
-  const front = Math.max(...enclosed.map(([x, z]) => Math.hypot(x - you[0], z - you[1]))) * 0.6;
+  const away = ([x, z]) => Math.hypot(x - you[0], z - you[1]);
+  /** How far it is to each cell inside a digit, going along that. */
+  const along = () => {
+    const steps = new Map(), inside = new Set(enclosed.map(([x, z]) => key(x, z)));
+    const next = enclosed.filter((c) => away(c) < 4);
+    for (const [x, z] of next) steps.set(key(x, z), 0);
+    for (const [x, z] of next) {
+      for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+        if (!inside.has(key(a, b)) || steps.has(key(a, b))) continue;
+        steps.set(key(a, b), steps.get(key(x, z)) + 1);
+        next.push([a, b]);
+      }
+    }
+    return ([x, z]) => steps.get(key(x, z)) ?? 0;
+  };
+  const far = version ? along() : away;
+  const front = Math.max(...enclosed.map(far)) * (version ? 0.86 : 0.6);
   for (const [x, z] of enclosed) {
-    const t = (front - Math.hypot(x - you[0], z - you[1])) / 11 + (rand() - 0.5) * 0.32;
+    const t = (front - far([x, z])) / 11 + (rand() - 0.5) * 0.32;
     if (t <= 0) continue;
     if (t >= 1) {
-      block(x, z, shades(COLORS.blue, (rand() - 0.5) * 0.022));
+      block(x, z, shades(COLORS.blue, (rand() - 0.5) * 0.022), { tall: TALL });
       continue;
     }
     const jump = Math.sin(Math.PI * t);
     const color = new THREE.Color(COLORS.blue).lerp(new THREE.Color(LIGHT), 0.1 + 0.85 * (1 - t));
     block(x, z, color, { up: jump * (2.4 + rand() * 3.6), size: Math.min(1, 0.35 + t * 0.9), tilt: (rand() - 0.5) * jump * 0.9 });
-    if (rand() < 0.16) sparks.push([x, 3.5 + jump * 5 + rand() * 4, z, 0.13 + rand() * 0.26]);
+    if (rand() < (version ? 0.3 : 0.16)) sparks.push([x, 3.5 + jump * 5 + rand() * 4, z, 0.13 + rand() * 0.26]);
   }
   const place = new THREE.Object3D();
   const instances = (geometry, list, each) => {
@@ -219,7 +277,7 @@
     return mesh;
   };
   instances(new RoundedBoxGeometry(0.955, 1, 0.955, 2, 0.07), blocks, (b) => {
-    const h = HEIGHT * b.size;
+    const h = HEIGHT * b.size * b.tall;
     place.position.set(b.x + 0.5, b.up + h / 2, b.z + 0.5);
     place.scale.set(b.size, h, b.size);
     place.rotation.set(b.tilt, b.tilt * 0.6, b.tilt * 0.8);
@@ -229,7 +287,8 @@
   const flat = new Set(blocks.filter((b) => !b.up && b.size === 1).map((b) => key(b.x, b.z)));
   const walledIn = blocks.filter((b) => !b.up && b.size === 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, c]) => flat.has(key(b.x + a, b.z + c))));
   instances(new THREE.BoxGeometry(1.02, HEIGHT * 0.94, 1.02), walledIn, (b) => {
-    place.position.set(b.x + 0.5, HEIGHT * 0.47, b.z + 0.5);
+    place.position.set(b.x + 0.5, HEIGHT * 0.47 * b.tall, b.z + 0.5);
+    place.scale.y = b.tall;
     return b.color.clone().multiplyScalar(0.72);
   });
   const glow = new THREE.MeshBasicMaterial({ color: '#fff', fog: false });
@@ -246,11 +305,11 @@
     part(new THREE.CircleGeometry(R * 1.55, 64), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.4, depthWrite: false }), 0.06).rotation.x = -Math.PI / 2;
     part(new THREE.CylinderGeometry(R, R, 0.7, 64), new THREE.MeshLambertMaterial({ color: '#fff' }), 0.55);
     part(new THREE.SphereGeometry(R * 0.74, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: COLORS.blue }), 0.9).scale.y = 0.62;
-    dot.position.set(you[0] + 0.5, HEIGHT, you[1] + 0.5);
+    dot.position.set(you[0] + 0.5, HEIGHT * TALL, you[1] + 0.5);
     scene.add(dot);
   }
   renderer.render(scene, camera);
-  await document.fonts.load('800 104px Inter');
+  if (!version) await document.fonts.load('800 104px Inter');
   await document.fonts.ready;
   window.done = true;
 </script>

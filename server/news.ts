@@ -1,3 +1,5 @@
+import type { Square } from './newsMail.js';
+
 /**
  * News for all players, by email, such as about a new version.
  *
@@ -20,9 +22,50 @@ export interface News {
    */
   until: string;
   subject: string;
-  /** Paragraphs, and lists (their lines in an array). */
-  body: readonly (string | readonly string[])[];
+  /** What mail apps show after the subject, in their list of emails. */
+  preview: string;
+  /** Across the top: a file in site/email/ (scripts/link-pictures.mjs draws a version's), and what it shows. */
+  picture?: { file: string; shows: string };
+  title: string;
+  /** What comes after “Hi <name>,” on the same line, so it begins with a small letter. */
+  intro: string;
+  /** The rest: paragraphs, and what's new (each thing with its square). */
+  body: readonly (string | readonly NewThing[])[];
   button?: { text: string; url: string };
+  /** A line under the button. */
+  after?: string;
+  /** Goes before the small print, which says why they get it and has the link to stop these. */
+  note?: string;
 }
 
-export const NEWS: readonly News[] = [];
+export interface NewThing {
+  /** Its square: a picture in site/email/, by name (see SQUARES in newsMail.ts). */
+  square: Square;
+  title: string;
+  text: string;
+}
+
+export const NEWS: readonly News[] = [
+  {
+    id: 'version-1.3',
+    to: 'owner',
+    until: '2027-01-10',
+    subject: 'paper.irl 1.3 is out',
+    preview: 'Change your username, see everyone’s level, and invite friends with a page of your own.',
+    picture: { file: '1.3.jpg', shows: 'A map where “1.3” has just been drawn in the teams’ colors.' },
+    title: 'What’s new in 1.3',
+    intro: 'there’s a new version of paper.irl on the App Store.',
+    body: [
+      [
+        { square: 'name', title: 'Change your username', text: 'In your profile, up to twice a day.' },
+        { square: 'level', title: 'Levels on the leaderboard', text: 'See what level everyone is, right next to their name.' },
+        { square: 'bell', title: 'Know when drawing stops', text: 'Get a notification if it stops by itself, like when the app gets closed.' },
+        { square: 'switch', title: 'Choose your notifications', text: 'Turn each one on or off with a switch in your profile.' },
+        { square: 'friends', title: 'Your own invite page', text: 'Invite friends with a page in your team’s color.' },
+      ],
+    ],
+    button: { text: 'Update paper.irl', url: 'https://apps.apple.com/app/paper-irl/id6850892519' },
+    after: 'Your iPhone may have updated it already.',
+    note: 'This is the first email like this.',
+  },
+];
