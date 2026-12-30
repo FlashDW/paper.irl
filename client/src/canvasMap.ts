@@ -1239,6 +1239,18 @@ export class CanvasMap {
     return true;
   }
 
+  /** The view from before the world tab at once, without the panel's room, for something that moves the map itself next. */
+  dropWorld() {
+    const back = this.beforeWorld;
+    this.beforeWorld = null;
+    if (!this.ready) return;
+    if (back) this.map.jumpTo({ center: back.center, zoom: back.zoom, padding: NO_PAD });
+    else {
+      this.unpad();
+      this.map.jumpTo({ padding: NO_PAD }); // (in case unpad only began to slide)
+    }
+  }
+
   private pendingUnpad = false;
 
   /** Back to the map's center mid screen once the panel (or the card it opened above) is gone, keeping the view where it can. */

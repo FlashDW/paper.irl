@@ -985,6 +985,7 @@ export function App() {
       setLandCard(null);
       if (!alert) return;
       setPanel(null);
+      if (boardMap.current) cm.current?.dropWorld(); // (the map goes to that land, not back to where it was)
       if (live.current.replay) stopReplay();
       setFollow(false);
       const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
@@ -1344,6 +1345,7 @@ export function App() {
   // ---- how to play ----
   const startTour = (team: Team) => {
     setPanel(null);
+    if (boardMap.current) cm.current?.dropWorld(); // (the tutorial moves the map itself)
     if (replay) stopReplay();
     setTourChrome(false);
     setTour({ team });
@@ -1519,7 +1521,12 @@ export function App() {
       : null;
   const shownState: BoardState = liveWorld ? (world ? 'ready' : 'loading') : boardState;
   // The world tab: the map shows the whole world, in the color of the team winning it.
-  const worldOpen = boardOpen && scope === 'world';
+  // It stays just like that behind a player opened from the leaderboard: a map that moves then
+  // looks as if it shows where that player is.
+  const boardMap = useRef(false);
+  boardMap.current = boardOpen || (panel?.kind === 'profile' && boardMap.current);
+  const mapForBoard = boardMap.current;
+  const worldOpen = mapForBoard && scope === 'world';
   const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderOf(shownBoard.teams) || null : null;
   const wasWorld = useRef(false);
   useEffect(() => {
@@ -1527,12 +1534,12 @@ export function App() {
     if (worldOpen) {
       setFollow(false);
       m?.fitWorld(hereLngLat());
-    } else if (!(wasWorld.current && m?.leaveWorld(boardOpen)) && !boardOpen) {
+    } else if (!(wasWorld.current && m?.leaveWorld(mapForBoard)) && !mapForBoard) {
       // The panel's gone: the map's center back mid screen (see CanvasMap.fitArea).
       m?.unpad();
     }
     wasWorld.current = worldOpen;
-  }, [worldOpen, boardOpen]);
+  }, [worldOpen, mapForBoard]);
   useEffect(() => {
     cm.current?.setWorldTint(worldTint);
   }, [worldTint]);

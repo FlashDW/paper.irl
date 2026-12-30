@@ -119,6 +119,7 @@ leaderboard is open, the map shows the borders of every neighbourhood, city or c
 tab is open), each filled with the color of the team holding the most pixels there: tap one to see
 its leaderboard. The **World** tab zooms out to the globe, turned toward where you are and tinted
 the color of the team holding the most pixels; leaving it flies back to where you were.
+Tapping a player opens their profile without moving the map, so it never seems to show where they are.
 Neighbourhood borders come from a free, shared map server, so the first look at a brand-new place
 can take a minute or two (the panel says when it is still loading); the server looks them up ahead
 of time wherever players have been or drawn, and after that they are kept and appear at once. The
