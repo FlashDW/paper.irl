@@ -227,7 +227,8 @@ hosts will not work. Railway's Hobby plan is $5 a month, which covers a game thi
    `https://paper-irl.up.railway.app`. The app is built to use it (`client/.env.app`).
 
 **The website** shows the live map, to look at: anyone can zoom in on what's been drawn, play the
-time-lapse, and see the leaderboards of countries and the world. To play, they need the app: there is no
+time-lapse, and see the leaderboards of countries and the world (the country tab starts with the one
+holding the most pixels, until another is tapped on the map). To play, they need the app: there is no
 way to sign up, log in or draw there. It doesn't ask for their location and keeps nothing in their
 browser. (It's the app's own code, which sees that it's the website: `viewOnly` in
 `client/src/native.ts`.) The same address has:

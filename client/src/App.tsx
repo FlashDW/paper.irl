@@ -171,6 +171,12 @@ function countryBox(countries: Country[], id: string, near: [number, number] | n
   return parts.map((p) => bboxOf([p])).sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
 }
 const FIT_MAX_ZOOM: Record<AreaScope, number> = { hood: 16, city: 13, country: 9 };
+/** The area with the most pixels drawn in it (null: none has any). */
+function mostPixels(scores: AreaMap['scores']): string | null {
+  const total = (id: string) => TEAMS.reduce((n, t) => n + scores[id][t], 0);
+  const top = Object.keys(scores).sort((a, b) => total(b) - total(a))[0];
+  return top && total(top) > 0 ? top : null;
+}
 /** The team holding the most pixels in an area ('' for none, or a tie at the top). */
 function leaderOf(scores: Record<Team, number> | undefined): Team | '' {
   if (!scores) return '';
@@ -1450,7 +1456,7 @@ export function App() {
     const at = live.current.here ?? cm.current?.centerCell();
     return at && config ? (gridToLngLat(at.x + 0.5, at.y + 0.5, config.gridLevel) as [number, number]) : null;
   };
-  const showArea = async (s: AreaScope, area: Leaderboard['area']) => {
+  const showArea = async (s: AreaScope, area: Pick<NonNullable<Leaderboard['area']>, 'id' | 'bbox'> | undefined) => {
     if (!area?.id) return;
     setFollow(false);
     const bbox = s === 'country' ? countryBox(await loadCountries(), area.id, hereLngLat()) : area.bbox;
@@ -1459,10 +1465,22 @@ export function App() {
   useEffect(() => {
     if (!boardOpen || liveWorld || !cm.current) return;
     const ctrl = new AbortController();
+    // The website doesn't know where you are: it starts with the country holding the most pixels.
+    // (None of them drawn in, or no answer: the hint to tap one on the map is there.)
+    const pickCountry = async () => {
+      const areas = await api.areas('country', 'all', [-180, -85, 180, 85], [], ctrl.signal).catch(() => null);
+      if (ctrl.signal.aborted) return;
+      const id = areas && mostPixels(areas.scores);
+      if (!id) return setBoardState('ready');
+      setPicked((p) => (p?.scope === 'country' ? p : { scope: 'country', id }));
+      if (fitNext.current !== 'country') return;
+      fitNext.current = null;
+      showArea('country', { id }).catch(() => {}); // (borders that don't load say so themselves)
+    };
     const load = () => {
       let where: { x: number; y: number } | { area: string } | null = null;
       if (pickedId) where = { area: pickedId };
-      else if (viewOnly && scope !== 'world') return setBoardState('ready'); // (none until one is tapped on the map)
+      else if (viewOnly && scope === 'country') return void pickCountry();
       else if (scope !== 'world') {
         const at = live.current.here ?? cm.current?.centerCell();
         if (!at) return;
