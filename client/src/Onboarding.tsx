@@ -11,30 +11,34 @@ import { isApp, SERVER } from './native';
 
 type View = 'create' | 'login' | 'forgot' | 'sent' | 'pick';
 
-const PageLink = ({ to, children }: { to: string; children: ReactNode }) => (
+export const PageLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <a className="link small-link" href={SERVER + pageLink(to)} target="_blank" rel="noopener">
     {children}
   </a>
 );
 
 /**
- * Sign up or log in: with Google or Apple, or a username and password (and an email, to reset a
- * forgotten password). `onClose` (the × or Escape) puts it away so the map can be looked around
- * without an account; the game offers it again whenever they want to draw. A new account goes
- * straight on to the tutorial (`created`), which shows the team they joined.
+ * Logging in, or signing up: with Google or Apple, or a username and password (and an email, to reset a
+ * forgotten password). It opens from "I have an account"; to play, nobody has to sign up first (Start.tsx).
+ * `onClose` (the × or Escape) puts it away. With a new account (`created`) they still have to be shown
+ * their team.
  */
 export function Onboarding({
   signIn,
+  from,
   onDone,
   onClose,
-  initialMode = 'create',
 }: {
   signIn: ServerConfig['signIn'];
+  /**
+   * They have been playing here without signing in (its login), and want their own account back: only
+   * logging in, with its username. What they drew comes along. (Google and Apple: see KeepCard.)
+   */
+  from?: string;
   onDone: (r: AuthResult, created: boolean) => void;
   onClose: () => void;
-  initialMode?: 'create' | 'login';
 }) {
-  const [view, setView] = useState<View>(initialMode);
+  const [view, setView] = useState<View>('login');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -80,7 +84,7 @@ export function Onboarding({
         (err) => setTaken(err.status === 409 && err.field !== 'email'),
       );
     } else if (view === 'login') {
-      run(async () => onDone(await api.login(name.trim(), password), false));
+      run(async () => onDone(await api.login(name.trim(), password, from), false));
     } else if (view === 'forgot') {
       run(async () => {
         await api.forgotPassword(login.trim());
@@ -129,7 +133,7 @@ export function Onboarding({
   return (
     <div className="modal-backdrop">
       <form className="modal" onSubmit={submit} aria-label={label}>
-        <button type="button" className="icon-btn ghost modal-close" onClick={onClose} aria-label={t('Close and look around the map')} title={t('Look around first')}>
+        <button type="button" className="icon-btn ghost modal-close" onClick={onClose} aria-label={t('Close')}>
           <IconClose />
         </button>
         <div className="brand big">
@@ -139,23 +143,24 @@ export function Onboarding({
 
         {(view === 'create' || view === 'login') && (
           <>
-            <p className="lead">
-              {t('The whole world is the map. Join one of four teams, press Start drawing and get moving: everywhere you go turns your team’s color, and loops you close fill in.')}
-            </p>
-            <p className="small muted modal-browse">
-              {rich('Just looking? <look>Look around the map first</look>, no account needed.', {
-                look: (words) => <button type="button" className="link inline" onClick={onClose}>{words}</button>,
-              })}
-            </p>
-            <div className="tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={view === 'create'} className={view === 'create' ? 'active' : ''} onClick={() => go('create')}>
-                {t('Create account')}
-              </button>
-              <button type="button" role="tab" aria-selected={view === 'login'} className={view === 'login' ? 'active' : ''} onClick={() => go('login')}>
-                {t('Log in')}
-              </button>
-            </div>
-            <ProviderButtons google={signIn.google} apple={signIn.apple} busy={busy} onProof={withProvider} onError={setError} />
+            {from ? (
+              <>
+                <h2 className="modal-title">{t('Log in')}</h2>
+                <p className="lead">{t('What you’ve drawn here comes along, in the color of that account’s team.')}</p>
+              </>
+            ) : (
+              <>
+                <div className="tabs" role="tablist">
+                  <button type="button" role="tab" aria-selected={view === 'login'} className={view === 'login' ? 'active' : ''} onClick={() => go('login')}>
+                    {t('Log in')}
+                  </button>
+                  <button type="button" role="tab" aria-selected={view === 'create'} className={view === 'create' ? 'active' : ''} onClick={() => go('create')}>
+                    {t('Create account')}
+                  </button>
+                </div>
+                <ProviderButtons google={signIn.google} apple={signIn.apple} busy={busy} or onProof={withProvider} onError={setError} />
+              </>
+            )}
             <label className="field">
               <span>{view === 'login' && signIn.email ? t('Username or email') : t('Username')}</span>
               <input

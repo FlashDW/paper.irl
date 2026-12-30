@@ -11,7 +11,7 @@ import type {
   ServerConfig,
   Team,
 } from '../../shared/protocol';
-import { TEAMS, TEAM_NAMES } from '../../shared/protocol';
+import { isUnsaved, TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import type { Alerts, NoticeKind } from './alerts';
 import { api, type SignInProof } from './api';
 import { ColorHelp, DisplaySettings } from './Display';
@@ -369,6 +369,51 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
         </button>
       </div>
     </form>
+  );
+}
+
+/** In the profile of someone who hasn't signed in: only this phone can get back into their account. */
+function KeepAccount({ onKeep }: { onKeep: () => void }) {
+  return (
+    <div className="keep-account">
+      <span>
+        <b>{t('Sign in to keep this account')}</b>
+        <span className="small">{t('Right now it’s only on this phone.')}</span>
+      </span>
+      <button className="resume-btn" onClick={onKeep}>
+        {t('Sign in')}
+      </button>
+    </div>
+  );
+}
+
+/** Logging out. From an account they haven't signed in to, there would be no way back: that asks first. */
+function LogOut({ username, unsaved, onSignOut, onKeep }: { username: string; unsaved: boolean; onSignOut: () => void; onKeep: () => void }) {
+  const [asked, setAsked] = useState(false);
+  if (!asked || !unsaved) {
+    return (
+      <button className="link danger" onClick={() => (unsaved ? setAsked(true) : onSignOut())}>
+        {t('Log out on this device')}
+      </button>
+    );
+  }
+  return (
+    <div className="pw-form delete-account" role="alert">
+      <p className="small">
+        {rich('<b>Log out of {name}?</b> It’s only on this phone, so there’s no way back into it after that. Sign in first to keep your land.', { name: username })}
+      </p>
+      <div className="pw-actions wrap">
+        <button className="secondary" onClick={onKeep}>
+          {t('Sign in')}
+        </button>
+        <button className="link danger" onClick={onSignOut}>
+          {t('Log out anyway')}
+        </button>
+        <button className="link" onClick={() => setAsked(false)}>
+          {t('Cancel')}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1209,6 +1254,7 @@ export function ProfilePanel({
   alerts,
   today,
   onAccount,
+  onKeep,
   onRename,
   onTutorial,
   onOpenPlayer,
@@ -1232,6 +1278,8 @@ export function ProfilePanel({
   today: number;
   /** Your ways to log in changed. */
   onAccount: (a: Account) => void;
+  /** Someone who plays without having signed in wants to (see KeepLand.tsx). */
+  onKeep: () => void;
   /** Gives you another username, or throws why you can't have it. */
   onRename: (to: string) => Promise<void>;
   /** Shows how to play again. */
@@ -1242,6 +1290,7 @@ export function ProfilePanel({
   say: Say;
 }) {
   const isMe = me?.username === username;
+  const unsaved = !!me?.account && isUnsaved(me.account);
   const shapes = useColorBlind();
   const [reported, setReported] = useState(0);
   const [other, setOther] = useState<PlayerStats | null>(null);
@@ -1289,6 +1338,7 @@ export function ProfilePanel({
             {shapes && <TeamDot team={s.team} />}
             {t('Team {team}', { team: t(TEAM_NAMES[s.team]) })}
           </span>
+          {isMe && token && unsaved && <KeepAccount onKeep={onKeep} />}
           {isMe && me?.progress ? (
             <LevelCard counts={me.progress} />
           ) : (
@@ -1348,8 +1398,8 @@ export function ProfilePanel({
             <div className="account">
               <DisplaySettings />
               {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
-              {me?.account && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
-              <button className="link danger" onClick={onSignOut}>{t('Log out on this device')}</button>
+              {me?.account && !unsaved && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
+              <LogOut username={s.username} unsaved={unsaved} onSignOut={onSignOut} onKeep={onKeep} />
               {me?.account && (
                 <DeleteAccount token={token} username={me.username} hasPassword={me.account.hasPassword} onDeleted={onDeleted} />
               )}

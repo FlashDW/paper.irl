@@ -12,6 +12,11 @@ export function startupMark(what: string) {
   if (on) console.log(`[startup] ${Math.round(performance.now())} ms: ${what}`);
 }
 
+/** The same for something it has to try out first. */
+export function startupTry(what: string, attempt: () => Promise<string>) {
+  if (on) void attempt().then((result) => startupMark(`${what}: ${result}`));
+}
+
 /** Every 3 seconds: frames drawn, the longest wait between two, and what is on the page. */
 export function startupWatch() {
   if (!on) return;
@@ -29,7 +34,7 @@ export function startupWatch() {
   setInterval(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('.maplibregl-canvas');
     startupMark(
-      `${frames} frames, longest wait ${Math.round(worst)} ms; sign-up card ${has('.modal')}, ` +
+      `${frames} frames, longest wait ${Math.round(worst)} ms; start card ${has('.start-card')}, ` +
         `map ${canvas ? `${canvas.width}×${canvas.height}` : 'no'}, page ${document.visibilityState}`,
     );
     frames = 0;

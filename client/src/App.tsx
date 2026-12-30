@@ -3,11 +3,13 @@ import { io, type Socket } from 'socket.io-client';
 import { cellSizeMeters, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
 import {
   BOARD_SCOPES,
+  isUnsaved,
   PERIODS,
   TEAMS,
   TEAM_NAMES,
   type AreaMap,
   type AreaScope,
+  type AuthResult,
   type BoardScope,
   type ChunkRuns,
   type DrawStatus,
@@ -26,6 +28,7 @@ import { takenText } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
 import { api, clearToken, getToken, setToken, type ServerError } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
+import { hintFor, isNew, isStill, STILL_AFTER_MS, type Later } from './coach';
 import countriesUrl from '../../shared/countries.json?url';
 import { DevPanel } from './DevPanel';
 import { LanguageLink } from './Display';
@@ -35,12 +38,16 @@ import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
 import { invite, inviteOffer } from './Friends';
+import { AtHomeCard, HintBubble } from './Hints';
 import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo, TeamChip } from './icons';
+import { KeepCard, KeepForm } from './KeepLand';
+import { tryKeychain } from './keptLogin';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
+import { MeetTeam, StartCard } from './Start';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
-import { useLocation, type GeoState } from './useLocation';
+import { allowLocation, useLocation, type GeoState } from './useLocation';
 import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
 import {
@@ -66,9 +73,10 @@ import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSett
 import { GetApp, GetAppButton } from './GetApp';
 import { useGone } from './gone';
 import { ratingAsked, ratingDue } from './rating';
+import { cancelReminder, canRemind, remind } from './reminder';
 import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
-import { startupMark } from './startupLog';
+import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
 import { distanceText, howFar, loopsText, num, pixelsText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
@@ -102,9 +110,9 @@ const playedAtHome =
 const SIM_KEY = 'paperirl.sim';
 const SCOPE_KEY = 'paperirl.scope';
 const PERIOD_KEY = 'paperirl.period';
-/** Set (for this visit) once a visitor closes the sign-up pop-up to look around first. */
-const BROWSING_KEY = 'paperirl.browsing';
-/** On the website, how long the map's credits stay open (OpenStreetMap asks for at least five seconds). */
+/** Set once the server has counted that the app was opened on this phone for the first time. */
+const OPENED_KEY = 'paperirl.opened';
+/** With the whole globe on screen, how long the map's credits stay open (OpenStreetMap asks for at least five seconds). */
 const CREDIT_MS = 8000;
 /** The scale ("1 pixel ≈ 15 m") shows from this zoom on. */
 const SCALE_MIN_ZOOM = 15.5;
@@ -201,6 +209,14 @@ function updateNeeded(c: ServerConfig): { storeUrl: string | null } | null {
   return APP_VERSION && min && versionBefore(APP_VERSION, min) ? { storeUrl: c.app?.storeUrl ?? null } : null;
 }
 
+/** The first time the app is opened on a phone, the server counts it. (Nothing about the phone or who has it is sent.) */
+function countOpening() {
+  if (!APP_VERSION || localStorage.getItem(OPENED_KEY)) return;
+  const done = () => localStorage.setItem(OPENED_KEY, '1');
+  if (getToken()) done(); // (someone who was playing before this was counted)
+  else api.opened().then(done, () => {}); // (or the next time)
+}
+
 /** Today's day number (see shared/streak.ts), also once midnight has passed with the game open. */
 function useToday(): number {
   const [today, setToday] = useState(() => localDay());
@@ -223,17 +239,21 @@ export function App() {
   /** This app is older than the server works with (see ServerConfig.app): its App Store page, if given. */
   const [outdated, setOutdated] = useState<{ storeUrl: string | null } | null>(null);
   const [token, setTok] = useState<string | null>(getToken());
-  /** Visitors (no account on this device): which sign-up screen is open, if any. */
-  const [join, setJoin] = useState<null | 'create' | 'login'>(() => (viewOnly || sessionStorage.getItem(BROWSING_KEY) ? null : 'create'));
+  /** Logging in to an account they have (or signing up for one): the screen for it is open. */
+  const [loggingIn, setLoggingIn] = useState(false);
+  /** Someone new meets their team. `located`: the game may use their location (else that is asked for next). */
+  const [meet, setMeet] = useState<{ team: Team; friend?: string; located: boolean } | null>(null);
+  /** Drawing starts as soon as the server is there for it. */
+  const [startSoon, setStartSoon] = useState(false);
+  /** Adding a login to an account that has none (KeepLand.tsx): the card that offers it, or one of its forms. */
+  const [keep, setKeep] = useState<null | 'card' | 'login' | 'name'>(null);
   /** On the website: the pop-up with where to get the app is open. */
   const [getApp, setGetApp] = useState(false);
   /** The map can't be shown here at all. */
   const [noMap, setNoMap] = useState(false);
-  const closeJoin = useCallback(() => {
-    setJoin(null);
-    sessionStorage.setItem(BROWSING_KEY, '1');
-  }, []);
   const [me, setMe] = useState<PlayerStats | null>(null);
+  /** Playing without having signed in: only this phone can get back into the account. */
+  const unsaved = !!me?.account && isUnsaved(me.account);
   /** A password reset link this page was opened with, until it's used or put away. */
   const [resetLink, setResetLink] = useState(EMAIL_LINK?.kind === 'reset' ? EMAIL_LINK.link : null);
   const [world, setWorld] = useState<Leaderboard | null>(null);
@@ -299,8 +319,8 @@ export function App() {
   /** While drawing, the map keeps you in the middle (until you move the map yourself). */
   const [follow, setFollow] = useState(true);
   const [replay, setReplay] = useState<Replay | null>(null);
-  /** How to play, running (for this team, `friend`'s if they invited you): right after making an account, or from your profile. */
-  const [tour, setTour] = useState<{ team: Team; friend?: string } | null>(null);
+  /** How to play, running (for this team), from your profile. */
+  const [tour, setTour] = useState<{ team: Team } | null>(null);
   /** Whether the game's buttons show while it runs (they make way for its demo). */
   const [tourChrome, setTourChrome] = useState(true);
   const [sim, setSim] = useState<{ lat: number; lng: number } | null>(() => {
@@ -314,8 +334,8 @@ export function App() {
   // Testing tools: the server offers them in development, or to the browser on the host computer,
   // and setting your location by hand to the accounts it names (`canSetLocation`).
   const devEnabled = !!config?.devLocationAllowed || !!me?.canSetLocation;
-  // (Not behind the update screen of an app too old to play.)
-  const [geo, refreshGeo] = useLocation(!!token && !outdated, devEnabled ? sim : null);
+  // (Not behind the update screen of an app too old to play, nor before someone new wants to draw.)
+  const [geo, refreshGeo] = useLocation(!!token && !outdated && (!meet || meet.located), devEnabled ? sim : null);
   const heading = useHeading(!!token && !outdated);
 
   const mapEl = useRef<HTMLDivElement>(null);
@@ -480,7 +500,7 @@ export function App() {
   // ---- Apple's rating pop-up, after a good drawing (see rating.ts) ----
   const [rateSoon, setRateSoon] = useState(false);
   // Once nothing else is going on: what it brought has been read, and only the map is open.
-  const calm = !drawing && !panel && !replay && !tour && !celebration && !landCard && !sharing;
+  const calm = !drawing && !panel && !replay && !tour && !celebration && !landCard && !sharing && !keep;
   const showsDone = !!done;
   useEffect(() => {
     if (!rateSoon || !calm) return;
@@ -506,11 +526,14 @@ export function App() {
           startupMark(`the app's rating pop-up: ${canAskForRating ? 'there' : 'missing'}`);
           startupMark(`the app's share sheet: ${canShare ? 'there' : 'missing'}`);
           startupMark(`the app's phone settings: ${canReadSettings ? 'there' : 'missing'}`);
+          startupMark(`the app's reminder: ${canRemind ? 'there' : 'missing'}`);
+          startupTry("the iPhone's Keychain", tryKeychain);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
           const old = updateNeeded(c);
           if (old) return setOutdated(old);
           setConfig(forThisDevice(c));
+          countOpening();
         },
         () => {
           if (stopped) return;
@@ -526,9 +549,20 @@ export function App() {
     };
   }, []);
 
+  /** From now on, this device plays as this account. */
+  const enter = (r: AuthResult) => {
+    setToken(r.token);
+    setTok(r.token);
+    setMe(null);
+    setHere(null);
+    setHereError('');
+    setLoggingIn(false);
+    setKeep(null);
+  };
   const signOut = useCallback(() => {
     if (token) api.logout(token);
     alerts.forget();
+    cancelReminder();
     setLandCard(null);
     setOffer(null);
     setRateSoon(false);
@@ -549,8 +583,10 @@ export function App() {
     setHere(null);
     setHereError('');
     flewHome.current = false;
-    setJoin('create');
-    sessionStorage.removeItem(BROWSING_KEY);
+    setMeet(null);
+    setStartSoon(false);
+    setKeep(null);
+    setAtHome(false);
   }, [token, alerts.forget]);
 
   // ---- your username: you can change it, and so can whoever looks after the game ----
@@ -616,19 +652,20 @@ export function App() {
     });
     cm.current = m;
     (window as unknown as { __paperirl: CanvasMap }).__paperirl = m; // for browser tests
-    // The website opens on the whole globe, above the bar at the bottom, turned to the side the
-    // visitor's clock is set for (about where they are, without asking). The game flies to where you
-    // are once it knows.
-    const bar = document.querySelector('.guest-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+    // For someone who isn't playing (yet), and on the website, it opens on the whole globe, above the
+    // card at the bottom, turned to the side their clock is set for (about where they are, without
+    // asking). The game flies to where you are once it knows.
+    const visiting = !getToken();
+    const card = document.querySelector('.guest-bar, .start-card')?.getBoundingClientRect().top ?? window.innerHeight;
     const whole = {
       toward: [-new Date().getTimezoneOffset() / 4, 25] as [number, number],
-      padding: { top: 64, bottom: window.innerHeight - bar + 12, left: 12, right: 12 },
+      padding: { top: 64, bottom: window.innerHeight - card + 12, left: 12, right: 12 },
     };
-    m.init(viewOnly ? whole : undefined).catch((e: unknown) => {
+    m.init(visiting ? whole : undefined).catch((e: unknown) => {
       console.error(e);
       setNoMap(true);
     });
-    const credit = viewOnly && setTimeout(() => m.closeCredit(), CREDIT_MS);
+    const credit = visiting && setTimeout(() => m.closeCredit(), CREDIT_MS);
     return () => {
       if (credit) clearTimeout(credit);
       m.destroy();
@@ -640,6 +677,10 @@ export function App() {
   const colorBlind = useColorBlind();
   useEffect(() => cm.current?.setColors(), [colorBlind]);
   useEffect(() => cm.current?.setLanguage(), [language]);
+  // (Someone starts to play: the card is gone.)
+  useEffect(() => {
+    if (token) cm.current?.unpad();
+  }, [token]);
 
   // ---- realtime ----
   useEffect(() => {
@@ -686,7 +727,8 @@ export function App() {
       if (reason === 'io server disconnect') s.connect();
     });
     s.on('connect_error', (e) => {
-      if (token && e.message === 'unauthorized') signOut();
+      // (Unless this device plays as another account by now: the one before is gone then, see bringAlong on the server.)
+      if (token && e.message === 'unauthorized' && getToken() === token) signOut();
     });
     s.on('runs', (update: ChunkRuns) => cm.current?.applyRuns(update));
     // A loop was filled in (just before its pixels come): it floods in on the map.
@@ -810,7 +852,7 @@ export function App() {
   };
   const sendLocation = useCallback(
     (g: GeoState) =>
-      g.status !== 'ok' || g.stale || holdBack.current
+      g.status !== 'ok' || g.stale || holdBack.current || !getToken()
         ? Promise.resolve(null)
         : sendFix({ lat: g.lat, lng: g.lng, accuracy: g.accuracy, simulated: g.simulated, t: Date.now(), trip: live.current.drawing ? trip.current : 0 }, false),
     [],
@@ -919,14 +961,14 @@ export function App() {
   }, [helpOpen]);
 
   // The first time we know where you are, the map flies there.
-  // (Not while the tutorial plays on the map: it flies there when it ends.)
+  // (Not while the tutorial plays on the map: it flies there when it ends. And someone new gets to see it.)
   useEffect(() => {
-    if (here && !flewHome.current && cm.current && geo.status === 'ok' && !tour) {
+    if (here && !flewHome.current && cm.current && geo.status === 'ok' && !tour && !meet) {
       flewHome.current = true;
       const { lng, lat } = geo;
       setTimeout(() => cm.current?.flyTo(lng, lat), 300);
     }
-  }, [here, tour]);
+  }, [here, tour, meet]);
 
   /** Takes the map to the land in your last alert. */
   const showLostLand = async () => {
@@ -1134,10 +1176,42 @@ export function App() {
     }
   }, [me?.username]);
 
+  /**
+   * Start drawing, on the first screen: once the game may use their location, someone new gets an account
+   * (on the team of the `friend` who invited them, if any), and meets their team.
+   */
+  const begin = async (friend?: string) => {
+    askForCompass();
+    if (!(devEnabled && sim) && !(await allowLocation())) return setPanel({ kind: 'location' });
+    const r = await api.start(friend);
+    enter(r);
+    setMeet({ team: r.team, friend: r.friend, located: true });
+  };
+  /** Let's go, on the screen with their team: off they go. */
+  const letsGo = async () => {
+    askForCompass();
+    const located = meet?.located || (await allowLocation());
+    setMeet(null);
+    if (located) setStartSoon(true);
+    else setPanel({ kind: 'location' });
+  };
+  useEffect(() => {
+    if (!startSoon || !connected || !me) return;
+    setStartSoon(false);
+    if (!live.current.drawing) startDrawing(undefined, true);
+  }, [startSoon, connected, me]);
+  /** Back in an account they had, from one that wasn't saved: what they drew came along (its team's color by now). */
+  const goBack = (r: AuthResult) => {
+    if (live.current.drawing) endDrawing();
+    enter(r);
+    setDone((d) => d && { ...d, team: r.team, rows: null });
+    say(t('You’re {name} again. What you drew came along.', { name: r.username }), 'ok');
+  };
+
   /** Starts drawing: a new trip, or (`resume`) carrying on one a reload cut off (`auto`: not from a tap). */
   const startDrawing = (resume?: SavedTrip, auto = false) => {
     if (!auto) askForCompass(); // iPhones ask first, and only from a tap
-    if (!token) return setJoin('create');
+    if (!token) return;
     const s = socket.current;
     if (!s?.connected) return say(t('Reconnecting… try again in a moment.'), 'error');
     if (geo.status === 'denied' || geo.status === 'unavailable') return setPanel({ kind: 'location' });
@@ -1150,6 +1224,7 @@ export function App() {
     setRateSoon(false);
     setDone(null);
     setResumable(null);
+    setAtHome(false);
     setDrawing(true);
     live.current.drawing = true; // (for what runs before the next render)
     // (Carrying on, what was held back and drawn in on opening the page counts too.)
@@ -1186,16 +1261,25 @@ export function App() {
     setResumable(null);
     clearTrip();
     stopRecording();
-    setWalk((w) => addWalks(cutOff.walk, w));
+    const whole = addWalks(cutOff.walk, walk);
+    setWalk(whole);
     showDrawing(cutOff.trip);
+    afterDrawing(whole);
+  };
+  /**
+   * What comes first once a drawing is over: to someone who hasn't signed in, keeping what they drew; to
+   * someone new who didn't get anywhere, a reminder for when they can go out.
+   */
+  const afterDrawing = (drew: Walk) => {
+    if (!worthCard(drew)) setAtHome(canRemind && isNew(me?.progress));
+    else if (unsaved) setKeep('card');
   };
   /** Drawing stopped by itself: a card offers to say so with a notification next time (if that's off). */
   const offerNotice = () => {
     cutOff.current = true;
     setOffer('stopped');
   };
-  /** Stops drawing (`message`: why, when it wasn't you). */
-  const stopDrawing = (message?: string) => {
+  const endDrawing = () => {
     setDrawing(false);
     live.current.drawing = false; // (what is held back is then sent with drawing on just for it)
     setNote('');
@@ -1206,6 +1290,11 @@ export function App() {
     setTrail([]);
     socket.current?.emit('draw', { on: false });
     showDrawing(trip.current);
+  };
+  /** Stops drawing (`message`: why, when it wasn't you). */
+  const stopDrawing = (message?: string) => {
+    endDrawing();
+    afterDrawing(walk);
     if (message) {
       say(message);
       return offerNotice();
@@ -1218,12 +1307,40 @@ export function App() {
     setOffer(rate ? null : nextOffer());
   };
 
+  // ---- someone new who is at home: a reminder for when they can go out (see coach.ts) ----
+  /** The card for it. */
+  const [atHome, setAtHome] = useState(false);
+  const still = drawing && canRemind && isNew(me?.progress) && isStill(walk);
+  useEffect(() => {
+    if (!still) {
+      if (live.current.drawing) setAtHome(false); // (off they go)
+      return;
+    }
+    const timer = setTimeout(() => document.visibilityState === 'visible' && setAtHome(true), STILL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [still]);
+  /** Sets the reminder. False if the iPhone doesn't let the game send notifications. */
+  const remindLater = async ({ at }: Later) => {
+    if (!(await alerts.allow())) return false;
+    await remind(at);
+    if (live.current.drawing) endDrawing();
+    setAtHome(false);
+    const time = at.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+    say(localDay(at) === today ? t('See you later! Your reminder comes at {time}.', { time }) : t('See you tomorrow! Your reminder comes at {time}.', { time }), 'ok');
+    return true;
+  };
+  // Once they have drawn something, they don't need it any more.
+  const started = !!me?.progress && !isNew(me.progress);
+  useEffect(() => {
+    if (started) cancelReminder();
+  }, [started]);
+
   // ---- how to play ----
-  const startTour = (team: Team, friend?: string) => {
+  const startTour = (team: Team) => {
     setPanel(null);
     if (replay) stopReplay();
     setTourChrome(false);
-    setTour({ team, friend });
+    setTour({ team });
   };
   const finishTour = (start: boolean, back: SavedView | null) => {
     setTour(null);
@@ -1465,7 +1582,7 @@ export function App() {
     const p = m.getPixel(cell.x, cell.y);
     if (p) return say(p.team === me?.team ? t('Team {team} (your team)', { team: t(TEAM_NAMES[p.team]) }) : teamText(p.team));
     if (getToken()) say(t('Not drawn yet. Go here while drawing to make it yours.'));
-    else say(viewOnly ? t('Not drawn yet. Get the app to draw it by going there.') : t('Not drawn yet. Sign up to draw it by going there.'));
+    else say(viewOnly ? t('Not drawn yet. Get the app to draw it by going there.') : t('Not drawn yet. Tap Start drawing and go there to color it.'));
   }
 
   const goHome = () => {
@@ -1508,6 +1625,8 @@ export function App() {
     else if (drawing && note) status = { text: note };
     else if (drawing && !follow) status = { text: t('Back to you'), action: goHome };
   }
+  /** While they draw, someone who hasn't closed a loop yet is told what to do. */
+  const hint = hintFor(me?.progress, walk);
   // A rough fix (Wi-Fi on a laptop) is worth knowing about, but not worth a banner.
   const roughFix = geo.status === 'ok' && !geo.simulated && geo.accuracy > 60 ? Math.round(geo.accuracy) : null;
   const pixelMeters = config && geo.status === 'ok' ? Math.round(cellSizeMeters(geo.lat, config.gridLevel)) : null;
@@ -1562,15 +1681,9 @@ export function App() {
             <span className="hide-md">{t('Leaderboard')}</span>
           </button>
           {viewOnly && <LanguageLink className={panel ? ' wide-only' : ''} />}
-          {viewOnly ? (
+          {viewOnly && (
             // (On a phone there's one at the bottom, unless a panel covers it: it then takes the language's place.)
             <GetAppButton className={`pill-btn join-btn${panel ? '' : ' wide-only'}`} storeUrl={config?.app.storeUrl} onAsk={() => setGetApp(true)} />
-          ) : (
-            !token && (
-              <button className="pill-btn join-btn" onClick={() => setJoin('create')}>
-                {t('Sign up')}
-              </button>
-            )
           )}
           {me && (
             <button
@@ -1583,7 +1696,7 @@ export function App() {
                 <span className="me-level" title={levelLine(me.level)} aria-label={levelLine(me.level)}>{me.level}</span>
               </span>
               {me.account && !me.account.hasPassword && !me.account.logins.length && (
-                <span className="nudge-dot" title={t('Set a password to play on your other devices')} />
+                <span className="nudge-dot" title={unsaved ? t('Sign in to keep your account') : t('Set a password to play on your other devices')} />
               )}
               <span className="me-name hide-md">{me.username}</span>
               <span className="me-count" title={t('Pixels you hold')}>{num(me.owned)}</span>
@@ -1633,9 +1746,11 @@ export function App() {
                   {roughFix && ` · ${t('location ±{m} m', { m: roughFix })}`}
                 </span>
               )}
-              <button className="icon-btn" onClick={startReplay} aria-label={t('Time-lapse')} title={t('Time-lapse of this area')}>
-                <IconReplay />
-              </button>
+              {(token || viewOnly) && (
+                <button className="icon-btn" onClick={startReplay} aria-label={t('Time-lapse')} title={t('Time-lapse of this area')}>
+                  <IconReplay />
+                </button>
+              )}
               {token && (
                 <button
                   className={`icon-btn${refreshing ? ' spinning' : ''}`}
@@ -1707,21 +1822,29 @@ export function App() {
             </div>
           </div>
         ) : !token ? (
-          <div className="guest-bar">
-            <div className="guest-text">
-              <b>{t('You’re looking around')}</b>
-              <span className="muted">{t('Make a free account to join a team and color the map wherever you go.')}</span>
-              {world && <TeamScore teams={world.teams} />}
-            </div>
-            <div className="guest-actions">
-              <button className="primary" onClick={() => setJoin('create')}>
-                {t('Sign up')}
-              </button>
-              <button className="secondary" onClick={() => setJoin('login')}>
-                {t('Log in')}
-              </button>
-            </div>
-          </div>
+          <StartCard onStart={begin} onLogin={() => setLoggingIn(true)} />
+        ) : keep === 'card' && me?.account && config ? (
+          <KeepCard
+            me={me}
+            token={token}
+            pixels={Math.max(me.owned, walk.painted)}
+            signIn={config.signIn}
+            onSaved={(account) => {
+              setMe((m) => m && { ...m, account });
+              setKeep('name');
+            }}
+            onSwitch={goBack}
+            onUsername={() => setKeep('login')}
+            onLater={() => setKeep(null)}
+          />
+        ) : atHome ? (
+          <AtHomeCard
+            onPick={remindLater}
+            onGoing={() => {
+              setAtHome(false);
+              if (!drawing) startDrawing();
+            }}
+          />
         ) : (
           <>
             {landCard && (
@@ -1823,6 +1946,8 @@ export function App() {
                     <IconClose />
                   </button>
                 </div>
+              ) : me && hint ? (
+                <HintBubble hint={hint} team={me.team} locked={inBackground} onAtHome={canRemind && isNew(me.progress) ? () => setAtHome(true) : undefined} />
               ) : (
                 <div className="keep-open" role="note">
                   {inBackground ? <IconWalk /> : <IconAlert />}
@@ -1954,6 +2079,10 @@ export function App() {
           alerts={alerts}
           today={today}
           onAccount={(account) => setMe((m) => m && { ...m, account })}
+          onKeep={() => {
+            setPanel(null);
+            setKeep('card');
+          }}
           onRename={changeName}
           onTutorial={() => me && startTour(me.team)}
           onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
@@ -1961,10 +2090,23 @@ export function App() {
         />
       )}
 
+      {meet && token && (
+        <MeetTeam
+          team={me?.team ?? meet.team}
+          friend={meet.friend}
+          token={token}
+          onFriend={(now) => {
+            setMeet({ ...meet, friend: now.by?.username ?? undefined });
+            // (Their new team comes over the live connection too, once that is there.)
+            void api.me(token).then(setMe, () => {});
+          }}
+          onGo={() => void letsGo()}
+        />
+      )}
+
       {tour && config && (
         <Tutorial
           team={tour.team}
-          friend={tour.friend}
           map={cm.current}
           level={config.gridLevel}
           where={() => {
@@ -1983,9 +2125,7 @@ export function App() {
           onDone={(r) => {
             if (token) signOut(); // this device's session ended with the reset, or was someone else's
             setResetLink(null);
-            setToken(r.token);
-            setTok(r.token);
-            setJoin(null);
+            enter(r);
             say(t('Password changed. You’re logged in as {name}.', { name: r.username }), 'ok');
           }}
         />
@@ -1993,17 +2133,36 @@ export function App() {
 
       {getApp && config?.app.storeUrl && <GetApp storeUrl={config.app.storeUrl} onClose={() => setGetApp(false)} />}
 
-      {!token && config && join && !resetLink && (
+      {keep && keep !== 'card' && me?.account && token && config && !loggingIn && (
+        <KeepForm
+          key={keep}
+          kind={keep}
+          me={me}
+          token={token}
+          withEmail={config.signIn.email}
+          onRename={changeName}
+          onAccount={(account) => setMe((m) => m && { ...m, account })}
+          onHadOne={() => {
+            setKeep('card');
+            setLoggingIn(true);
+          }}
+          onClose={() => setKeep(keep === 'login' ? 'card' : null)}
+          onDone={(email) => {
+            setKeep(null);
+            say(email ? t('We sent a link to {email}. Open it to confirm your email.', { email }) : t('Saved! You can log in on any phone now.'), 'ok');
+          }}
+        />
+      )}
+
+      {loggingIn && config && (!token || unsaved) && !resetLink && (
         <Onboarding
-          key={join}
-          initialMode={join}
           signIn={config.signIn}
-          onClose={closeJoin}
+          from={token ?? undefined}
+          onClose={() => setLoggingIn(false)}
           onDone={(r, created) => {
-            setToken(r.token);
-            setTok(r.token);
-            setJoin(null);
-            if (created) startTour(r.team, r.friend);
+            if (token) return goBack(r);
+            enter(r);
+            if (created) setMeet({ team: r.team, friend: r.friend, located: false });
           }}
         />
       )}

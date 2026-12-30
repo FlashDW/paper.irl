@@ -27,8 +27,9 @@ export const ES = {
   // The top bar, and the buttons on the map.
   Leaderboard: 'Clasificación',
   'Your profile': 'Tu perfil',
-  'Sign up': 'Crear cuenta',
   'Log in': 'Iniciar sesión',
+  'Sign in': 'Iniciar sesión',
+  'Sign in to keep your account': 'Inicia sesión para conservar tu cuenta',
   'Set a password to play on your other devices': 'Crea una contraseña para jugar en tus otros dispositivos',
   'Pixels you hold': 'Píxeles que tienes',
   '1 pixel ≈ {m} m': '1 píxel ≈ {m} m',
@@ -50,6 +51,78 @@ export const ES = {
   '(latest only)': '(solo los últimos)',
   'Zoom in closer to replay an area.': 'Acércate más para ver una zona en cámara rápida.',
   'Nothing has been drawn here yet.': 'Aquí todavía no hay nada dibujado.',
+
+  // Someone new: the first screen, and the one with their team.
+  'Color the real world': 'Colorea el mundo real',
+  'Walk, run or ride. Everywhere you go turns your team’s color, and loops fill in.':
+    'Camina, corre o pedalea. Por donde pases quedará del color de tu equipo, y los circuitos se rellenan.',
+  'I have an account': 'Ya tengo cuenta',
+  'By playing, you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.':
+    'Al jugar, aceptas los <terms>Términos de uso</terms> y la <privacy>Política de privacidad</privacy>.',
+  'Get moving and leave a red line. Come back to it, and everything inside turns red.':
+    'Ponte en marcha y deja una línea roja. Regresa a ella y todo lo de dentro se pinta de rojo.',
+  'Get moving and leave a blue line. Come back to it, and everything inside turns blue.':
+    'Ponte en marcha y deja una línea azul. Regresa a ella y todo lo de dentro se pinta de azul.',
+  'Get moving and leave a green line. Come back to it, and everything inside turns green.':
+    'Ponte en marcha y deja una línea verde. Regresa a ella y todo lo de dentro se pinta de verde.',
+  'Get moving and leave a yellow line. Come back to it, and everything inside turns yellow.':
+    'Ponte en marcha y deja una línea amarilla. Regresa a ella y todo lo de dentro se pinta de amarillo.',
+  'Let’s go': '¡Vamos!',
+  'Watch where you’re going, not your phone. In a car, let a passenger hold it.':
+    'Mira por dónde vas, no el teléfono. En un vehículo, que lo lleve alguien que no conduzca.',
+
+  // …what they are told while they draw their first loop,
+  'Now get moving! You leave a red line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea roja.',
+  'Now get moving! You leave a blue line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea azul.',
+  'Now get moving! You leave a green line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea verde.',
+  'Now get moving! You leave a yellow line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea amarilla.',
+  'You can lock your phone: it keeps drawing.': 'Puedes bloquear el teléfono: sigue dibujando.',
+  'Keep paper.irl open, with the screen on.': 'Deja paper.irl abierta y la pantalla encendida.',
+  'Nice line! Now get back to where you started, and everything inside turns red.':
+    '¡Buena línea! Ahora vuelve a donde empezaste y todo lo de dentro se pinta de rojo.',
+  'Nice line! Now get back to where you started, and everything inside turns blue.':
+    '¡Buena línea! Ahora vuelve a donde empezaste y todo lo de dentro se pinta de azul.',
+  'Nice line! Now get back to where you started, and everything inside turns green.':
+    '¡Buena línea! Ahora vuelve a donde empezaste y todo lo de dentro se pinta de verde.',
+  'Nice line! Now get back to where you started, and everything inside turns yellow.':
+    '¡Buena línea! Ahora vuelve a donde empezaste y todo lo de dentro se pinta de amarillo.',
+
+  // …a reminder if they are at home,
+  'Not out right now?': '¿No puedes salir ahora?',
+  'A pixel is about 15 meters wide, so there’s nothing to color from the couch. <b>Get a reminder for your first loop:</b>':
+    'Un píxel mide unos 15 metros, así que desde el sofá no hay nada que colorear. <b>Recibe un recordatorio para tu primer circuito:</b>',
+  'In an hour': 'En una hora',
+  'This evening': 'Esta tarde',
+  Tomorrow: 'Mañana',
+  'Tomorrow morning': 'Mañana temprano',
+  'Tomorrow at noon': 'Mañana al mediodía',
+  'Tomorrow evening': 'Mañana por la tarde',
+  'I’m heading out now': 'Salgo ahora',
+  'See you later! Your reminder comes at {time}.': '¡Hasta luego! Recibirás tu recordatorio hoy ({time}).',
+  'See you tomorrow! Your reminder comes at {time}.': '¡Hasta mañana! Recibirás tu recordatorio mañana ({time}).',
+  'Time for your first loop': 'Es hora de tu primer circuito',
+  'Go around a block, and everything inside turns your team’s color.': 'Da una vuelta a la manzana y todo lo de dentro quedará del color de tu equipo.',
+
+  // …and after it, signing in to keep it.
+  'Keep your {n} pixels': 'Conserva tus {n} píxeles',
+  'Keep your account': 'Conserva tu cuenta',
+  'You’re playing as <b>{name}</b>. Sign in so your land is still yours if you lose your phone.':
+    'Juegas como <b>{name}</b>. Inicia sesión para que tu territorio siga siendo tuyo si pierdes el teléfono.',
+  'Use a username': 'Usar un nombre de usuario',
+  Later: 'Más tarde',
+  'You’ve played before': 'Ya jugaste antes',
+  'Your {provider} account opens <b>{name}</b> on Team {team}. Go back to it, and what you drew here comes along, in its team’s color.':
+    'Tu cuenta de {provider} abre <b>{name}</b>, del equipo {team}. Si vuelves a esa cuenta, lo que dibujaste aquí irá contigo, con el color de su equipo.',
+  'Go back to {name}': 'Volver a {name}',
+  'You’re {name} again. What you drew came along.': 'Vuelves a ser {name}. Lo que dibujaste vino contigo.',
+  'What you’ve drawn here comes along, in the color of that account’s team.': 'Lo que dibujaste aquí irá contigo, con el color del equipo de esa cuenta.',
+  'Pick a username and password': 'Elige un nombre de usuario y una contraseña',
+  'With them you can log in on any phone and get back to your land.': 'Con ellos podrás iniciar sesión en cualquier teléfono y volver a tu territorio.',
+  'Your land is safe': 'Tu territorio está a salvo',
+  'Now pick the name other players see on the leaderboards, or keep this one.': 'Ahora elige el nombre que verán los demás en las clasificaciones, o quédate con este.',
+  'Save my account': 'Guardar mi cuenta',
+  'Keep {name}': 'Quedarme con {name}',
+  'Saved! You can log in on any phone now.': '¡Listo! Ya puedes iniciar sesión en cualquier teléfono.',
 
   // The drawing bar, and the cards above it.
   'Start drawing': 'Dibujar',
@@ -116,7 +189,7 @@ export const ES = {
   // Tapping the map.
   'Team {team} (your team)': 'Equipo {team} (tu equipo)',
   'Not drawn yet. Go here while drawing to make it yours.': 'Sin dibujar todavía. Pasa por aquí dibujando y será tuyo.',
-  'Not drawn yet. Sign up to draw it by going there.': 'Sin dibujar todavía. Crea una cuenta y ve hasta ahí para dibujarlo.',
+  'Not drawn yet. Tap Start drawing and go there to color it.': 'Sin dibujar todavía. Toca Dibujar y ve hasta ahí para colorearlo.',
   'Not drawn yet. Get the app to draw it by going there.': 'Sin dibujar todavía. Descarga la app y ve hasta ahí para dibujarlo.',
 
   // Location and connection.
@@ -333,7 +406,12 @@ export const ES = {
   'Password saved. You can now log in on your other devices.': 'Contraseña guardada. Ya puedes iniciar sesión en tus otros dispositivos.',
   'Password changed. You’re logged in as {name}.': 'Contraseña cambiada. Iniciaste sesión como {name}.',
   'You’re logged out.': 'Se cerró tu sesión.',
+  'Sign in to keep this account': 'Inicia sesión para conservar esta cuenta',
+  'Right now it’s only on this phone.': 'Por ahora solo está en este teléfono.',
   'Log out on this device': 'Cerrar sesión en este dispositivo',
+  '<b>Log out of {name}?</b> It’s only on this phone, so there’s no way back into it after that. Sign in first to keep your land.':
+    '<b>¿Cerrar la sesión de {name}?</b> Esta cuenta solo está en este teléfono, así que después no podrás volver a ella. Inicia sesión antes para conservar tu territorio.',
+  'Log out anyway': 'Cerrar sesión de todos modos',
   'Delete account…': 'Eliminar cuenta…',
   '<b>Delete your account?</b> Your pixels come off the map, and your account, trips, achievements, email and sign-ins are erased for good. This can’t be undone.':
     '<b>¿Eliminar tu cuenta?</b> Tus píxeles desaparecen del mapa, y tu cuenta, tus recorridos, tus logros, tu correo y tus formas de iniciar sesión se borran para siempre. No se puede deshacer.',
@@ -396,11 +474,7 @@ export const ES = {
   'Create account': 'Crear cuenta',
   'Pick a username': 'Elige un nombre de usuario',
   'Reset your password': 'Restablece tu contraseña',
-  'Close and look around the map': 'Cerrar y explorar el mapa',
   'Look around first': 'Explorar primero',
-  'The whole world is the map. Join one of four teams, press Start drawing and get moving: everywhere you go turns your team’s color, and loops you close fill in.':
-    'El mapa es el mundo entero. Entra en uno de los cuatro equipos, toca Dibujar y ponte en marcha: por donde pases quedará del color de tu equipo, y los circuitos que cierres se rellenarán.',
-  'Just looking? <look>Look around the map first</look>, no account needed.': '¿Solo quieres mirar? <look>Explora el mapa primero</look>, sin cuenta.',
   Username: 'Nombre de usuario',
   'Username or email': 'Nombre de usuario o correo',
   'Your username or email': 'Tu nombre de usuario o correo',
@@ -498,6 +572,4 @@ export const ES = {
   'A code to scan, for the App Store': 'Un código para escanear que lleva al App Store',
   'See it on the App Store': 'Ver en el App Store',
   'You play by going places, so paper.irl is an app for iPhone only for now.': 'Se juega yendo de un lugar a otro, así que por ahora paper.irl es solo una app para iPhone.',
-  'You’re looking around': 'Estás explorando',
-  'Make a free account to join a team and color the map wherever you go.': 'Crea una cuenta gratis para entrar en un equipo y colorear el mapa por donde vayas.',
 } as const satisfies Catalog;

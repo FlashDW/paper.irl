@@ -10,6 +10,7 @@ import type {
   Invites,
   Leaderboard,
   LoginProvider,
+  OtherAccount,
   Period,
   PlayerStats,
   ReportedPlayer,
@@ -19,14 +20,20 @@ import type {
 } from '../../shared/protocol';
 
 import type { AlertKind, LandAlert } from '../../shared/alerts';
+import { forgetLogin, keepLogin, TOKEN_KEY } from './keptLogin';
 import { lang, t } from './lang';
 import { SERVER, viewOnly } from './native';
 
-const TOKEN_KEY = 'paperirl.token';
-
+/** This device's login (null: nobody plays on it yet). */
 export const getToken = () => (viewOnly ? null : localStorage.getItem(TOKEN_KEY));
-export const setToken = (token: string) => localStorage.setItem(TOKEN_KEY, token);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+export const setToken = (token: string) => {
+  localStorage.setItem(TOKEN_KEY, token);
+  keepLogin(token);
+};
+export const clearToken = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  forgetLogin();
+};
 
 /** What players see when the game's server doesn't answer: no connection, or the server is down. */
 const UNREACHABLE = 'Can’t reach paper.irl. Check your internet connection and try again.';
@@ -52,18 +59,19 @@ const request = (path: string, init?: RequestInit) =>
 
 /**
  * The server said no: its message, and which `field` of what was sent it is about, if one. `expired`:
- * signing in with Google or Apple took too long, and has to start again.
+ * signing in with Google or Apple took too long, and has to start again. `opens`: the other account that
+ * a Google or Apple login opens already, so it can't open this one.
  */
-export type ServerError = Error & { status?: number; field?: string; expired?: boolean };
+export type ServerError = Error & { status?: number; field?: string; expired?: boolean; opens?: OtherAccount };
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
-    const { error, field, expired } = body as { error?: string; field?: string; expired?: boolean };
+    const { error, field, expired, opens } = body as { error?: string } & Pick<ServerError, 'field' | 'expired' | 'opens'>;
     // 502 to 504 without the server's own message: the host couldn't reach the game's server.
     const gateway = r.status >= 502 && r.status <= 504;
     const err = new Error(error ?? (gateway ? t(UNREACHABLE) : t('Request failed ({status})', { status: r.status })));
-    throw Object.assign(err, { status: r.status, field, expired }) satisfies ServerError;
+    throw Object.assign(err, { status: r.status, field, expired, opens }) satisfies ServerError;
   }
   // A reply cut short (e.g. its request was cancelled) is an error, not an empty answer, and one
   // that isn't the server's (e.g. a Wi-Fi network's sign-in page) means it wasn't reached.
@@ -94,13 +102,22 @@ export interface SignInProof {
   name?: string;
 }
 
+/**
+ * `from`, when logging in: the login this phone has been playing with, to an account nobody else can log
+ * in to. What was drawn with it comes along (see isUnsaved).
+ */
 export const api = {
   config: () => request(`/api/config`).then((r) => json<ServerConfig>(r)),
+  /** To play without signing up: an account with a made-up name (`friend`: who invited them). */
+  start: (friend?: string) => post('/api/start', { friend }).then((r) => json<AuthResult>(r)),
+  /** The app was opened on this phone for the first time: the server only counts it. */
+  opened: () => post('/api/opened', {}).then((r) => json<{ ok: true }>(r)),
   /** A new account; with an email, a link to confirm it is sent there. `friend`: who invited them. */
   register: (username: string, password: string, more: { email?: string; friend?: string } = {}) =>
     post('/api/register', { username, password, ...more }).then((r) => json<AuthResult>(r)),
   /** Log in with a username, or with an account's confirmed email. */
-  login: (username: string, password: string) => post('/api/login', { username, password }).then((r) => json<AuthResult>(r)),
+  login: (username: string, password: string, from?: string) =>
+    post('/api/login', { username, password, from }).then((r) => json<AuthResult>(r)),
   /** Emails a link to set a new password, if the account has a confirmed email. Always answers ok. */
   forgotPassword: (login: string) => post('/api/password/forgot', { login }).then((r) => json<{ ok: true }>(r)),
   /** Sets a new password with an emailed link: logs out everywhere else and in here. */
@@ -112,8 +129,8 @@ export const api = {
     post('/api/email', { email }, token).then((r) => json<{ ok: true; account: Account }>(r)),
   cancelEmail: (token: string) => post('/api/email/cancel', {}, token).then((r) => json<{ ok: true; account: Account }>(r)),
   /** Sign in with Google or Apple. A first sign-in asks for a username (`needsName`). */
-  signIn: (provider: LoginProvider, proof: SignInProof) =>
-    post(`/api/signin/${provider}`, proof).then((r) => json<SignInReply>(r)),
+  signIn: (provider: LoginProvider, proof: SignInProof, from?: string) =>
+    post(`/api/signin/${provider}`, { ...proof, from }).then((r) => json<SignInReply>(r)),
   finishSignIn: (ticket: string, username: string, friend?: string) =>
     post('/api/signin/finish', { ticket, username, friend }).then((r) => json<AuthResult>(r)),
   linkLogin: (token: string, provider: LoginProvider, proof: SignInProof) =>

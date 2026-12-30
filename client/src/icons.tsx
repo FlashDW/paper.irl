@@ -24,7 +24,7 @@ const SHAPES: Record<Team, React.ReactElement> = {
   green: <circle cx="6" cy="6" r="4.8" />,
   yellow: <path d="M6 .4 11.6 6 6 11.6 .4 6z" />,
 };
-const TeamShape = ({ team, big, label }: { team: Team; big?: boolean; label?: string }) => (
+export const TeamShape = ({ team, big, label }: { team: Team; big?: boolean; label?: string }) => (
   <svg className={`team-shape${big ? ' big' : ''}`} viewBox="0 0 12 12" style={{ fill: `var(--${team})` }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label}>
     {SHAPES[team]}
   </svg>

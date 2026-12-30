@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
+import { restoreLogin } from './keptLogin';
 import { lang, locale, phoneSaysLang, startLang } from './lang';
 import { isApp, watchPhoneSettings } from './native';
 import { keepPageInPlace } from './pageFix';
@@ -31,10 +32,12 @@ watchPhoneSettings(({ withoutColor, language }) => {
   startupMark(`language: iPhone ${language}, page ${lang()} (${locale()}), browser ${navigator.languages.join()}`);
 });
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
+void restoreLogin().finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  ),
 );

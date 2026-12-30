@@ -348,6 +348,7 @@ export class CanvasMap {
     this.ev.onZoom(this.map.getZoom());
     this.setMe(this.me);
     this.setTrail(this.trail);
+    if (this.pendingUnpad) this.unpad();
     if (this.pendingFly) this.flyTo(...this.pendingFly);
     this.pendingFly = null;
   }
@@ -1069,10 +1070,15 @@ export class CanvasMap {
     g.globalCompositeOperation = 'source-over';
   }
 
+  /** On the way to you (see flyTo), with where you've gone on to meanwhile (`next`). */
+  private flight: { next: [number, number] | null } | null = null;
+
   /** Keeps you in the middle of the map (while drawing), without changing the zoom. */
   follow(lng: number, lat: number) {
     if (!this.ready) return;
-    this.map.easeTo({ center: [lng, lat], duration: 600 });
+    // (A flight isn't cut short, which would leave the map halfway: it goes on to you after landing.)
+    if (this.flight) this.flight.next = [lng, lat];
+    else this.map.easeTo({ center: [lng, lat], duration: 600 });
   }
 
   private pendingFly: [number, number, number] | null = null;
@@ -1087,22 +1093,35 @@ export class CanvasMap {
       this.pendingFly = [lng, lat, zoom]; // performed once the map has loaded
       return;
     }
-    const target = Math.max(zoom, Math.min(this.map.getZoom(), this.level - 1.5));
-    if (target - this.map.getZoom() > 1.5) this.prepareFlyIn(lngLatToCell(lng, lat, this.level));
+    const from = this.map.getZoom();
+    const target = Math.max(zoom, Math.min(from, this.level - 1.5));
     this.map.flyTo({ center: [lng, lat], zoom: target, speed: 1.6, essential: true });
+    // (Only now: a movement this one cut short has ended by here, so what ends next is this flight.)
+    if (target - from > 1.5) this.prepareFlyIn(lngLatToCell(lng, lat, this.level));
+    const flight: NonNullable<CanvasMap['flight']> = { next: null };
+    this.flight = flight;
+    this.map.once('moveend', () => {
+      if (this.destroyed || this.flight !== flight) return;
+      this.flight = null;
+      // (Not if something ended it on the way, like a finger on the map.)
+      if (flight.next && Math.abs(this.map.getZoom() - target) < 0.01) this.follow(...flight.next);
+    });
   }
 
   /** Chunks around the destination of a fly-in, shown while flying (null otherwise). */
   private flyChunks: string[] | null = null;
+  /** Fly-ins so far. */
+  private flyIns = 0;
 
   /**
    * While flying in, the map stretches zoomed-out overview tiles until sharper ones load, so one
    * drawn pixel can briefly look kilometres wide. So the overview is hidden during the flight,
    * and instead the real pixels around the destination are loaded up front and drawn at their true
-   * size as soon as they are big enough to see.
+   * size as soon as they are big enough to see. (Call it with the flight started.)
    */
   private prepareFlyIn(cell: Cell) {
     const m = this.map;
+    const id = ++this.flyIns;
     const last = 2 ** this.level / CHUNK_SIZE - 1;
     const cx = Math.floor(cell.x / CHUNK_SIZE), cy = Math.floor(cell.y / CHUNK_SIZE);
     const keys: string[] = [];
@@ -1117,7 +1136,7 @@ export class CanvasMap {
     this.parts.setPaint('overview', 'raster-opacity', 0);
     let shown = false;
     const show = () => {
-      if (shown || this.destroyed) return;
+      if (shown || this.destroyed || id !== this.flyIns) return; // (the next one shows it, once that has landed)
       shown = true;
       this.parts.setPaint('overview', 'raster-opacity', 1);
     };
@@ -1214,14 +1233,20 @@ export class CanvasMap {
     // (Zoomed out to the globe, the view just comes back to the middle of the screen.)
     if (!panelOpen) padding = NO_PAD;
     const [lng, lat] = center;
-    if (back.zoom - this.map.getZoom() > 1.5) this.prepareFlyIn(lngLatToCell(lng, lat, this.level));
+    const from = this.map.getZoom();
     this.map.flyTo({ center, zoom: back.zoom, padding, duration: 1200, essential: true });
+    if (back.zoom - from > 1.5) this.prepareFlyIn(lngLatToCell(lng, lat, this.level));
     return true;
   }
 
-  /** Back to the map's center mid screen once the panel is gone, keeping the view where it can. */
+  private pendingUnpad = false;
+
+  /** Back to the map's center mid screen once the panel (or the card it opened above) is gone, keeping the view where it can. */
   unpad() {
-    if (!this.ready) return;
+    if (!this.ready) {
+      this.pendingUnpad = true;
+      return;
+    }
     const p = this.padding();
     if (!p.top && !p.bottom && !p.left && !p.right) return;
     const { w, h } = this.screen();

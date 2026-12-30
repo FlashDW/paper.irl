@@ -25,6 +25,8 @@ type Options = { enableHighAccuracy: boolean; maximumAge: number; timeout: numbe
 /** Where fixes come from: the browser's Geolocation API, or in the app, the phone's own. */
 interface Source {
   available(): boolean;
+  /** Asks whether the game may use the location, if that hasn't been answered yet: false if it may not. */
+  ask(): Promise<boolean>;
   /** Fixes as they come, until the returned function is called. */
   watch(onFix: (f: Fix) => void, onTrouble: (t: Trouble) => void, o: Options): () => void;
   once(o: Options): Promise<Fix | Trouble>;
@@ -43,6 +45,12 @@ const webTrouble = (e: GeolocationPositionError): Trouble =>
 
 const web: Source = {
   available: () => 'geolocation' in navigator,
+  // (A browser asks when it is first looked up.)
+  async ask() {
+    const known = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+    if (known && known.state !== 'prompt') return known.state === 'granted';
+    return (await web.once({ enableHighAccuracy: false, maximumAge: 600_000, timeout: 10_000 })) !== 'denied';
+  },
   watch(onFix, onTrouble, o) {
     const id = navigator.geolocation.watchPosition((p) => onFix(fixOf(p.coords)), (e) => onTrouble(webTrouble(e)), o);
     return () => navigator.geolocation.clearWatch(id);
@@ -89,6 +97,10 @@ const plugin = () => import('@capacitor/geolocation');
 
 const app: Source = {
   available: () => true,
+  ask: () =>
+    plugin()
+      .then(({ Geolocation: g }) => g.requestPermissions())
+      .then((p) => p.location !== 'denied', (e) => appTrouble(e) !== 'denied'),
   watch(onFix, onTrouble, o) {
     let stopped = false;
     const id = plugin().then(({ Geolocation: g }) =>
@@ -125,6 +137,9 @@ const app: Source = {
 };
 
 const source: Source = isApp ? app : web;
+
+/** Asks to use the device's location, before anything needs it (see Source.ask). */
+export const allowLocation = async () => source.available() && (await source.ask());
 
 /**
  * The device's location (see Source). When `simulated` is given (testing tools), it replaces the

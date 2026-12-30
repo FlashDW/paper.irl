@@ -83,13 +83,21 @@ jobs:
         run: |
           # CAPACITOR_DEBUG=true: this build writes the page's console to the app's output, which
           # the next step reads. (App Store builds leave it off.)
-          if ! xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+          build() {
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
               -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO CAPACITOR_DEBUG=true build > xcodebuild.log 2>&1; then
-            { grep -E "error:|error -|fatal" xcodebuild.log || true; } | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
-            tail -80 xcodebuild.log
-            exit 1
+              CAPACITOR_DEBUG=true "$@" build > xcodebuild.log 2>&1
+          }
+          # Signed only to run on this Mac, which takes no Apple account: a simulator doesn't let an
+          # unsigned app use the Keychain (KeptLoginPlugin.swift). If that doesn't work, unsigned.
+          if ! build CODE_SIGN_IDENTITY=-; then
+            { grep -E "error:|error -|fatal" xcodebuild.log || true; } | sort -u | head -5 | while IFS= read -r line; do echo "::warning::Signed to run locally: $line"; done
+            if ! build CODE_SIGNING_ALLOWED=NO; then
+              { grep -E "error:|error -|fatal" xcodebuild.log || true; } | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+              tail -80 xcodebuild.log
+              exit 1
+            fi
           fi
           tail -5 xcodebuild.log
 
@@ -117,7 +125,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b > /dev/null
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
             --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 || true
-          codesign --force --deep --sign - "$app"
+          codesign --verify --deep "$app" 2>/dev/null || codesign --force --deep --sign - "$app"
           xcrun simctl install "$udid" "$app"
           touch "$RUNNER_TEMP/launched" # crash reports newer than this are from this run
           xcrun simctl launch --console-pty "$udid" "$bundle" > "$out/console.txt" 2>&1 &
@@ -219,6 +227,10 @@ jobs:
             echo "::error::The page doesn't find the app's share sheet (ShareSheetPlugin.swift)."; failed=1
           elif grep -q "phone settings: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find the app's phone settings (PhoneSettingsPlugin.swift)."; failed=1
+          elif grep -q "iPhone's Keychain: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find where the app keeps the login (KeptLoginPlugin.swift)."; failed=1
+          elif grep -q "the app's reminder: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find the app's reminder (ReminderPlugin.swift)."; failed=1
           elif [ -n "$(language console)" ] && [ "$(language console)" != "iPhone en, page en" ]; then
             echo "::error::On an iPhone in English the game isn't in English: $(language console)."; failed=1
           elif [ -n "$(language console-spanish)" ] && [ "$(language console-spanish)" != "iPhone es, page es" ]; then
@@ -231,6 +243,9 @@ jobs:
             echo "::error::The game came up, but its first screen isn't there (see the screenshot)."; failed=1
           fi
           [ "${running:-0}" -gt 0 ] || { echo "::error::The app closed by itself."; failed=1; }
+          # (A warning only: it may be the simulator's fault, see "Signed only to run on this Mac".)
+          keychain=$(grep -oE "ms: the iPhone's Keychain: .*" "$out/console.txt" | tail -1 | sed "s/^ms: the iPhone's Keychain: //" || true)
+          [ "$keychain" = works ] || echo "::warning::The login may not be kept in the Keychain (KeptLoginPlugin.swift). The page says: ${keychain:-nothing}"
           [ -n "$(language console)" ] && [ -n "$(language console-spanish)" ] \
             || echo "::warning::The page didn't say which language it's in (English start: $(language console); Spanish start: $(language console-spanish))."
 

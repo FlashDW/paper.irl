@@ -1,23 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { listText } from '../../shared/alerts';
 import { lngLatToCell, type Cell } from '../../shared/grid';
-import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { TEAMS, TEAM_NAMES, type Team } from '../../shared/protocol';
 import type { CanvasMap, Pad } from './canvasMap';
 import { ColorHelp } from './Display';
 import { IconAlert, IconReplay, IconWalk } from './icons';
 import { t } from './lang';
 import { rich } from './rich';
+import { TeamScreen, teamStyle } from './TeamScreen';
 import { pixelsText } from './text';
 import { demoScene, type DemoScene } from './tutorialDemo';
 import { buzz } from './native';
 import { canDrawInBackground } from './backgroundTrip';
 
 /**
- * How to play, shown right after making an account (and again from your profile). The game's own
- * map is the stage: it dives down to where you are, a demo walk draws a trail, cuts through another
- * team's pixels and closes a loop that floods in; then the game's buttons are pointed out. Nothing
- * in the demo is real: it is never sent to the server, and it is gone when the tutorial ends.
+ * How to play, step by step, from the ? in your profile. (Someone new is told while they draw: see
+ * coach.ts.) The game's own map is the stage: it dives down to where you are, a demo walk draws a
+ * trail, cuts through another team's pixels and closes a loop that floods in; then the game's buttons
+ * are pointed out. Nothing in the demo is real: it is never sent to the server, and it is gone when the
+ * tutorial ends.
  */
 
 type StepId = 'welcome' | 'you' | 'move' | 'take' | 'loop' | 'board' | 'safety' | 'go';
@@ -40,7 +41,6 @@ export type SavedView = { center: [number, number]; zoom: number };
 
 export function Tutorial({
   team,
-  friend,
   map,
   level,
   where,
@@ -48,8 +48,6 @@ export function Tutorial({
   onFinish,
 }: {
   team: Team;
-  /** Who invited you (then it's their team), right after making an account. */
-  friend?: string;
   map: CanvasMap | null;
   level: number;
   /** Where you are, if known. */
@@ -222,47 +220,23 @@ export function Tutorial({
     };
   }, [id]);
 
-  const teamStyle = {
-    '--team': `var(--${team})`,
-    '--team-ink': `var(--on-${team})`,
-    '--team-text': `var(--${team}-text)`,
-  } as CSSProperties;
-  const mosaic = useMemo(() => mosaicSquares(), []);
-
   if (id === 'welcome') {
     return (
-      <div className="tour tour-welcome" style={teamStyle} role="dialog" aria-modal="true" aria-labelledby="tour-title">
-        <div className="tour-mosaic" aria-hidden>
-          {mosaic.map((m, i) => (
-            <span key={i} style={{ left: `${m.x}%`, top: `${m.y}%`, width: m.size, height: m.size, opacity: m.alpha, animationDelay: `${m.delay}ms, ${m.delay + 600}ms` }} />
-          ))}
-        </div>
-        <div className="tour-welcome-body">
-          <div className="tour-badge" aria-hidden>
-            <span />
-          </div>
-          <p className="tour-kicker">{t('Welcome to paper.irl')}</p>
-          <h1 id="tour-title">{t('You’re on Team {team}', { team: T })}</h1>
-          <p className="tour-lead">
-            {friend && <b>{t('{friend} invited you, so you’re on the same team.', { friend })} </b>}
-            {t('{team} is racing {others} to color the real world, one pixel at a time. Here’s how to play: it takes about 30 seconds.', {
-              team: T,
-              others: listText(others, t),
-            })}
-          </p>
-          <button ref={primary} className="tour-cta" onClick={next}>
-            {t('Show me how')}
-          </button>
-          <button className="tour-skip-link" onClick={() => finish(false)}>
-            {t('Skip, I’ll figure it out')}
-          </button>
-          <p className="tour-fine">
-            {friend
-              ? t('Once you’ve drawn {n} pixels, you and {friend} both get {xp} XP.', { n: INVITE_PIXELS, friend, xp: FRIEND_XP })
-              : t('New players join the team with the fewest players, to keep things even.')}
-          </p>
-        </div>
-      </div>
+      <TeamScreen team={team}>
+        <p className="tour-lead">
+          {t('{team} is racing {others} to color the real world, one pixel at a time. Here’s how to play: it takes about 30 seconds.', {
+            team: T,
+            others: listText(others, t),
+          })}
+        </p>
+        <button ref={primary} className="tour-cta" onClick={next}>
+          {t('Show me how')}
+        </button>
+        <button className="tour-skip-link" onClick={() => finish(false)}>
+          {t('Skip, I’ll figure it out')}
+        </button>
+        <p className="tour-fine">{t('New players join the team with the fewest players, to keep things even.')}</p>
+      </TeamScreen>
     );
   }
 
@@ -275,7 +249,7 @@ export function Tutorial({
   const steps = STEPS.length - 1;
 
   return (
-    <div className={`tour tour-${id}${spotSel ? ' tour-spotlit' : ''}`} style={teamStyle}>
+    <div className={`tour tour-${id}${spotSel ? ' tour-spotlit' : ''}`} style={teamStyle(team)}>
       {id === 'safety' && <div className="tour-scrim" />}
       {spotSel && spot && (
         <button
@@ -475,16 +449,3 @@ const IconCar = () => (
     <circle cx="16.5" cy="19" r="1.5" />
   </svg>
 );
-
-/** The squares drifting behind the welcome: the same every time (a fixed pseudo-random sequence). */
-function mosaicSquares() {
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  return Array.from({ length: 34 }, () => ({
-    x: rand() * 100,
-    y: rand() * 100,
-    size: Math.round(10 + rand() ** 2 * 54),
-    alpha: 0.1 + rand() * 0.28,
-    delay: Math.round(rand() * 1100),
-  }));
-}

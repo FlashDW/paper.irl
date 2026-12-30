@@ -44,6 +44,8 @@ export interface Alerts {
   state: (kind: NoticeKind) => AlertState;
   /** Whether to offer a kind on a card: it's off, you haven't said no, and neither has the iPhone. */
   canOffer: (kind: NoticeKind) => boolean;
+  /** Asks the iPhone (the first time) whether the game may send notifications at all. */
+  allow: () => Promise<boolean>;
   /** Asks the iPhone (the first time) and turns a kind on. An error says what went wrong. */
   turnOn: (kind: NoticeKind) => Promise<AlertState>;
   turnOff: (kind: NoticeKind) => Promise<void>;
@@ -131,10 +133,14 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
   const lang = useLang(); // (the app keeps the notice's words, for when it needs them)
   useEffect(() => noticeWhenStopped(whenStopped), [whenStopped, lang]);
 
+  const allow = useCallback(async () => {
+    const { receive } = await PushNotifications.requestPermissions();
+    setPermission(receive);
+    return receive === 'granted';
+  }, []);
   const turnOn = useCallback(
     async (kind: NoticeKind) => {
-      const { receive } = await PushNotifications.requestPermissions();
-      const ok = receive === 'granted';
+      const ok = await allow();
       if (ok) {
         const about = ALERT_KINDS.filter((k) => k === kind || choice(k) === 'on');
         // (The phone's own needs no server. Alerts that were waiting for the iPhone's yes start too, if they can.)
@@ -142,10 +148,9 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
         else if (about.length) void register(about).catch(() => {});
       }
       choose(kind, 'on');
-      setPermission(receive);
       return ok ? 'on' : 'blocked';
     },
-    [register, choose],
+    [allow, register, choose],
   );
 
   /** None come to this phone from the server any more, even if it can't be told now. */
@@ -170,7 +175,7 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
   }, [choose]);
   const decline = useCallback((kind: NoticeKind) => choose(kind, 'no'), [choose]);
 
-  return { kinds, state, canOffer, turnOn, turnOff, decline, forget };
+  return { kinds, state, canOffer, allow, turnOn, turnOff, decline, forget };
 }
 
 /** What an alert says, and what it is about (an AlertKind, or 'test'; and which player, if it's about one). */

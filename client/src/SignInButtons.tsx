@@ -191,17 +191,19 @@ export function SignInButton(props: ButtonProps) {
 /** In the app, Apple's button comes first, as Apple likes it. */
 const ORDER: readonly LoginProvider[] = isApp ? ['apple', 'google'] : ['google', 'apple'];
 
-/** Both buttons (those the server offers), then "or" before the username form. */
+/** Both buttons (those the server offers), and an "or" after them if a username form comes next. */
 export function ProviderButtons({
   google,
   apple,
   busy,
+  or,
   onProof,
   onError,
 }: {
   google: string | null;
   apple: string | null;
   busy: boolean;
+  or?: boolean;
   onProof: (provider: LoginProvider, proof: SignInProof) => void;
   onError: (message: string) => void;
 }) {
@@ -215,9 +217,11 @@ export function ProviderButtons({
           return id && <SignInButton key={p} provider={p} clientId={id} onProof={(proof) => onProof(p, proof)} onError={onError} />;
         })}
       </div>
-      <div className="or" role="separator">
-        <span>{t('or')}</span>
-      </div>
+      {or && (
+        <div className="or" role="separator">
+          <span>{t('or')}</span>
+        </div>
+      )}
     </>
   );
 }

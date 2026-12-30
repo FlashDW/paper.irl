@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { everyStore, inviterIn, joinLink } from '../../shared/links';
-import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig } from '../../shared/protocol';
+import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig, type Team } from '../../shared/protocol';
 import { api } from './api';
 import { IconFriends, TeamDot } from './icons';
 import { pageLink, t } from './lang';
@@ -37,6 +37,51 @@ export const inviteOffer = {
   close: () => localStorage.setItem(OFFER_KEY, 'no'),
 };
 
+/** Saying who invited you after all, which puts you on their team. */
+export function JoinFriend({ team, token, onJoined }: { team: Team; token: string; onJoined: (now: Invites) => void }) {
+  const [friend, setFriend] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const join = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      onJoined(await api.joinFriend(token, friend));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="friend-form" onSubmit={join}>
+      <label htmlFor="friend-name" className="small">
+        {t('Enter their username to join their team (you’re on Team {team} now).', { team: t(TEAM_NAMES[team]) })}
+      </label>
+      <div className="friend-row">
+        <input
+          id="friend-name"
+          autoFocus
+          value={friend}
+          onChange={(e) => setFriend(inviterIn(e.target.value))}
+          placeholder={t('Friend’s username')}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <button className="resume-btn" disabled={busy || friend.trim().length < 3}>
+          {t('Join')}
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </form>
+  );
+}
+/** What to say once you have. */
+export const onTeamText = (now: Invites) =>
+  now.by?.username ? t('You’re on {name}’s team now!', { name: now.by.username }) : t('You’re on your friend’s team now!');
+
 /** In your profile: invite a friend, who has joined, and (before you've drawn anything) who invited you. */
 export function FriendsCard({
   me,
@@ -65,24 +110,12 @@ export function FriendsCard({
     };
   }, [token, version, drawn]);
 
-  /** The name being typed in for "Invited by a friend?" (null: not opened). */
-  const [friend, setFriend] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const now = await api.joinFriend(token, friend ?? '');
-      setInvites(now);
-      setFriend(null);
-      say(now.by?.username ? t('You’re on {name}’s team now!', { name: now.by.username }) : t('You’re on your friend’s team now!'), 'ok');
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  /** "Invited by a friend?" was tapped. */
+  const [joining, setJoining] = useState(false);
+  const joined = (now: Invites) => {
+    setInvites(now);
+    setJoining(false);
+    say(onTeamText(now), 'ok');
   };
 
   return (
@@ -121,33 +154,12 @@ export function FriendsCard({
         </p>
       )}
       {invites?.canJoin &&
-        (friend === null ? (
-          <button className="link small-link friend-link" onClick={() => setFriend('')}>
+        (joining ? (
+          <JoinFriend team={me.team} token={token} onJoined={joined} />
+        ) : (
+          <button className="link small-link friend-link" onClick={() => setJoining(true)}>
             {t('Invited by a friend?')}
           </button>
-        ) : (
-          <form className="friend-form" onSubmit={join}>
-            <label htmlFor="friend-name" className="small">
-              {t('Enter their username to join their team (you’re on Team {team} now).', { team: t(TEAM_NAMES[me.team]) })}
-            </label>
-            <div className="friend-row">
-              <input
-                id="friend-name"
-                autoFocus
-                value={friend}
-                onChange={(e) => setFriend(inviterIn(e.target.value))}
-                placeholder={t('Friend’s username')}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <button className="resume-btn" disabled={busy || friend.trim().length < 3}>
-                {t('Join')}
-              </button>
-            </div>
-            {error && <p className="error">{error}</p>}
-          </form>
         ))}
     </div>
   );

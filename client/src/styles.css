@@ -570,10 +570,57 @@ button:disabled { cursor: default; }
 .status ~ .celebrate { top: calc(108px + var(--safe-t)); }
 @keyframes celebrate-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.92); } }
 
-/* ---------- visitors (no account yet) ---------- */
+/* ---------- someone new: the cards at the bottom (Start.tsx, KeepLand.tsx, Hints.tsx) ---------- */
+.card {
+  width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 16px;
+  background: var(--surface); border-radius: 22px; box-shadow: 0 14px 44px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.08);
+  animation: card-in 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(20px); } }
+.card h1, .card h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.card p { margin: 0; }
+.card-text { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
+.card-text b { color: var(--ink); overflow-wrap: anywhere; }
+.card .primary.card-btn {
+  height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 17px; font-weight: 700;
+}
+.card .primary.card-btn[aria-busy='true'] { opacity: 0.6; }
+.card-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: -4px 0; }
+.card-links .link { position: relative; padding: 6px 0; } /* (easier to tap) */
+.card-links .link::before { content: ''; position: absolute; inset: -4px -10px; }
+.card .card-fine { font-size: 12px; line-height: 1.4; text-align: center; color: var(--ink-2); }
+.card-times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.card-times button {
+  min-height: 46px; padding: 6px; border-radius: 12px; background: var(--surface-2); font-size: 14px; font-weight: 650; line-height: 1.2;
+}
+.card-times button:hover { background: #ebebea; }
+.card-times button:disabled { opacity: 0.45; }
+/* While drawing: what to do next, in their team's color. */
+.hint {
+  width: min(560px, 100%); display: flex; flex-direction: column; gap: 4px; padding: 13px 16px; border-radius: 16px;
+  background: var(--team); color: var(--team-ink); box-shadow: var(--shadow); animation: card-in 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.hint b { font-size: 16px; font-weight: 650; line-height: 1.35; }
+.hint span { font-size: 13.5px; font-weight: 500; line-height: 1.4; }
+/* In the profile: signing in to keep the account. */
+.keep-account {
+  width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--ink); color: #fff;
+  display: flex; align-items: center; gap: 12px;
+}
+.keep-account > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
+.keep-account .small { opacity: 0.75; }
+.keep-account .resume-btn { background: #fff; color: var(--ink); height: 36px; }
+@media (max-height: 600px) {
+  .card { gap: 10px; padding: 14px 16px 12px; }
+  .card h1, .card h2 { font-size: 21px; }
+  .card-text { font-size: 14.5px; }
+  .card .primary.card-btn { height: 48px; }
+}
+
+/* ---------- logging in, and the website's bar ---------- */
 .modal { position: relative; }
 .modal-close { position: absolute; top: 12px; right: 12px; }
-.modal-browse, .modal-note { margin: -6px 0 0; }
 /* A faint edge keeps it apart from the dark space around the globe. */
 .join-btn { background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), var(--shadow); }
 .join-btn:hover { background: #333; }
@@ -666,6 +713,7 @@ button:disabled { cursor: default; }
   animation: tour-halo 1.8s ease-out 600ms infinite;
 }
 .tour-badge span { width: 44px; height: 44px; border-radius: 10px; background: var(--team); }
+.tour-badge .team-shape { width: 46px; height: 46px; }
 @keyframes tour-halo { from { transform: scale(0.9); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
 .tour-kicker { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
 .tour-welcome h1 { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 750; letter-spacing: -0.025em; text-wrap: balance; }
@@ -678,6 +726,8 @@ button:disabled { cursor: default; }
 .tour-cta:active { transform: scale(0.98); }
 .tour-skip-link { font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; padding: 6px; }
 .tour-fine { margin: 6px 0 0; font-size: 12.5px; opacity: 0.72; text-wrap: balance; }
+.tour-welcome .color-help { margin: 0; font-size: 12.5px; color: inherit; opacity: 0.72; }
+.tour-friend { width: min(340px, 100%); margin-top: 6px; padding: 14px; border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; }
 
 /* The card that walks you through it. */
 .tour-card {
