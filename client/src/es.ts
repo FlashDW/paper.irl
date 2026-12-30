@@ -142,6 +142,8 @@ export const ES = {
   '{what} so far': '{what} hasta ahora',
   Resume: 'Continuar',
   'You drew {pixels}': 'Dibujaste {pixels}',
+  'You’re #{rank} in your neighborhood': 'Estás en el puesto #{rank} de tu barrio',
+  'You’re #{rank} around here': 'Estás en el puesto #{rank} por aquí',
   Share: 'Compartir',
   'Couldn’t open the share sheet. Try again.': 'No se pudo abrir el menú para compartir. Inténtalo de nuevo.',
   'My drawing on paper.irl': 'Mi dibujo en paper.irl',

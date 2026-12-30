@@ -23,6 +23,7 @@ export function KeepCard({
   me,
   token,
   pixels,
+  place,
   signIn,
   onSaved,
   onSwitch,
@@ -33,6 +34,8 @@ export function KeepCard({
   token: string;
   /** How much land there is to keep. */
   pixels: number;
+  /** Their place in the neighbourhood after this drawing (null: not known). */
+  place: string | null;
   signIn: SignIn;
   /** Google or Apple open this account too from now on. */
   onSaved: (account: Account) => void;
@@ -101,6 +104,7 @@ export function KeepCard({
   return (
     <section className="card" aria-labelledby="keep-title">
       <h2 id="keep-title">{pixels > 1 ? t('Keep your {n} pixels', { n: pixels }) : t('Keep your account')}</h2>
+      {place && <p className="place-line" role="status">{place}</p>}
       <p className="card-text">
         {rich('You’re playing as <b>{name}</b>. Sign in so your land is still yours if you lose your phone.', { name: me.username })}
       </p>

@@ -404,6 +404,8 @@ button:disabled { cursor: default; }
   object-fit: contain; image-rendering: pixelated;
 }
 .keep-open.resume > span { flex: 1; }
+/* Your place in the neighborhood after a drawing. */
+.place-line { display: block; margin: 2px 0 0; font-weight: 650; }
 @media (max-width: 340px) { .drawing-thumb { display: none; } }
 .keep-open.resume .keep-open-close { margin: -5px -6px -5px 0; }
 

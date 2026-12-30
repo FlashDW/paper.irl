@@ -101,7 +101,8 @@ your team, whatever its size, and once they've drawn 100 pixels you both get 100
 the friends who joined; nobody else sees that.
 
 **Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
-loops. **Share** makes a picture of it to send or save: the shape in your team's color on graph paper,
+loops, and your place in the neighborhood you ended in ("You're #2 in your neighborhood"; where none is
+known, around there). It's on the card that offers to keep your pixels too. **Share** makes a picture of it to send or save: the shape in your team's color on graph paper,
 your username and the numbers, with no map and no place names. It's made on the phone
 (`client/src/drawingPicture.tsx`) and goes nowhere but where you send it.
 
