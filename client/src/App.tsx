@@ -78,7 +78,7 @@ import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
 import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
-import { distanceText, howFar, loopsText, num, pixelsText } from './text';
+import { distanceText, howFar, loopsText, num, pixelsText, placeText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
@@ -91,8 +91,10 @@ type Offer = NoticeKind | 'friend';
 type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
 type Replay = { plan: ReplayPlan; truncated: boolean; pos: number; playing: boolean };
-/** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it). */
-type Done = { trip: number; team: Team; at: number; rows: string[] | null };
+/** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it; `where`: the cell you ended in). */
+type Done = { trip: number; team: Team; at: number; rows: string[] | null; where: { x: number; y: number } | null };
+/** The server reuses a leaderboard's count for 10 seconds: this long after a drawing, the new one is in. */
+const RECOUNT_MS = 11_000;
 /** Coming back to the game this long after, that card is old news. */
 const DONE_FOR_MS = 30 * 60_000;
 /** Fewer pixels than this without closing a loop get a short message, not a card. */
@@ -476,6 +478,27 @@ export function App() {
       clearTimeout(timer);
     };
   }, [done?.trip, token, connected, walk]);
+  // And your place in the neighbourhood you ended in: at once, and again when the server has counted anew.
+  const [place, setPlace] = useState<{ of: string; text: string | null } | null>(null);
+  const placeOf = done && token ? `${done.trip}|${token}` : null;
+  const placeLine = place && place.of === placeOf ? place.text : null;
+  useEffect(() => {
+    const where = done?.where;
+    if (!placeOf || !where || !connected) return;
+    const ctrl = new AbortController();
+    const load = () =>
+      api.leaderboard('hood', 'all', where, token, ctrl.signal).then(
+        (board) => !ctrl.signal.aborted && setPlace({ of: placeOf, text: placeText(board) }),
+        () => {}, // (the card does without)
+      );
+    const soon = setTimeout(load, 200);
+    const recounted = setTimeout(load, RECOUNT_MS);
+    return () => {
+      ctrl.abort();
+      clearTimeout(soon);
+      clearTimeout(recounted);
+    };
+  }, [placeOf, connected, walk]);
   useEffect(() => {
     if (!last) return;
     const back = () => document.visibilityState === 'visible' && Date.now() - last.at > DONE_FOR_MS && setDone(null);
@@ -1265,7 +1288,7 @@ export function App() {
     });
   };
   /** The trip is over: what you drew stays in sight on a card, to share. */
-  const showDrawing = (id: number) => me && setDone({ trip: id, team: me.team, at: Date.now(), rows: null });
+  const showDrawing = (id: number) => me && setDone({ trip: id, team: me.team, at: Date.now(), rows: null, where: live.current.here });
   /** Not carrying on with a trip that was cut off: it is over, as after Stop. */
   const leaveTrip = (cutOff: SavedTrip) => {
     setResumable(null);
@@ -1838,6 +1861,7 @@ export function App() {
             me={me}
             token={token}
             pixels={Math.max(me.owned, walk.painted)}
+            place={placeLine}
             signIn={config.signIn}
             onSaved={(account) => {
               setMe((m) => m && { ...m, account });
@@ -1887,6 +1911,7 @@ export function App() {
                   <b>{t('You drew {pixels}', { pixels: pixelsText(walk.painted) })}</b>
                   <br />
                   {howFar(walk)}
+                  {placeLine && <span className="place-line">{placeLine}</span>}
                 </span>
                 {canShare && done.rows?.length !== 0 && (
                   <button className="resume-btn" disabled={!done.rows} onClick={() => void shareDrawing()}>

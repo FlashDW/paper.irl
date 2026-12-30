@@ -1,4 +1,5 @@
 import { formatDistance } from '../../shared/levels';
+import type { Leaderboard } from '../../shared/protocol';
 import { locale, t } from './lang';
 import type { Walk } from './trip';
 
@@ -12,3 +13,9 @@ export const distanceText = (meters: number) => formatDistance(meters, locale())
 
 /** How far it was, and the loops there were: "976 m · 1 loop". */
 export const howFar = (w: Walk) => distanceText(w.meters) + (w.loops ? ` · ${loopsText(w.loops)}` : '');
+
+/** Your place on a neighbourhood's leaderboard, or null if you aren't on it. (No neighbourhood known here: it ranks the area around you.) */
+export function placeText({ you, area }: Pick<Leaderboard, 'you' | 'area'>): string | null {
+  if (!you?.rank) return null;
+  return area?.id ? t('You’re #{rank} in your neighborhood', { rank: you.rank }) : t('You’re #{rank} around here', { rank: you.rank });
+}
