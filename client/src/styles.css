@@ -48,6 +48,27 @@ button:disabled { cursor: default; }
 
 .no-map { position: absolute; inset: 0; margin: auto; height: max-content; max-width: 320px; padding: 0 20px; text-align: center; font-size: 15px; line-height: 1.5; color: #fff; text-wrap: balance; }
 
+/* The map is loading pixels or borders: a ring in the middle of the map that is in view (the leaderboard,
+   or the card on the first screen, covers the rest). It only comes up when that takes a moment, never
+   takes a tap, and is open inside, since your own dot is in the middle while the map follows you. */
+.map-loading {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; z-index: 6; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 200ms, visibility 200ms;
+}
+.map-loading.on { opacity: 1; visibility: visible; transition-delay: 400ms; }
+.map-loading.over-card { top: calc((64px + var(--safe-t) + 100% - var(--bottom-h, 150px)) / 2 + 20px); } /* (the globe's middle) */
+.map-loading::before, .map-loading::after { content: ''; position: absolute; border-radius: 50%; }
+.map-loading::before { inset: 0; border: 8px solid var(--surface); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3), inset 0 1px 4px rgba(0, 0, 0, 0.2); }
+.map-loading::after { inset: 2px; border: 4px solid rgba(0, 0, 0, 0.12); border-top-color: var(--red); animation: spin 900ms linear infinite, team-colors 3600ms linear infinite; }
+/* (A turn in each team's color, in color-blind mode its clearer one.) */
+@keyframes team-colors {
+  0%, 20%, 100% { border-top-color: var(--red); }
+  25%, 45% { border-top-color: var(--blue); }
+  50%, 70% { border-top-color: var(--green); }
+  75%, 95% { border-top-color: var(--yellow); }
+}
+.map-loading:not(.on)::after { animation-play-state: paused; }
+
 /* ---------- top bar ---------- */
 .topbar {
   position: absolute; top: calc(12px + var(--safe-t)); left: 12px; right: 12px;
@@ -496,6 +517,7 @@ button:disabled { cursor: default; }
     top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 56%;
     border-radius: 18px 18px 0 0; padding-bottom: var(--safe-b);
   }
+  .map-loading.over-board { top: calc((64px + var(--safe-t) + 44%) / 2); }
   .dev { padding: 8px; font-size: 12px; }
   .draw-bar { padding-left: 14px; gap: 10px; }
   .draw-btn { padding: 0 14px; }
