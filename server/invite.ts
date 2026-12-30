@@ -136,8 +136,8 @@ ${store ? `<a class="get" href="${store}">${t('Get it on the App Store')}</a>\n<
 <div class="card">
 <h2>${t('How to join {name}', { name })}</h2>
 <ol>
-<li data-n="1">${t('<b>Get the app</b> and make an account.')}</li>
-<li data-n="2">${t('While signing up, tap <b>Invited by a friend?</b> and enter this username:')}
+<li data-n="1">${t('<b>Get the app</b> and open it.')}</li>
+<li data-n="2">${t('Right at the start, tap <b>Invited by a friend?</b> and enter this username:')}
 <div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>${t('Copy')}</button></div></li>
 <li data-n="3">${t('<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.', { team, n: INVITE_PIXELS, xp: FRIEND_XP }).replace(' XP', '&nbsp;XP')}</li>
 </ol>

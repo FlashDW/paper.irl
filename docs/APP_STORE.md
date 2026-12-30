@@ -18,6 +18,8 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   [help page](https://paperirl.com/support); the privacy manifest; the text
   iPhones show when asking for location; and the export answer (the app uses no encryption beyond
   HTTPS, so you're never asked about it).
+- **Playing before signing in** (from version 1.5): the app opens on the live map, and Start drawing makes an
+  account with a made-up name. Signing in to keep it is offered after a drawing.
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
   Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
@@ -31,7 +33,7 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   decides whether it really shows (never more than 3 times a year), and never shows it in TestFlight.
 - **The build** (`.github/workflows/ios.yml`): every change to the game is built for the iPhone
   simulator on GitHub's Macs and opened there on the biggest iPhone, so an app that doesn't build,
-  closes by itself, never finishes drawing its map or doesn't show the sign-up card shows up as a
+  closes by itself, never finishes drawing its map or doesn't show its first card shows up as a
   red ✗ on GitHub. Each run keeps two screenshots of the app's first screen (open the run →
   **Artifacts** → `simulator`). GitHub's Macs are virtual, with no real GPU, and the simulator's
   graphics often give out there as soon as the map starts drawing; the run then says so in a
@@ -151,9 +153,10 @@ App Store Connect → paper.irl → **TestFlight** → **Internal Testing** → 
 iPhone and open the invitation (by email, or it shows in TestFlight). Internal testing needs no
 review.
 
-Check: making an account, the location question, drawing outside, closing a loop (the phone
-buzzes), the leaderboard, Privacy policy / Terms / Help (they open in Safari), and deleting a test
-account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
+Check: starting as someone new (**log out first**: deleting the app isn't enough from version 1.5, since the
+iPhone keeps the login), the location question, drawing outside, closing a loop (the phone
+buzzes), signing in to keep the account, the leaderboard, Privacy policy / Terms / Help (they open in
+Safari), and deleting a test account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
 bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you go, every 10
 seconds or so. Then unlock the phone: the bar counts
@@ -284,8 +287,8 @@ these but the promotional text can only be changed together with a new version.
   Come back to your own trail to close a loop, and everything inside fills in. The bigger the loop, the more land you take. But hold on to it: other teams can take it back by drawing over it.
 
   HOW TO PLAY
-  1. You're put on one of four teams: red, blue, green, or yellow.
-  2. Tap Start drawing and get moving. It keeps drawing with your phone in your pocket.
+  1. Tap Start drawing: you're put on one of four teams, no sign-up needed.
+  2. Get moving. It keeps drawing with your phone in your pocket.
   3. Close loops of any size to claim the land inside.
 
   WHAT'S IN THE GAME
@@ -343,15 +346,21 @@ for tracking**:
 - Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
-  (reports about players)
+  (reports about players). For Gameplay Content, tick **Analytics** as well from version 1.5: the weekly
+  email counts how many new players draw, close a loop and come back.
 - Other Data → **Other Data Types**, from version 1.4 (a player's language, kept with their email and with a
   phone that gets notifications, and that phone's time zone: Apple has no type of their own for them)
 
+One type is different, from version 1.5: Usage Data → **Product Interaction** (how many people open the app
+for the first time). Its use is **Analytics** only, it is **not linked** to the player, and it's **not used for
+tracking**.
+
 **App Review Information**:
 
-- Sign-in required: yes. Apple's rule 2.1 asks for a working account from any app with a login. Make
-  one for them in the app (log out, then **Create account**), for example `AppReview` with a long
-  random password, and enter them here.
+- Sign-in required: yes (from version 1.5 the game can be played without, but with this account they can
+  draw from their desk). Apple's rule 2.1 asks for a working account from any app with a login. Make
+  one for them in the app (log out, then **I have an account** → **Create account**), for example `AppReview`
+  with a long random password, and enter them here.
 - Let that account set its location by hand: in Railway → Variables, set
   `LOCATION_TESTERS` to `wbk2011,AppReview` (a list replaces the default, so keep your own name in
   it). It then gets the **Simulate location** panel described in the README.
@@ -378,13 +387,14 @@ for tracking**:
   itself after an hour without moving, or 10 hours). When drawing is off, location is used only
   while the app is open. A video of this is attached.
 
-  The demo account can draw without walking: it has a "Simulate location" panel (top left, marked
-  TEST). Tick it, tap "Move here" to put yourself at the center of the map, tap Start drawing, then
+  To log in with the demo account, tap "I have an account" on the first screen. It can draw without
+  walking: it has a "Simulate location" panel (top left, marked TEST). Tick it, tap "Move here" to put yourself at the center of the map, tap Start drawing, then
   use the arrows to walk one pixel at a time. Going around a square and back to the start closes a
   loop and fills it in.
 
-  Besides a username and password, players can sign up with Sign in with Apple or Google. Deleting
-  an account made with Apple also revokes its Sign in with Apple token.
+  Players can start without signing in: "Start drawing" on the first screen makes an account with a
+  made-up username. To keep it, they add Sign in with Apple, Google, or a username and password.
+  Deleting an account made with Apple also revokes its Sign in with Apple token.
 
   Players can report or block another player from their profile (tap a name on the leaderboard).
   The account owner reviews reports daily and can rename or remove players. Account deletion is at
@@ -421,13 +431,26 @@ for tracking**:
   - The app uses location exactly as before.
   ```
 
-- **What's New in This Version** (players see it; for 1.4):
+  For 1.5, instead of that:
 
   ```
-  • paper.irl is now in Spanish too. It goes by your iPhone's language, and you can pick one in your profile.
-  • Color-blind mode: team colors that are easier to tell apart, and a shape for each team. Turn it on in your profile.
-  • Texts and buttons fit better on the smallest iPhones.
-  • Fixed: an error could stop the game after your phone had been locked.
+  New in 1.5:
+  - Players no longer have to sign up first. The app opens on the live map: "Start drawing" asks for location access and makes an account with a made-up username, "Let's go" starts drawing.
+  - To log in with the demo account instead, tap "I have an account" on the first screen. If the app opens with the account of an earlier review, it can be used as it is.
+  - After a drawing, a card asks a player who hasn't signed in to keep the account: with Sign in with Apple, Google, or a username and password. "Later" closes it. It is also in the profile.
+  - While a new player draws, a bubble above the bar explains what to do next, instead of the tour that came first before (it is still in the profile, under the "?").
+  - If a new player doesn't get anywhere for 40 seconds, the app offers a reminder: one local notification at a time they pick. Only then does it ask to send notifications. It is called off once they have drawn something.
+  - Deleting the account is at the bottom of the profile as before, also for players who haven't signed in.
+  - The app uses location exactly as before.
+  ```
+
+- **What's New in This Version** (players see it; for 1.5):
+
+  ```
+  • Start drawing right away: no sign-up first. Sign in when you like, to keep your account for good.
+  • Hints on the way to your first loop, and a reminder if you can't go out right now.
+  • The map flies to you and stays with you as soon as you start drawing.
+  • No more "No connection" for a moment after your phone was locked.
   ```
 
 **The page in Spanish** (from version 1.4). Two Spanish pages are possible: **Spanish (Mexico)** is the one
@@ -460,8 +483,8 @@ while a new version is being prepared, and goes out with it:
   Vuelve a tu propio rastro para cerrar un circuito, y todo lo que quede dentro se rellena. Cuanto más grande sea el circuito, más territorio ganas. Pero defiéndelo: los otros equipos pueden quitártelo si dibujan encima.
 
   CÓMO SE JUEGA
-  1. Entras en uno de cuatro equipos: rojo, azul, verde o amarillo.
-  2. Toca Dibujar y ponte en marcha. El dibujo sigue con el teléfono en el bolsillo.
+  1. Toca Dibujar: entras en uno de cuatro equipos, sin tener que crear una cuenta.
+  2. Ponte en marcha. El dibujo sigue con el teléfono en el bolsillo.
   3. Cierra circuitos de cualquier tamaño para quedarte con el territorio de dentro.
 
   QUÉ TRAE EL JUEGO
@@ -481,13 +504,13 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version (for 1.4):
+- What's New in This Version (for 1.5):
 
   ```
-  • paper.irl ahora está en español. Usa el idioma de tu iPhone, y puedes elegir otro en tu perfil.
-  • Modo para daltonismo: colores de equipo más fáciles de distinguir y una figura para cada equipo. Actívalo en tu perfil.
-  • Los textos y los botones caben mejor en los iPhone más pequeños.
-  • Corregido: un error podía detener el juego después de tener el iPhone bloqueado.
+  • Empieza a dibujar enseguida, sin crear una cuenta antes. Inicia sesión cuando quieras, para conservar la tuya.
+  • Pistas hasta que cierres tu primer circuito, y un recordatorio si ahora no puedes salir.
+  • El mapa vuela hasta ti y te sigue en cuanto empiezas a dibujar.
+  • Ya no aparece “Sin conexión” por un momento después de tener el iPhone bloqueado.
   ```
 
 **Accessibility** (optional, from version 1.4, once it is out): the App Store page can say that the game doesn't
@@ -572,6 +595,13 @@ version).
 - **The rating pop-up** is Apple's (`ios/App/App/RatingPlugin.swift`, `AppStore.requestReview`), as
   its rules want (5.6.1: no pop-ups of your own asking for reviews). `client/src/rating.ts` says when.
   The app isn't told whether it came up, or what the player answered.
+- **The login** is kept in the page's storage and in the iPhone's Keychain (`ios/App/App/KeptLoginPlugin.swift`,
+  `client/src/keptLogin.ts`): iOS deletes the first with the app, and may clear it when the phone is full, but
+  not the second. If the page has none, it takes the one from the Keychain before the game starts. Logging
+  out clears both. (The simulator only has a Keychain for signed apps, so the build there is signed to run
+  locally, and the run on GitHub tries it out.)
+- **The reminder** for someone new who can't go out (`ios/App/App/ReminderPlugin.swift`, `client/src/reminder.ts`)
+  is a local notification, one at most, called off once they've drawn something or logged out.
 - A Capacitor plugin answers to any method name, `then` too, so a promise must never resolve to one
   (it never settles): use `import('@capacitor/geolocation').then(({ Geolocation }) => …)`, not
   `.then((m) => m.Geolocation)`.

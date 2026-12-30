@@ -201,8 +201,8 @@ export const SERVER_ES = {
   'See it on the App Store': 'Ver en el App Store',
   'Free, for iPhone': 'Gratis, para iPhone',
   'How to join {name}': 'Cómo jugar con {name}',
-  '<b>Get the app</b> and make an account.': '<b>Descarga la app</b> y crea una cuenta.',
-  'While signing up, tap <b>Invited by a friend?</b> and enter this username:': 'Al crearla, toca <b>¿Alguien te invitó?</b> y escribe este nombre de usuario:',
+  '<b>Get the app</b> and open it.': '<b>Descarga la app</b> y ábrela.',
+  'Right at the start, tap <b>Invited by a friend?</b> and enter this username:': 'Al empezar, toca <b>¿Alguien te invitó?</b> y escribe este nombre de usuario:',
   Copy: 'Copiar',
   Copied: 'Copiado',
   '<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.':

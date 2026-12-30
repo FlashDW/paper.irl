@@ -1,6 +1,6 @@
 /**
- * The terms of use, at /terms: the rules everyone agrees to by making an account (staying safe,
- * playing fair, no offensive names or drawing), and what happens to accounts that break them.
+ * The terms of use, at /terms: the rules everyone agrees to by playing (staying safe, playing fair, no
+ * offensive names or drawing), and what happens to accounts that break them.
  * Served by the server like the privacy policy (see privacy.ts).
  */
 import { esc } from './html.js';
@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import type { Site } from './site.js';
 import { termsInSpanish } from './terms.es.js';
 
-const UPDATED = '2026-12-29';
+const UPDATED = '2026-12-30';
 
 /** `contact`: the address for questions (missing: there is none). */
 export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
@@ -22,8 +22,7 @@ function terms(contact?: string): Article {
     title: 'Terms of use',
     about: 'The rules of paper.irl: staying safe, playing fair, and being kind.',
     body: `<p>paper.irl is a game played outdoors: you color the map for your team by walking, running or
-riding with the game open. By making an account you agree to these rules. If you don't, please
-don't make an account.</p>
+riding with the game open. By playing you agree to these rules. If you don't, please don't play.</p>
 
 <h2>Stay safe</h2>
 <ul>
@@ -53,9 +52,10 @@ name changed (to one they can't change themselves) or their account removed, wit
 without warning.</p>
 
 <h2>Your account</h2>
-<p>Keep your password to yourself; you're responsible for what's done with your account. You can
-delete it at any time, from the bottom of your profile. Accounts may be removed if the game
-closes down. What the game keeps about you is explained in the
+<p>Keep your password to yourself; you're responsible for what's done with your account. As long as
+you haven't added a way to log in to it, only the iPhone it was made on can open it, and it can't be
+given back to you if you lose that. You can delete your account at any time, from the bottom of your
+profile. Accounts may be removed if the game closes down. What the game keeps about you is explained in the
 <a href="/privacy">privacy policy</a>.</p>
 
 <h2>The game</h2>

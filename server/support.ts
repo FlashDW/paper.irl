@@ -77,7 +77,7 @@ where you are. In your profile, you can turn on a reminder for the evening your 
 end.</p>
 
 <h2>Playing with friends</h2>
-<p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} When they sign up in the
+<p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} The first time they open the
 app, they tap “Invited by a friend?” and enter your username: they join your team, and once they've
 drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in
 their profile until they start drawing.</p>
@@ -110,6 +110,13 @@ can pick another one under Display in your profile. On the website, it goes by y
 
 <h2>My account</h2>
 <ul>
+  <li><strong>Keep it:</strong> from version 1.5 of the app, you can play right away, with an account and
+    a username the game makes up for you. Until you sign in, only your iPhone can open it. Tap
+    <strong>Sign in</strong> in your profile, and it's yours on any iPhone: with Apple or Google, or with a
+    username and password you pick.</li>
+  <li><strong>You had an account already?</strong> Tap “I have an account” when the app opens. If you've
+    started drawing without it, sign in the way you did before: the game takes you back to your account, and
+    what you've drawn comes along.</li>
   <li><strong>Forgot your password?</strong> ${forgot}</li>
   <li><strong>Change your username:</strong> from version 1.3 of the app, open your profile and tap
     “Change username” under your name. You can do that twice a day, and pick any name that no other

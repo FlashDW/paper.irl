@@ -58,18 +58,22 @@ Other players never see your dot or which pixels are yours: tapping a pixel show
 Pixels change color on everyone's map as they're drawn, with no names. The leaderboards say how
 many pixels each player holds.
 
-**How to play.** Right after you make an account, a short tour shows the game on the map around
-you: your team's color fills the screen, then the map dives down to where you are and a demo walk
-draws a trail, cuts through another team's pixels and closes a loop that floods in, before the
-leaderboard, safety tips and the Start drawing button are pointed out. The demo is only on your
-screen (nothing is drawn for real) and is gone when the tour ends; without a location yet it plays on
-an example street. The **?** at the top of your profile shows it again; arrows step through it and
-Esc skips it.
+**Starting out.** The app opens on the live map, the whole globe, with one button: **Start drawing**.
+The first tap asks for your location, makes you an account with a made-up username (nothing to fill in)
+and shows which team you're on; the second one, **Let's go**, starts drawing where you are. While you draw,
+a bubble says what to do next: get going, then get back to where you started, until you've closed your
+first loop (`client/src/coach.ts`). After the first drawing worth keeping (10 pixels, or a loop), and each
+one after it until you do, a card asks you to keep your pixels by signing in (see **Accounts**).
 
-You don't need an account to look around: close the sign-up window (the × or Esc) and the whole map,
-time-lapse and leaderboards are open, with pixels appearing live as people draw. The **Sign up**
-button at the top, or **Sign up** / **Log in** at the bottom, brings the window back. It stays closed
-for the rest of that visit.
+Not out right now? If you don't get anywhere for 40 seconds, or say so, the app offers a reminder at a time
+you pick: a notification your iPhone sends by itself (`ios/App/App/ReminderPlugin.swift`). It's called off
+once you've drawn something.
+
+**The tour.** The **?** at the top of your profile shows how to play on the map around you: the map dives
+down to where you are and a demo walk draws a trail, cuts through another team's pixels and closes a loop
+that floods in, before the leaderboard, safety tips and the Start drawing button are pointed out. The demo is
+only on your screen (nothing is drawn for real) and is gone when the tour ends; without a location yet it
+plays on an example street. Arrows step through it and Esc skips it.
 
 **Levels.** Achievements give XP, and XP raises your level (1 to 6, at 0, 100, 300, 700, 1,400 and
 2,400 XP), a badge on your profile. Everyone draws the same 1-pixel trail whatever their level.
@@ -88,8 +92,8 @@ day on the calendar where your phone is, also for what is drawn in later because
 
 **Friends.** **Invite** in your profile opens the iPhone's share sheet with a message: your username and a
 link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
-says who wants them on which team, and leads to the App Store. Your friend enters your username when
-they sign up (**Invited by a friend?**), or in their profile as long as they haven't drawn. They join
+says who wants them on which team, and leads to the App Store. Your friend enters your username on the
+app's first screen (**Invited by a friend?**), or in their profile as long as they haven't drawn. They join
 your team, whatever its size, and once they've drawn 100 pixels you both get 100 XP. Your profile lists
 the friends who joined; nobody else sees that.
 
@@ -124,18 +128,24 @@ filled-in loop as one flood from where it closed.
 **Color-blind mode** (your profile, under **Display**) swaps the teams' colors for shades that every
 kind of color blindness can tell apart, and gives each team a shape: a triangle for Red, a square for
 Blue, a circle for Green and a diamond for Yellow, in the lists and inside the pixels on the map. It's on by
-itself if the iPhone is set to Differentiate Without Color, and it's offered in the tour, and on the
-website's leaderboard. The choice stays on the phone; the server isn't told.
+itself if the iPhone is set to Differentiate Without Color, and it's offered with your team, in the tour,
+and on the website's leaderboard. The choice stays on the phone; the server isn't told.
 
 **Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
 by the iPhone's language (or the one picked for paper.irl in iOS's settings), and your profile has a choice of its own,
 under **Display**. The website goes by the browser's language, and a button with a flag on it switches to the other
 one. What only the owner sees (their tools, their emails, the log) is in English.
 
-**Accounts.** Make one with a username and password, or with **Continue with Google** or **Continue
-with Apple** (the first time, you pick the username other players see). Adding an email (when making
-the account, or later in your profile) lets you **reset a forgotten password**: "Forgot password?"
-on the Log in tab emails a link, good for an hour, to set a new one. You can also log in with that
+**Accounts.** The account you get on starting has no login yet: only your iPhone can open it. The app keeps
+its login in the iPhone's Keychain too, so it's still there after deleting the app and installing it again
+(`ios/App/App/KeptLoginPlugin.swift`). **Sign in**, on the card after drawing or in your profile, makes it
+yours for good: with **Continue with Apple**, **Continue with Google**, or a username and password (each
+time, you can pick the username other players see). If that login opens an account you had before, the game
+offers to take you back to it, and what you've drawn moves over, turning its team's color. **I have an
+account** on the first screen logs in, or makes an account the usual way.
+
+Adding an email (when making the account, or later in your profile) lets you **reset a forgotten password**:
+"Forgot password?" on the Log in tab emails a link, good for an hour, to set a new one. You can also log in with that
 email instead of your username. Your profile's **Logging in** section shows your email, connects or
 disconnects Google and Apple, and sets or changes your password; the last way in can't be removed.
 Signing in with Google or Apple whose email is already confirmed on an account opens that account.
@@ -289,8 +299,9 @@ set, only the owner's account `wbk2011` (the one made before 16 December 2026). 
 they change their username. The tools don't work on those accounts themselves.
 
 **Emails about the game** go to the same accounts, once email is set up (below): one when a player is
-reported, and on Monday mornings a summary of the week, with who joined, how much was drawn and by
-whom, and what each team holds (`server/ownerMail.ts`). They go to the confirmed email of the
+reported, and on Monday mornings a summary of the week, with who joined, how far new players got (opened
+the app, drew, closed a loop, came back another day, signed in), how much was drawn and by whom, and what
+each team holds (`server/ownerMail.ts`). They go to the confirmed email of the
 account, or without one to `CONTACT_EMAIL`. If many reports come in, they share an email.
 `OWNER_EMAILS=off` stops both.
 
@@ -477,6 +488,12 @@ listed in `.env.example`.
   SHA-256 hashes: confirming an address (a day) and resetting a password (an hour, which signs out
   every device). "Forgot password?" answers the same whether or not the account exists, and sending
   is rate-limited per account and per IP.
+- **Playing first, signing in later**: `POST /api/start` makes an account without a login and gives its token
+  (20 an hour per IP); its name is made up from two words (`server/names.ts`). What the app shows someone who
+  hasn't signed in goes by `isUnsaved` (`shared/protocol.ts`). Logging in with such an account's token
+  (`from`) to one from before moves its pixels there (`mergePlayer` in `server/db.ts`), in that account's team
+  color, closing any loops that makes (`holesAlong` in `server/enclose.ts`), and deletes the empty one. The app
+  calls `POST /api/opened` the first time it's opened, which adds one to a count and keeps nothing else.
 - **Launchers** (`scripts/launch.mjs`): rebuild the client only when its files changed, start or
   share the production server (`--local-tools`) on port 5173, and for phones run a Cloudflare quick
   tunnel and print its QR code.

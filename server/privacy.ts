@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import { privacyInSpanish } from './privacy.es.js';
 import type { Site } from './site.js';
 
-const UPDATED = '2026-12-29';
+const UPDATED = '2026-12-30';
 
 export interface PrivacyFacts {
   /** A link to the address for questions (missing: there is none). */
@@ -78,8 +78,11 @@ the app doesn't use your location in the background.</p>
 
 <h2>What the game keeps</h2>
 <ul>
-  <li><strong>Your account:</strong> username, team, when you joined, and your password, stored only
-    as a scrambled hash (scrypt), never the password itself.</li>
+  <li><strong>Your account:</strong> username, team, when you joined, and your password if you set one,
+    stored only as a scrambled hash (scrypt), never the password itself. From version 1.5 of the app you can
+    play without signing in: the game then makes you an account with a made-up username, which only your
+    iPhone can open until you add a way to log in. If you sign in to an account you had before instead,
+    what you've drawn moves to it, and the one made for you is deleted.</li>
   <li><strong>The last few usernames you had before, if you change yours:</strong> until another player
     takes one, it still works for logging in and for invitations you've sent. Other players don't see
     them (except on an invitation you sent with one); whoever looks after the game does.</li>
@@ -120,6 +123,10 @@ the app doesn't use your location in the background.</p>
       : ''
   }
 </ul>
+<p>To see how new players get on, the game also counts how many people open the app for the first time
+(from version 1.5), and how many new players draw, close a loop, come back another day and sign in. Those are
+totals for each week. Someone who opens the app and doesn't play is only counted: nothing about them or
+their iPhone is kept.</p>
 <p>Your IP address is used briefly, in memory, to limit repeated sign-up, log-in and email attempts.
 It isn't saved with your account.</p>
 
@@ -132,9 +139,12 @@ you pick: the game isn't told who that was.</p>
 
 <h2>On your device</h2>
 <p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in
-progress on your phone. While you draw with the screen locked, it also keeps the places you pass in a
-file there, until it sends them. The notification that drawing has stopped by itself is made on your
-phone too: nothing is sent to anyone for it. The app sets no tracking cookies.</p>
+progress on your phone. From version 1.5, it also keeps the login token in your iPhone's Keychain, where
+iPhones keep passwords, so that you're still logged in if you delete the app and install it again. Logging
+out or deleting your account takes it out. While you draw with the screen locked, the app keeps the places
+you pass in a file on your phone, until it sends them. The notification that drawing has stopped by itself
+is made on your phone too, and so is the reminder to go out and draw, if you ask for one: nothing is sent to
+anyone for them. The app sets no tracking cookies.</p>
 
 <h2>Other services the game uses</h2>
 <ul>
@@ -150,7 +160,7 @@ phone too: nothing is sent to anyone for it. The app sets no tracking cookies.</
 ${
     alerts
       ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
-    "Red took 312 of your pixels"), never where that was. When you make an account, whoever looks after
+    "Red took 312 of your pixels"), never where that was. When you start playing, whoever looks after
     the game may get one too, with your username and team in it.</li>
 `
       : ''
@@ -158,7 +168,7 @@ ${
     ownerMail
       ? ` It also
     sends the ones to whoever looks after the game: about reports, and every week a summary with the new
-    players' usernames and who drew the most.`
+    players' usernames, who drew the most, and how far new players got (the totals above).`
       : ''
   }</li>
   <li><strong>OpenStreetMap</strong> (Nominatim and Overpass): the server asks it for the names and
@@ -169,8 +179,8 @@ ${
 </ul>
 
 <h2>Keeping and deleting your data</h2>
-<p>Your account and what you've drawn are kept while your account exists. You can remove your email
-and disconnect Google or Apple at any time in your profile, under Logging in.</p>
+<p>Your account and what you've drawn are kept while your account exists, also if you delete the app. You
+can remove your email and disconnect Google or Apple at any time in your profile, under Logging in.</p>
 <p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
 it straight away: your username (and earlier ones), password, email, Google and Apple sign-ins (if you signed in with
 Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
@@ -181,7 +191,7 @@ ${reach}.</p>
 
 <h2>Children</h2>
 <p>paper.irl is not meant for children under 13, and doesn't knowingly keep data about them. If you
-think a child under 13 has made an account, ${reach} and it will be deleted.</p>
+think a child under 13 is playing, ${reach} and their account will be deleted.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, this page is updated and the date at the top changes with it.</p>`,

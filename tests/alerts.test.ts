@@ -492,7 +492,7 @@ test('signing up tells the owner’s iPhone at once, and nobody else can have th
     await signUp('Cleo');
     await app.sendAlerts();
     assert.equal(got.length, before, 'turned off');
-    assert.match(await (await fetch(`${url}/privacy`)).text(), /When you make an account, whoever looks after\s+the game may get one too/);
+    assert.match(await (await fetch(`${url}/privacy`)).text(), /When you start playing, whoever looks after\s+the game may get one too/);
   } finally {
     await app.close();
   }

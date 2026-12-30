@@ -45,8 +45,8 @@ medianoche, según la hora del lugar donde estés. En tu perfil puedes activar u
 en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
-<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Al crear su cuenta en la
-app, esa persona toca “¿Alguien te invitó?” y escribe tu nombre de usuario: entra en tu equipo, y cuando haya
+<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Al abrir la app por primera
+vez, esa persona toca “¿Alguien te invitó?” y escribe tu nombre de usuario: entra en tu equipo, y cuando haya
 dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
 perfil mientras no empiece a dibujar.</p>
 
@@ -78,6 +78,13 @@ en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
 
 <h2>Mi cuenta</h2>
 <ul>
+  <li><strong>Conservarla:</strong> desde la versión 1.5 de la app, puedes jugar enseguida, con una cuenta y un
+    nombre de usuario que el juego inventa para ti. Hasta que inicies sesión, solo tu iPhone puede abrirla. Toca
+    <strong>Iniciar sesión</strong> en tu perfil y será tuya en cualquier iPhone: con Apple o Google, o con un
+    nombre de usuario y una contraseña que elijas.</li>
+  <li><strong>¿Ya tenías una cuenta?</strong> Toca “Ya tengo cuenta” al abrir la app. Si empezaste a dibujar sin
+    ella, inicia sesión como lo hacías antes: el juego te lleva de vuelta a tu cuenta, con lo que dibujaste
+    ahora.</li>
   <li><strong>¿Olvidaste tu contraseña?</strong> ${forgot}</li>
   <li><strong>Cambiar tu nombre de usuario:</strong> desde la versión 1.3 de la app, abre tu perfil y toca
     “Cambiar nombre de usuario” debajo de tu nombre. Puedes hacerlo dos veces al día, y elegir cualquier nombre

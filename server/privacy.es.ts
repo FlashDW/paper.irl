@@ -58,8 +58,12 @@ plano.</p>
 
 <h2>Qué guarda el juego</h2>
 <ul>
-  <li><strong>Tu cuenta:</strong> nombre de usuario, equipo, cuándo entraste, y tu contraseña, guardada solo
-    como un código irreversible (scrypt), nunca la contraseña en sí.</li>
+  <li><strong>Tu cuenta:</strong> nombre de usuario, equipo, cuándo entraste, y tu contraseña si creas una,
+    guardada solo como un código irreversible (scrypt), nunca la contraseña en sí. Desde la versión 1.5 de la
+    app puedes jugar sin iniciar sesión: el juego te crea entonces una cuenta con un nombre de usuario
+    inventado, que solo tu iPhone puede abrir hasta que agregues una forma de iniciar sesión. Si en cambio
+    inicias sesión en una cuenta que ya tenías, lo que dibujaste pasa a ella, y la que se creó para ti se
+    elimina.</li>
   <li><strong>Los últimos nombres de usuario que tuviste, si cambias el tuyo:</strong> mientras otro jugador
     no tome uno, sigue sirviendo para iniciar sesión y para las invitaciones que enviaste. Los demás jugadores
     no los ven (salvo en una invitación que hayas enviado con uno); quien administra el juego, sí.</li>
@@ -104,6 +108,10 @@ plano.</p>
       : ''
   }
 </ul>
+<p>Para saber cómo les va a los jugadores nuevos, el juego también cuenta cuántas personas abren la app por
+primera vez (desde la versión 1.5), y cuántos jugadores nuevos dibujan, cierran un circuito, vuelven otro día e
+inician sesión. Son totales de cada semana. A quien abre la app y no juega solo se le cuenta: no se guarda nada
+sobre esa persona ni sobre su iPhone.</p>
 <p>Tu dirección IP se usa durante poco tiempo, en la memoria, para limitar los intentos repetidos de crear
 cuentas, iniciar sesión y enviar correos. No se guarda con tu cuenta.</p>
 
@@ -116,9 +124,13 @@ la persona que elijas: el juego no se entera de quién fue.</p>
 
 <h2>En tu dispositivo</h2>
 <p>La app guarda en tu teléfono tu código de inicio de sesión, algunos ajustes, los jugadores que bloqueaste y
-el recorrido que estás dibujando. Mientras dibujas con la pantalla bloqueada, también guarda ahí, en un
-archivo, los lugares por los que pasas, hasta que los envía. La notificación de que el dibujo se detuvo solo
-también se crea en tu teléfono: no se le envía nada a nadie por ella. La app no usa cookies de rastreo.</p>
+el recorrido que estás dibujando. Desde la versión 1.5, también guarda el código de inicio de sesión en el
+Llavero de tu iPhone, donde los iPhone guardan las contraseñas, para que tu sesión siga abierta si eliminas la
+app y la vuelves a instalar. Al cerrar sesión o eliminar tu cuenta se borra de ahí. Mientras dibujas con la
+pantalla bloqueada, la app guarda en un archivo en tu teléfono los lugares por los que pasas, hasta que los
+envía. La notificación de que el dibujo se detuvo solo también se crea en tu teléfono, igual que el
+recordatorio para salir a dibujar, si pides uno: no se le envía nada a nadie por ellos. La app no usa cookies
+de rastreo.</p>
 
 <h2>Otros servicios que usa el juego</h2>
 <ul>
@@ -133,7 +145,7 @@ también se crea en tu teléfono: no se le envía nada a nadie por ella. La app 
 ${
     alerts
       ? `  <li><strong>Apple</strong> también entrega las notificaciones, si las activas: recibe su texto (como “Rojo
-    te quitó 312 píxeles”), nunca dónde fue. Cuando creas una cuenta, puede que quien administra el juego
+    te quitó 312 píxeles”), nunca dónde fue. Cuando empiezas a jugar, puede que quien administra el juego
     también reciba una, con tu nombre de usuario y tu equipo.</li>
 `
       : ''
@@ -141,7 +153,8 @@ ${
     correos.${
       ownerMail
         ? ` También envía los que recibe quien administra el juego: sobre los reportes, y cada semana un
-    resumen con los nombres de usuario de los jugadores nuevos y quiénes dibujaron más.`
+    resumen con los nombres de usuario de los jugadores nuevos, quiénes dibujaron más y hasta dónde llegaron
+    los jugadores nuevos (los totales de arriba).`
         : ''
     }</li>
   <li><strong>OpenStreetMap</strong> (Nominatim y Overpass): el servidor le pide los nombres y los límites de
@@ -152,8 +165,8 @@ ${
 </ul>
 
 <h2>Conservar y borrar tus datos</h2>
-<p>Tu cuenta y lo que dibujaste se conservan mientras tu cuenta exista. Puedes quitar tu correo y desconectar
-Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
+<p>Tu cuenta y lo que dibujaste se conservan mientras tu cuenta exista, también si eliminas la app. Puedes
+quitar tu correo y desconectar Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
 <p>Puedes eliminar tu cuenta tú, al final de tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
 eliminan tu nombre de usuario (y los anteriores), tu contraseña, tu correo, tus inicios de sesión con Google y
 Apple (si iniciaste sesión con Apple, se le pide que desconecte el juego de tu cuenta), los dispositivos con
@@ -164,7 +177,7 @@ de ellas en un máximo de 30 días. Para preguntar por tus datos, ${reach}.</p>
 
 <h2>Menores</h2>
 <p>paper.irl no está pensado para menores de 13 años, y no guarda datos sobre ellos a sabiendas. Si crees que
-un menor de 13 años creó una cuenta, ${reach} y se eliminará.</p>
+un menor de 13 años está jugando, ${reach} y se eliminará su cuenta.</p>
 
 <h2>Cambios</h2>
 <p>Si esta política cambia, se actualiza esta página y también la fecha de arriba.</p>`,

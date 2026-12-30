@@ -23,7 +23,7 @@ const inviteLink = (username: string, config: ServerConfig | null) =>
 
 /** The text that goes to a friend. (Apps show the page a text ends with as a card.) */
 export const inviteText = (username: string, config: ServerConfig | null) =>
-  `${t('Join my team on paper.irl, the game where you color in the real world by moving around it! When you sign up, enter my username ({name}) and we both get {xp} XP.', { name: username, xp: FRIEND_XP })}\n` +
+  `${t('Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })}\n` +
   inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
