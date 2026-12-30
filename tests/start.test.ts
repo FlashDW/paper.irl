@@ -188,6 +188,11 @@ test('a Google account with a player already: it says whose, and signing in brin
   const [cx, cy] = [Math.floor(home.x / CHUNK_SIZE), Math.floor((home.y + 400) / CHUNK_SIZE)];
   visitor.emit('subscribe', { keys: [`${cx}:${cy}`, `${cx + 1}:${cy}`, `${cx}:${cy + 1}`] });
   await visitor.emitWithAck('location', {}); // (it has subscribed by the time this is answered)
+  // So does the phone it was drawn on, before its connection as that account ends.
+  const own: number[] = [];
+  phone.on('runs', (r: ChunkRuns) => own.push(...r.runs.filter((_, i) => i % 3 === 2)));
+  phone.emit('subscribe', { keys: [`${cx}:${cy}`, `${cx + 1}:${cy}`, `${cx}:${cy + 1}`] });
+  await phone.emitWithAck('location', {});
   let gone = false;
   phone.on('disconnect', () => (gone = true));
 
@@ -197,6 +202,7 @@ test('a Google account with a player already: it says whose, and signing in brin
   await until('its connection ends', () => gone);
   await until('the map hears of it', () => seen.length > 0);
   assert.deepEqual([...new Set(seen)], [TEAM_CODE.red]);
+  assert.deepEqual([...new Set(own)], [TEAM_CODE.red], 'on their own phone too');
   assert.equal(await me(otter.token), 401);
   assert.equal(store.playerByName(otter.username), undefined);
   const after = await mine(signedIn.body.token);

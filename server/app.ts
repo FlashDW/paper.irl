@@ -2072,7 +2072,6 @@ export function createApp(opts: AppOptions) {
     const last = trips.get(from.id) ?? finished.get(from.id);
     if (last) finished.set(into.id, { ...last, at: clock() }); // (still there to share)
     for (const kept of [trips, finished, phones, zones]) kept.delete(from.id);
-    disconnectSessions(from.id);
     showPixels(pixels.map(({ x, y }) => ({ pixel: { x, y, team: into.team, t: Date.now() } })));
     const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
     const view = teamView(into.team);
@@ -2085,6 +2084,8 @@ export function createApp(opts: AppOptions) {
     boardCache.clear();
     teamCache.clear();
     io.to(`p:${into.id}`).emit('me', ownStats(into.id));
+    // (Last, so the phone still gets the new colors: its map stays as it is when it connects as the other account.)
+    disconnectSessions(from.id);
     console.log(`[account] what a player drew before logging in moved to their account (${pixels.length} pixels changed color)`);
   };
 

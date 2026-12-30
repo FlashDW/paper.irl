@@ -339,6 +339,8 @@ export function App() {
   const cm = useRef<CanvasMap | null>(null);
   const socket = useRef<Socket | null>(null);
   const subs = useRef<string[]>([]);
+  /** The live connection was there before, so the map may show pixels from then. */
+  const everConnected = useRef(false);
   const flewHome = useRef(false);
 
   // Latest values for map and socket callbacks.
@@ -691,8 +693,11 @@ export function App() {
     let connectedBefore = false;
     s.on('connect', () => {
       setConnected(true);
+      // We may have missed changes while offline, or between two connections (another account, or language).
+      if (everConnected.current) cm.current?.reload();
+      else if (subs.current.length) s.emit('subscribe', { keys: subs.current });
+      everConnected.current = true;
       if (connectedBefore) {
-        cm.current?.reload(); // we may have missed changes while offline
         // The server may have been updated meanwhile (it restarts to update), past what this app
         // works with: then the update screen takes over. A walk being drawn is kept, to carry on
         // with once the app is updated.
@@ -706,7 +711,7 @@ export function App() {
             setConfig(null);
           }, () => {});
         }
-      } else if (subs.current.length) s.emit('subscribe', { keys: subs.current });
+      }
       connectedBefore = true;
       // A new connection: turn drawing back on for the trip, and send what the server missed (the
       // location effect then sends where you are, as soon as `connected` is set).
