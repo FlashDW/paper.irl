@@ -7,7 +7,7 @@ import { createApp, type AppOptions } from '../server/app.js';
 import { websiteFrom } from '../server/config.js';
 import { qrSvg } from '../server/qr.js';
 import { FRIEND_XP, INVITE_PIXELS } from '../shared/levels.js';
-import { everyStore, inviterIn, joinLink } from '../shared/links.js';
+import { everyStore, invitationIn, inviterIn, joinLink } from '../shared/links.js';
 import { TEAMS } from '../shared/protocol.js';
 
 // The website: the live map to look at (playing takes the app), invitations, and a few pages.
@@ -34,6 +34,7 @@ const opts: AppOptions = {
   contactEmail: 'help@paperirl.test',
   publicUrl: 'https://paperirl.test',
   appStoreUrl: STORE,
+  appleTeamId: 'A1B2C3D4E5',
   admins: ['Boss'],
   staticDir: built,
   viewOnly: true,
@@ -161,7 +162,9 @@ test('a player has a page of their own to invite friends with', async () => {
     assert.match(meta('og:image')!, new RegExp(`^https://paperirl\\.test/invite-${wren.team}\\.jpg\\?v=`));
     assert.equal(meta('robots'), 'noindex', 'not for search engines');
     assert.equal(canonical, undefined);
-    assert.equal(meta('apple-itunes-app'), 'app-id=6850892519');
+    assert.equal(meta('apple-itunes-app'), 'app-id=6850892519, app-argument=https://paperirl.test/join/Wren_7', 'the banner opens the app with it');
+    // The button to the App Store copies the invitation, for the app to paste.
+    assert.ok(text.includes('var link = "https://paperirl.test/join/Wren_7"'));
     // How to end up on their team, and where to get the app.
     assert.match(text, /<b>Invited by a friend\?<\/b>[^]*<span id="name">Wren_7<\/span>/);
     assert.ok(text.includes(`once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP`));
@@ -207,6 +210,19 @@ test('links to share: the App Store everywhere, and names at the end of a link',
   }
   assert.equal(inviterIn('Join my team on paper.irl, the game'), 'Join my team on paper.ir', 'cut where the field ends');
   assert.equal(inviterIn(`${at}/join/%E0%A4%A`), '%E0%A4%A');
+  // What the app was opened with, or pasted: only an invitation counts.
+  assert.equal(invitationIn(joinLink(at, 'sam.')), 'sam.');
+  assert.equal(invitationIn(`Join my team!\n${at}/join/Wren_7?lang=es`), 'Wren_7');
+  for (const text of ['', 'Wren_7', at, `${at}/support`, `${at}/join/`, 'https://example.com/?q=1']) assert.equal(invitationIn(text), null, text);
+});
+
+test('iPhones are told that invitations open the app, and nothing else does', async () => {
+  const path = '/.well-known/apple-app-site-association';
+  const { status, text, headers } = await page(path);
+  assert.equal(status, 200);
+  assert.match(headers.get('content-type')!, /^application\/json/);
+  assert.deepEqual(JSON.parse(text), { applinks: { details: [{ appIDs: ['A1B2C3D4E5.io.github.flashdw.paperirl'], components: [{ '/': '/join/*' }] }] } });
+  await elsewhere({ appleTeamId: undefined }, async (from) => assert.equal((await page(path, from)).status, 404));
 });
 
 test('the link of a name ending in a dot opens their page', async () => {

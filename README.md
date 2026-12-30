@@ -90,10 +90,13 @@ to keep it going and the longest you've had, and there are achievements for 3, 7
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
 
-**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message: your username and a
+**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message and a
 link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
-says who wants them on which team, and leads to the App Store. Your friend enters your username on the
-app's first screen (**Invited by a friend?**), or in their profile as long as they haven't drawn. They join
+says who wants them on which team, and leads to the App Store. Its button there also copies the link: on the
+app's first screen, **Invited by a friend?** pastes it (iOS asks first), and your username is filled in. With
+the app already installed, the link opens it, with your username filled in as well. (Both from version 1.5;
+older ones take the username typed in, or the link pasted.) It can still be done in their profile as long as
+they haven't drawn. They join
 your team, whatever its size, and once they've drawn 100 pixels you both get 100 XP. Your profile lists
 the friends who joined; nobody else sees that.
 
@@ -249,6 +252,8 @@ browser. (It's the app's own code, which sees that it's the website: `viewOnly` 
 `client/src/native.ts`.) The same address has:
 
 - `/join/` and a username: that player's invitation (`server/invite.ts`).
+- `/.well-known/apple-app-site-association`: tells iPhones that invitations open in the app (with
+  `APPLE_TEAM_ID` set).
 - `/privacy`, `/terms` and `/support`, and the pages behind password reset and email links
   (`server/pages.ts`).
 

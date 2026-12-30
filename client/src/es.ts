@@ -363,6 +363,8 @@ export const ES = {
   'You’re on your friend’s team now!': '¡Ya estás en el equipo de quien te invitó!',
   '{name} joined your team!': '¡{name} entró en tu equipo!',
   'Join my team on paper.irl': 'Entra en mi equipo en paper.irl',
+  'Join my team on paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.':
+    '¡Entra en mi equipo en paper.irl, el juego donde coloreas el mundo real moviéndote por él! Empieza con mi enlace y los dos ganamos {xp} XP.',
   'Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.':
     '¡Entra en mi equipo en paper.irl, el juego donde coloreas el mundo real moviéndote por él! Al empezar, toca “¿Alguien te invitó?” y escribe mi nombre de usuario ({name}): los dos ganamos {xp} XP.',
 

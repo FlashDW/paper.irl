@@ -4,12 +4,13 @@ import { everyStore, inviterIn, joinLink } from '../../shared/links';
 import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig, type Team } from '../../shared/protocol';
 import { api } from './api';
 import { IconFriends, TeamDot } from './icons';
+import { pasteInvitation } from './invitation';
 import { pageLink, t } from './lang';
 import { canShare, SERVER, share } from './native';
 
 /**
- * Playing with friends: an invitation is a text with the player's username, which the friend enters
- * when they start, and a link to the player's own page on the game's website (server/invite.ts).
+ * Playing with friends: an invitation is a text with a link to the player's own page on the game's
+ * website (server/invite.ts), which brings the friend to the app with it (invitation.ts).
  * The friend joins the player's team, and once they have drawn INVITE_PIXELS pixels, both get FRIEND_XP.
  */
 
@@ -23,7 +24,11 @@ const inviteLink = (username: string, config: ServerConfig | null) =>
 
 /** The text that goes to a friend. (Apps show the page a text ends with as a card.) */
 export const inviteText = (username: string, config: ServerConfig | null) =>
-  `${t('Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })}\n` +
+  `${
+    config?.site
+      ? t('Join my team on paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.', { xp: FRIEND_XP })
+      : t('Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })
+  }\n` +
   inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
@@ -38,8 +43,19 @@ export const inviteOffer = {
 };
 
 /** Saying who invited you after all, which puts you on their team. */
-export function JoinFriend({ team, token, onJoined }: { team: Team; token: string; onJoined: (now: Invites) => void }) {
-  const [friend, setFriend] = useState('');
+export function JoinFriend({
+  from,
+  team,
+  token,
+  onJoined,
+}: {
+  /** The name from their invitation, if there was one to paste ('' if not). */
+  from: string;
+  team: Team;
+  token: string;
+  onJoined: (now: Invites) => void;
+}) {
+  const [friend, setFriend] = useState(from);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const join = async (e: React.FormEvent) => {
@@ -61,7 +77,7 @@ export function JoinFriend({ team, token, onJoined }: { team: Team; token: strin
       <div className="friend-row">
         <input
           id="friend-name"
-          autoFocus
+          autoFocus={!from}
           value={friend}
           onChange={(e) => setFriend(inviterIn(e.target.value))}
           placeholder={t('Friend’s username')}
@@ -110,11 +126,11 @@ export function FriendsCard({
     };
   }, [token, version, drawn]);
 
-  /** "Invited by a friend?" was tapped. */
-  const [joining, setJoining] = useState(false);
+  /** "Invited by a friend?" was tapped: the name to start with. */
+  const [joining, setJoining] = useState<string | null>(null);
   const joined = (now: Invites) => {
     setInvites(now);
-    setJoining(false);
+    setJoining(null);
     say(onTeamText(now), 'ok');
   };
 
@@ -154,10 +170,10 @@ export function FriendsCard({
         </p>
       )}
       {invites?.canJoin &&
-        (joining ? (
-          <JoinFriend team={me.team} token={token} onJoined={joined} />
+        (joining !== null ? (
+          <JoinFriend from={joining} team={me.team} token={token} onJoined={joined} />
         ) : (
-          <button className="link small-link friend-link" onClick={() => setJoining(true)}>
+          <button className="link small-link friend-link" onClick={() => void pasteInvitation().then(setJoining)}>
             {t('Invited by a friend?')}
           </button>
         ))}

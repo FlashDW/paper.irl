@@ -11,7 +11,9 @@ import { pageAt, pageHead, pageLinks, type Site } from './site.js';
 /**
  * A player's own page to invite friends with, at /join/ and their username: who wants you on which
  * team, where to get the app, and how to end up on that team. On a computer it shows a code that opens
- * the same page on a phone.
+ * the same page on a phone. On an iPhone with the app (from the version that has InvitationPlugin.swift),
+ * the link opens the app instead. Without it, the button to the App Store copies the link, as nothing
+ * else gets through there, and the app can paste it. Older versions take it pasted or typed.
  */
 
 /** What is written on each team's color, and its own darker shade for writing on white. */
@@ -43,6 +45,8 @@ export function invitePage({ from, teams, ...site }: Site & { from: PlayerStats;
   const store = site.appStoreUrl && esc(everyStore(site.appStoreUrl));
   const path = joinLink('', from.username);
   const link = site.site ? inLang(site.site + path, t.lang) : null;
+  /** The invitation itself, for the app. */
+  const invitation = site.site ? site.site + path : null;
   const ahead = TEAMS.filter((other) => teams[other] > teams[from.team]).length;
   // (Nothing before anyone has drawn.)
   const standing = TEAMS.some((other) => teams[other]) ? t(STANDING[ahead], { team }) : '';
@@ -60,6 +64,7 @@ ${pageHead({
   picture: `/invite-${from.team}`,
   pictureAlt: t('Join me on Team {team}: a map with a loop filling in with its color.', { team }),
   unlisted: true,
+  forApp: invitation ?? undefined,
 })}
 <style>
   :root { --team: ${colorToHex(TEAM_COLORS[from.team])}; --ink: ${INK[from.team]}; --on-white: ${ON_WHITE[from.team]}; color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; -webkit-text-size-adjust: 100%; }
@@ -136,8 +141,8 @@ ${store ? `<a class="get" href="${store}">${t('Get it on the App Store')}</a>\n<
 <div class="card">
 <h2>${t('How to join {name}', { name })}</h2>
 <ol>
-<li data-n="1">${t('<b>Get the app</b> and open it.')}</li>
-<li data-n="2">${t('Right at the start, tap <b>Invited by a friend?</b> and enter this username:')}
+<li data-n="1">${invitation && store ? t('<b>Get the app</b> with the button on this page, and open it. The button also copies your invitation.') : t('<b>Get the app</b> and open it.')}</li>
+<li data-n="2">${invitation && store ? t('Right at the start, tap <b>Invited by a friend?</b> If your iPhone asks whether the app may paste, allow it. If the name isn’t filled in by itself, enter it:') : t('Right at the start, tap <b>Invited by a friend?</b> and enter this username:')}
 <div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>${t('Copy')}</button></div></li>
 <li data-n="3">${t('<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.', { team, n: INVITE_PIXELS, xp: FRIEND_XP }).replace(' XP', '&nbsp;XP')}</li>
 </ol>
@@ -146,7 +151,17 @@ ${store ? `<a class="get" href="${store}">${t('Get it on the App Store')}</a>\n<
 <p class="links">${pageLinks(site, path)}</p>
 </main>
 <script>
-var copy = document.getElementById('copy');
+${invitation ? `// The way to the App Store takes the invitation along: copied, right as the button is tapped.
+var get = document.querySelector('.get');
+if (get) get.addEventListener('click', function () {
+  var link = ${JSON.stringify(invitation).replace(/</g, '\\u003c')}, copied = false;
+  var put = function (e) { e.preventDefault(); e.clipboardData.setData('text/plain', link); copied = true; };
+  document.addEventListener('copy', put);
+  try { document.execCommand('copy'); } catch (e) {}
+  document.removeEventListener('copy', put);
+  if (!copied && navigator.clipboard) navigator.clipboard.writeText(link).catch(function () {});
+});
+` : ''}var copy = document.getElementById('copy');
 if (navigator.clipboard) {
   copy.hidden = false;
   copy.addEventListener('click', function () {

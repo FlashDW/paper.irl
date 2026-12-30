@@ -45,8 +45,10 @@ medianoche, según la hora del lugar donde estés. En tu perfil puedes activar u
 en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
-<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Al abrir la app por primera
-vez, esa persona toca “¿Alguien te invitó?” y escribe tu nombre de usuario: entra en tu equipo, y cuando haya
+<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Esa persona
+descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu
+nombre de usuario aparece solo (puede que su iPhone pregunte si la app puede pegar: es tu invitación), y si ya
+tiene la app, tu enlace la abre. Si no, escribe tu nombre de usuario. Entra en tu equipo, y cuando haya
 dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
 perfil mientras no empiece a dibujar.</p>
 

@@ -134,8 +134,12 @@ It isn't saved with your account.</p>
 <p>Nothing is shared unless you do it. After drawing, you can share a picture of what you drew: its
 shape, your username and team, how many pixels, how far and how many loops. It has no map and no place
 names, though someone who knows the area well might recognize the shape. An invitation is a message with
-your username and a link. Both are made on your iPhone and go straight to the app or person
+your username in a link. Both are made on your iPhone and go straight to the app or person
 you pick: the game isn't told who that was.</p>
+<p>If you go to the App Store from a friend's invitation page, that page copies the invitation's link, so
+that you don't have to type their username. The app can tell that you've copied a link, but not which.
+It reads it only if you tap “Invited by a friend?”, your iPhone may ask you first, and it only uses it if
+it's an invitation: nothing else you've copied is kept or sent anywhere.</p>
 
 <h2>On your device</h2>
 <p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in

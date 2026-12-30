@@ -231,6 +231,8 @@ jobs:
             echo "::error::The page doesn't find where the app keeps the login (KeptLoginPlugin.swift)."; failed=1
           elif grep -q "the app's reminder: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find the app's reminder (ReminderPlugin.swift)."; failed=1
+          elif grep -q "the app's invitations: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find how the app takes invitations (InvitationPlugin.swift)."; failed=1
           elif [ -n "$(language console)" ] && [ "$(language console)" != "iPhone en, page en" ]; then
             echo "::error::On an iPhone in English the game isn't in English: $(language console)."; failed=1
           elif [ -n "$(language console-spanish)" ] && [ "$(language console-spanish)" != "iPhone es, page es" ]; then
@@ -334,6 +336,12 @@ jobs:
           fi
           if [ -n "$id" ] && [ -n "$can" ] && ! printf '%s' "$can" | grep -q PUSH_NOTIFICATIONS; then
             echo "::error::Turn on Push Notifications for the app first: developer.apple.com/account/resources/identifiers/list, click paper irl, tick Push Notifications, Save (see docs/APP_STORE.md, step 8c)."
+            exit 1
+          fi
+          # Associated Domains (invitation links open the app) can be turned on from here.
+          if [ -n "$id" ] && [ -n "$can" ] && ! printf '%s' "$can" | grep -q ASSOCIATED_DOMAINS \
+              && ! app-store-connect bundle-ids enable-capabilities "$id" --capability "Associated Domains"; then
+            echo "::error::Turn on Associated Domains for the app first: developer.apple.com/account/resources/identifiers/list, click paper irl, tick Associated Domains, Save (see docs/APP_STORE.md, step 8d)."
             exit 1
           fi
 

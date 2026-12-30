@@ -119,8 +119,12 @@ cuentas, iniciar sesión y enviar correos. No se guarda con tu cuenta.</p>
 <p>No se comparte nada si no lo haces tú. Después de dibujar, puedes compartir una imagen de lo que dibujaste:
 su forma, tu nombre de usuario y tu equipo, cuántos píxeles, qué distancia y cuántos circuitos. No tiene mapa
 ni nombres de lugares, aunque alguien que conozca bien la zona podría reconocer la forma. Una invitación es un
-mensaje con tu nombre de usuario y un enlace. Las dos cosas se crean en tu iPhone y van directamente a la app o
+mensaje con tu nombre de usuario en un enlace. Las dos cosas se crean en tu iPhone y van directamente a la app o
 la persona que elijas: el juego no se entera de quién fue.</p>
+<p>Si vas al App Store desde la página de una invitación, esa página copia el enlace de la invitación para que
+no tengas que escribir el nombre de usuario. La app puede saber que copiaste un enlace, pero no cuál. Solo lo
+lee si tocas “¿Alguien te invitó?”, tu iPhone puede preguntarte antes, y solo lo usa si es una invitación:
+nada más de lo que hayas copiado se guarda ni se envía a ningún lado.</p>
 
 <h2>En tu dispositivo</h2>
 <p>La app guarda en tu teléfono tu código de inicio de sesión, algunos ajustes, los jugadores que bloqueaste y

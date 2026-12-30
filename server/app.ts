@@ -171,6 +171,8 @@ export interface AppOptions {
   minAppVersion?: string;
   /** The iPhone app's App Store page, for the button on that request. */
   appStoreUrl?: string;
+  /** The app's Apple Developer team: iPhones with the app then open invitations (/join/) in it. */
+  appleTeamId?: string;
   /** Where Google's and Apple's public keys for checking sign-ins come from (tests give their own). */
   fetchSignInKeys?: FetchKeys;
 }
@@ -1757,6 +1759,11 @@ export function createApp(opts: AppOptions) {
     const from = { ...store.statsById(by.player.id), username: by.name };
     sendPage(res, invitePage({ ...siteOf(req), from, teams: store.worldLeaderboard(1).teams }));
   });
+  // Tells iPhones which links open the app (its App.entitlements names this website).
+  if (opts.appleTeamId) {
+    const applinks = { details: [{ appIDs: [`${opts.appleTeamId}.${APP_BUNDLE_ID}`], components: [{ '/': '/join/*' }] }] };
+    app.get('/.well-known/apple-app-site-association', (_req, res) => void res.set('Cache-Control', 'public, max-age=3600').json({ applinks }));
+  }
   // A code to scan with a phone, for the app's App Store page (for those who see the map on a computer).
   const appCode = opts.appStoreUrl && qrSvg(everyStore(opts.appStoreUrl));
   if (appCode) app.get('/get-the-app.svg', (_req, res) => void res.set('Cache-Control', 'public, max-age=86400').type('svg').send(appCode));

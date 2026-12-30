@@ -586,6 +586,7 @@ button:disabled { cursor: default; }
   font-size: 17px; font-weight: 700;
 }
 .card .primary.card-btn[aria-busy='true'] { opacity: 0.6; }
+.card .invited-btn { height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; }
 .card-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: -4px 0; }
 .card-links .link { position: relative; padding: 6px 0; } /* (easier to tap) */
 .card-links .link::before { content: ''; position: absolute; inset: -4px -10px; }

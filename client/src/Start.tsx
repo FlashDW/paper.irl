@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { inviterIn } from '../../shared/links';
 import type { Invites, Team } from '../../shared/protocol';
 import { ColorHelp } from './Display';
 import { JoinFriend } from './Friends';
-import { IconWalk } from './icons';
+import { IconFriends, IconWalk } from './icons';
+import { pasteInvitation, useLinkCopied } from './invitation';
 import { t, type PlainKey } from './lang';
 import { PageLink } from './Onboarding';
 import { rich } from './rich';
@@ -18,9 +19,24 @@ import { TeamScreen } from './TeamScreen';
  */
 
 /** At the bottom of the first screen. `onStart` throws what the server has against it (a friend it doesn't know, say). */
-export function StartCard({ onStart, onLogin }: { onStart: (friend?: string) => Promise<void>; onLogin: () => void }) {
+export function StartCard({
+  invitedBy,
+  onStart,
+  onLogin,
+}: {
+  /** Whose link opened the app, if one did. */
+  invitedBy: string | null;
+  onStart: (friend?: string) => Promise<void>;
+  onLogin: () => void;
+}) {
   /** Who invited them (null until they say someone did). */
-  const [friend, setFriend] = useState<string | null>(null);
+  const [friend, setFriend] = useState(invitedBy);
+  useEffect(() => {
+    if (invitedBy) setFriend(invitedBy);
+  }, [invitedBy]);
+  /** They may have come by a friend's page, which copies the invitation: then the button for it is a big one. */
+  const linkCopied = useLinkCopied();
+  const invited = () => void pasteInvitation().then(setFriend);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const start = async (e: React.FormEvent) => {
@@ -43,7 +59,7 @@ export function StartCard({ onStart, onLogin }: { onStart: (friend?: string) => 
         <label className="field">
           <span>{t('Friend’s username')}</span>
           <input
-            autoFocus
+            autoFocus={!friend}
             value={friend}
             onChange={(e) => setFriend(inviterIn(e.target.value))}
             placeholder={t('Who invited you?')}
@@ -59,6 +75,12 @@ export function StartCard({ onStart, onLogin }: { onStart: (friend?: string) => 
         </label>
       )}
       {error && <p className="error" role="alert">{error}</p>}
+      {friend === null && linkCopied && (
+        <button type="button" className="secondary invited-btn" onClick={invited}>
+          <IconFriends />
+          {t('Invited by a friend?')}
+        </button>
+      )}
       <button className="primary card-btn" disabled={busy} aria-busy={busy}>
         <IconWalk />
         {busy ? t('Please wait…') : t('Start drawing')}
@@ -67,8 +89,8 @@ export function StartCard({ onStart, onLogin }: { onStart: (friend?: string) => 
         <button type="button" className="link" onClick={onLogin}>
           {t('I have an account')}
         </button>
-        {friend === null && (
-          <button type="button" className="link" onClick={() => setFriend('')}>
+        {friend === null && !linkCopied && (
+          <button type="button" className="link" onClick={invited}>
             {t('Invited by a friend?')}
           </button>
         )}
@@ -107,8 +129,8 @@ export function MeetTeam({
   onFriend: (now: Invites) => void;
   onGo: () => void;
 }) {
-  /** Saying who invited them after all. */
-  const [asked, setAsked] = useState(false);
+  /** Saying who invited them after all: the name to start with (null: not asked). */
+  const [asked, setAsked] = useState<string | null>(null);
   return (
     <TeamScreen team={team}>
       <p className="tour-lead">
@@ -121,12 +143,12 @@ export function MeetTeam({
       <p className="tour-fine">{t('Watch where you’re going, not your phone. In a car, let a passenger hold it.')}</p>
       {friend ? (
         <p className="tour-fine">{t('Once you’ve drawn {n} pixels, you and {friend} both get {xp} XP.', { n: INVITE_PIXELS, friend, xp: FRIEND_XP })}</p>
-      ) : asked ? (
+      ) : asked !== null ? (
         <div className="tour-friend">
-          <JoinFriend team={team} token={token} onJoined={onFriend} />
+          <JoinFriend from={asked} team={team} token={token} onJoined={onFriend} />
         </div>
       ) : (
-        <button className="tour-skip-link" onClick={() => setAsked(true)}>
+        <button className="tour-skip-link" onClick={() => void pasteInvitation().then(setAsked)}>
           {t('Invited by a friend?')}
         </button>
       )}

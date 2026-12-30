@@ -10,6 +10,9 @@ export const everyStore = (url: string) => url.replace(/^(https:\/\/apps\.apple\
 export const joinLink = (site: string, username: string) =>
   `${site}/join/${username.replace(/[._-]+$/, (end) => [...end].map((c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).join(''))}`;
 
+/** The username in such a link (or a text with one), if there is one. */
+export const invitationIn = (text: string): string | null => (/\/join\/[^\s/?#]/.test(text) ? inviterIn(text) : null);
+
 /** Who invited you, as typed in: their username, or that link pasted. */
 export function inviterIn(typed: string): string {
   const name = typed.match(/\/join\/([^\s/?#]+)/)?.[1];

@@ -241,6 +241,18 @@ iPhone ends your notifications there, so to try it, sign up on another phone.)
 
 Before you submit that version, add **Device ID** to App Privacy (step 9).
 
+## 8d. Invitation links that open the app
+
+From version 1.5. The app has to be allowed to open links to paperirl.com (**Associated Domains**). The
+upload turns that on by itself. If it stops and says it couldn't:
+[Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **paper irl** → tick
+**Associated Domains** → **Save** → Confirm, and upload again. The server also needs the `APPLE_TEAM_ID`
+from step 8b, and has to be live with this change first: iPhones look up which links open the app when
+they install it.
+
+To try it with a TestFlight version: send yourself an invitation link and tap it in Messages. It should
+open the app. (Typing the address in Safari doesn't: that shows the page.)
+
 ## 9. The App Store page
 
 App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
@@ -440,6 +452,7 @@ tracking**.
   - After a drawing, a card asks a player who hasn't signed in to keep the account: with Sign in with Apple, Google, or a username and password. "Later" closes it. It is also in the profile.
   - While a new player draws, a bubble above the bar explains what to do next, instead of the tour that came first before (it is still in the profile, under the "?").
   - If a new player doesn't get anywhere for 40 seconds, the app offers a reminder: one local notification at a time they pick. Only then does it ask to send notifications. It is called off once they have drawn something.
+  - Invitations: a friend's link (paperirl.com/join/ and their username) opens the app if it is installed. If not, its page leads to the App Store and copies the link; "Invited by a friend?" on the first screen then pastes it (only when tapped), so nobody has to type the friend's username.
   - Deleting the account is at the bottom of the profile as before, also for players who haven't signed in.
   - The app uses location exactly as before.
   ```

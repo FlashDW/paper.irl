@@ -4,6 +4,7 @@ import { inviterIn } from '../../shared/links';
 import type { AuthResult, LoginProvider, ServerConfig } from '../../shared/protocol';
 import { api, type ServerError, type SignInProof } from './api';
 import { IconClose, Logo } from './icons';
+import { pasteInvitation } from './invitation';
 import { pageLink, t } from './lang';
 import { rich } from './rich';
 import { ProviderButtons } from './SignInButtons';
@@ -26,6 +27,7 @@ export const PageLink = ({ to, children }: { to: string; children: ReactNode }) 
 export function Onboarding({
   signIn,
   from,
+  invitedBy,
   onDone,
   onClose,
 }: {
@@ -35,6 +37,8 @@ export function Onboarding({
    * logging in, with its username. What they drew comes along. (Google and Apple: see KeepCard.)
    */
   from?: string;
+  /** Whose link opened the app, if one did. */
+  invitedBy: string | null;
   onDone: (r: AuthResult, created: boolean) => void;
   onClose: () => void;
 }) {
@@ -44,7 +48,10 @@ export function Onboarding({
   const [email, setEmail] = useState('');
   const [login, setLogin] = useState('');
   /** Who invited them (null until they say someone did). */
-  const [friend, setFriend] = useState<string | null>(null);
+  const [friend, setFriend] = useState(invitedBy);
+  useEffect(() => {
+    if (invitedBy) setFriend(invitedBy);
+  }, [invitedBy]);
   const [error, setError] = useState('');
   const [taken, setTaken] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -273,7 +280,7 @@ export function Onboarding({
 
         {(view === 'create' || view === 'pick') &&
           (friend === null ? (
-            <button type="button" className="link small-link friend-link" onClick={() => setFriend('')}>
+            <button type="button" className="link small-link friend-link" onClick={() => void pasteInvitation().then(setFriend)}>
               {t('Invited by a friend?')}
             </button>
           ) : (
@@ -282,7 +289,7 @@ export function Onboarding({
                 {t('Friend’s username')} <span className="optional">{t('(optional)')}</span>
               </span>
               <input
-                autoFocus
+                autoFocus={!friend}
                 value={friend}
                 onChange={(e) => setFriend(inviterIn(e.target.value))}
                 placeholder={t('Who invited you?')}

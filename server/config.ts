@@ -129,6 +129,8 @@ export const config = {
    * version): every version plays.
    */
   minAppVersion: appVersion(env.MIN_APP_VERSION),
+  /** The Apple Developer team the app is from (APPLE_TEAM_ID): with it, invitation links open the app. */
+  appleTeamId: /^[A-Z0-9]{10}$/.test(env.APPLE_TEAM_ID?.trim() ?? '') ? env.APPLE_TEAM_ID!.trim() : undefined,
   /** The app's App Store address (APP_STORE_URL, https://apps.apple.com/…), for the update button. */
   appStoreUrl: httpsAddress(env.APP_STORE_URL),
 };

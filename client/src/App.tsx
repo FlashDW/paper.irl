@@ -37,7 +37,8 @@ import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/lev
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
-import { invite, inviteOffer } from './Friends';
+import { invite, inviteOffer, onTeamText } from './Friends';
+import { canTakeInvitations, keptInvitation, onInvitation } from './invitation';
 import { AtHomeCard, HintBubble } from './Hints';
 import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo, TeamChip } from './icons';
 import { KeepCard, KeepForm } from './KeepLand';
@@ -417,6 +418,33 @@ export function App() {
     return onAlerts({ tapped, received });
   }, [say]);
 
+  // ---- a friend's link opened the app (see invitation.ts) ----
+  /** Whose it was, for the account they make. */
+  const [invitedBy, setInvitedBy] = useState(token ? null : keptInvitation.get);
+  const tokenNow = useRef(token);
+  tokenNow.current = token;
+  useEffect(
+    () =>
+      onInvitation((friend) => {
+        const token = tokenNow.current;
+        if (!token) {
+          keptInvitation.keep(friend);
+          return setInvitedBy(friend);
+        }
+        // They have an account: until they have drawn, they can still join that friend's team. (If not, the server says why.)
+        api.joinFriend(token, friend).then(
+          (now) => {
+            setMeet((m) => m && { ...m, friend: now.by?.username ?? undefined });
+            setFriendNews((n) => n + 1);
+            void api.me(token).then((m) => tokenNow.current === token && setMe(m), () => {});
+            say(onTeamText(now), 'ok');
+          },
+          (e: Error) => say(e.message),
+        );
+      }),
+    [say],
+  );
+
   /** Short messages come up above whatever is at the bottom of the screen (.toast in styles.css). */
   const bottom = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
@@ -527,6 +555,7 @@ export function App() {
           startupMark(`the app's share sheet: ${canShare ? 'there' : 'missing'}`);
           startupMark(`the app's phone settings: ${canReadSettings ? 'there' : 'missing'}`);
           startupMark(`the app's reminder: ${canRemind ? 'there' : 'missing'}`);
+          startupMark(`the app's invitations: ${canTakeInvitations ? 'there' : 'missing'}`);
           startupTry("the iPhone's Keychain", tryKeychain);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
@@ -553,6 +582,8 @@ export function App() {
   const enter = (r: AuthResult) => {
     setToken(r.token);
     setTok(r.token);
+    keptInvitation.forget();
+    setInvitedBy(null);
     setMe(null);
     setHere(null);
     setHereError('');
@@ -1833,7 +1864,7 @@ export function App() {
             </div>
           </div>
         ) : !token ? (
-          <StartCard onStart={begin} onLogin={() => setLoggingIn(true)} />
+          <StartCard invitedBy={invitedBy} onStart={begin} onLogin={() => setLoggingIn(true)} />
         ) : keep === 'card' && me?.account && config ? (
           <KeepCard
             me={me}
@@ -2169,6 +2200,7 @@ export function App() {
         <Onboarding
           signIn={config.signIn}
           from={token ?? undefined}
+          invitedBy={invitedBy}
           onClose={() => setLoggingIn(false)}
           onDone={(r, created) => {
             if (token) return goBack(r);

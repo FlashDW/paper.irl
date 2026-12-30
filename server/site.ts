@@ -37,6 +37,8 @@ export interface PageInfo extends Site {
   pictureAlt?: string;
   /** Not for search engines, such as an invitation. */
   unlisted?: boolean;
+  /** What Safari's banner hands the app when it opens it: this page's address (an invitation). */
+  forApp?: string;
   /** Safari on an iPhone offers the app at the top of the page, unless this is false. */
   banner?: boolean;
 }
@@ -91,7 +93,7 @@ export function pageHead(p: PageInfo): string {
           meta('name', 'twitter:card', 'summary_large_image'),
         ]
       : []),
-    appId && p.banner !== false ? meta('name', 'apple-itunes-app', `app-id=${appId}`) : '',
+    appId && p.banner !== false ? meta('name', 'apple-itunes-app', `app-id=${appId}${p.forApp ? `, app-argument=${p.forApp}` : ''}`) : '',
     `<link rel="icon" href="/favicon.ico" sizes="48x48">`,
     `<link rel="icon" href="/icon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
