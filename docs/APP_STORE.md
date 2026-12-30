@@ -453,6 +453,7 @@ tracking**.
   - While a new player draws, a bubble above the bar explains what to do next. The tutorial can be seen again from the profile, under the "?".
   - If a new player doesn't get anywhere for 40 seconds, the app offers a reminder: one local notification at a time they pick. Only then does it ask to send notifications. It is called off once they have drawn something.
   - Invitations: a friend's link (paperirl.com/join/ and their username) opens the app if it is installed. If not, its page leads to the App Store and copies the link; "Invited by a friend?" on the first screen then pastes it (only when tapped), so nobody has to type the friend's username.
+  - The card after a drawing says the player's place on the neighborhood leaderboard.
   - Deleting the account is at the bottom of the profile as before, also for players who haven't signed in.
   - The app uses location exactly as before.
   ```
@@ -462,6 +463,8 @@ tracking**.
   ```
   • Start drawing right away: no sign-up first. Sign in when you like, to keep your account for good.
   • A tutorial when you start, hints on the way to your first loop, and a reminder if you can't go out right now.
+  • Invite a friend with your link: your username fills itself in for them.
+  • See your place in the neighborhood right after you draw.
   • The map flies to you and stays with you as soon as you start drawing.
   • No more "No connection" for a moment after your phone was locked.
   ```
@@ -522,6 +525,8 @@ while a new version is being prepared, and goes out with it:
   ```
   • Empieza a dibujar enseguida, sin crear una cuenta antes. Inicia sesión cuando quieras, para conservar la tuya.
   • Un tutorial al empezar, pistas hasta que cierres tu primer circuito, y un recordatorio si ahora no puedes salir.
+  • Invita con tu enlace: tu nombre de usuario aparece solo.
+  • Mira tu puesto en el barrio justo después de dibujar.
   • El mapa vuela hasta ti y te sigue en cuanto empiezas a dibujar.
   • Ya no aparece “Sin conexión” por un momento después de tener el iPhone bloqueado.
   ```
