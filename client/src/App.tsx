@@ -250,6 +250,9 @@ export function App() {
   const [getApp, setGetApp] = useState(false);
   /** The map can't be shown here at all. */
   const [noMap, setNoMap] = useState(false);
+  /** The map is loading the pixels in view / the borders of the open leaderboard's areas (see .map-loading). */
+  const [pixelsLoading, setPixelsLoading] = useState(false);
+  const [bordersLoading, setBordersLoading] = useState(false);
   const [me, setMe] = useState<PlayerStats | null>(null);
   /** Playing without having signed in: only this phone can get back into the account. */
   const unsaved = !!me?.account && isUnsaved(me.account);
@@ -705,6 +708,7 @@ export function App() {
       onAreaClick: (id) => handleAreaClick(id),
       onMoveEnd: () => setMapMoves((n) => n + 1),
       onUserMove: () => setFollow(false),
+      onLoading: setPixelsLoading,
     });
     cm.current = m;
     (window as unknown as { __paperirl: CanvasMap }).__paperirl = m; // for browser tests
@@ -1499,8 +1503,18 @@ export function App() {
   // Outlines already downloaded, by "scope:id" (they rarely change).
   const outlines = useRef(new Map<string, { outline: Outline; bbox: BBox }>());
   useEffect(() => {
-    if (areaScope === 'country' && !countries) loadCountries().then(setCountries, () => say(t('Couldn’t load the country borders.'), 'error'));
+    if (areaScope !== 'country' || countries) return;
+    let left = false;
+    setBordersLoading(true);
+    loadCountries()
+      .then(setCountries, () => say(t('Couldn’t load the country borders.'), 'error'))
+      .finally(() => !left && setBordersLoading(false));
+    return () => {
+      left = true;
+    };
   }, [areaScope, countries]);
+  // (Another tab, or the leaderboard closed: what was loading for it doesn't matter anymore.)
+  useEffect(() => () => setBordersLoading(false), [areaScope]);
   // The areas in view (and their team totals), reloaded when the map moves and every 15 s.
   useEffect(() => {
     if (!areaScope || !cm.current) {
@@ -1509,9 +1523,11 @@ export function App() {
     }
     const ctrl = new AbortController();
     let again: ReturnType<typeof setTimeout> | undefined;
-    const load = () => {
+    const load = (first = false) => {
       const m = cm.current;
       if (!m) return;
+      // (Countries' borders come with the app, and a refresh every 15 s has them on the map already.)
+      if (first && areaScope !== 'country') setBordersLoading(true);
       const view = m.viewBounds();
       const prefix = `${areaScope}:`;
       const have = [...outlines.current]
@@ -1523,12 +1539,15 @@ export function App() {
           for (const a of r.areas) if (a.geometry) outlines.current.set(prefix + a.id, { outline: a.geometry, bbox: a.bbox });
           setAreaData({ ...r, areas: r.areas.map(({ geometry: _, ...a }) => a) });
           clearTimeout(again);
+          if (areaScope !== 'country') setBordersLoading(!!r.pending);
           if (r.pending) again = setTimeout(load, 4000); // lookups for this view are still running
         },
-        () => {},
+        () => {
+          if (!ctrl.signal.aborted && areaScope !== 'country') setBordersLoading(false);
+        },
       );
     };
-    const soon = setTimeout(load, areaScope === 'country' ? 0 : 300);
+    const soon = setTimeout(() => load(true), areaScope === 'country' ? 0 : 300);
     const every = setInterval(load, 15_000);
     return () => {
       ctrl.abort();
@@ -1748,6 +1767,10 @@ export function App() {
           {isApp ? t('The map can’t be shown right now. Close Paper.irl and open it again.') : t('This browser can’t show the map. Try another one, or a newer version of it.')}
         </p>
       )}
+      <div
+        className={`map-loading${(pixelsLoading || bordersLoading) && !noMap && !replay && !tour ? ' on' : ''}${boardOpen ? ' over-board' : token ? '' : ' over-card'}`}
+        aria-hidden="true"
+      />
 
       <header className="topbar">
         <div className="brand">

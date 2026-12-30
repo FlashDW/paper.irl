@@ -83,6 +83,8 @@ export interface CanvasMapEvents {
   onMoveEnd?: () => void;
   /** The player moved the map themselves (so it should stop following them). */
   onUserMove?: () => void;
+  /** The pixels in view started loading (true), or are all there or couldn't be loaded (false). */
+  onLoading?: (loading: boolean) => void;
 }
 
 /** Properties of an area drawn on the map (see setAreas). */
@@ -205,6 +207,10 @@ export class CanvasMap {
   private level: number;
   private chunks = new Map<string, ChunkState>();
   private loading = new Map<string, AbortController>();
+  /** Zoomed out: the view moved, and its overview tiles aren't all there yet. */
+  private overviewDue = false;
+  /** What was last told to onLoading. */
+  private toldLoading: boolean | null = null;
   private visible: string[] = [];
   private renderQueued = false;
   private me: MePosition | null = null;
@@ -264,6 +270,7 @@ export class CanvasMap {
    * part of the screen that is free (`padding`: how much of each side isn't).
    */
   async init(whole?: { toward: [number, number]; padding: Pad }) {
+    this.tellLoading();
     const style = await loadStyle();
     startupMark(style === BLANK_STYLE ? 'map style not reached (blank map)' : 'map style loaded');
     if (this.destroyed) return;
@@ -319,6 +326,12 @@ export class CanvasMap {
       }, 400);
     });
     this.map.on('zoom', () => this.ev.onZoom(this.map.getZoom()));
+    this.map.on('render', () => {
+      // (Tiles that couldn't be loaded count as loaded here.)
+      if (!this.overviewDue || !this.map.isSourceLoaded('overview')) return;
+      this.overviewDue = false;
+      this.tellLoading();
+    });
     // Dragging the map (not zooming it) stops it following you.
     this.map.on('dragstart', () => this.ev.onUserMove?.());
     // Moving the map yourself on the world tab: leaving it then keeps your view (see leaveWorld).
@@ -725,6 +738,9 @@ export class CanvasMap {
     this.maybeReloadOverview();
     this.updateHeat();
     this.updateGrid(z);
+    // (Only after a move: tiles that are refreshed later have the old ones on screen meanwhile.)
+    this.overviewDue = z < LIVE_MIN_ZOOM;
+    if (this.overviewDue) this.map.triggerRepaint(); // looked at once drawn, when the map knows which tiles it needs
     if (z < LIVE_MIN_ZOOM) {
       this.setVisible(this.flyChunks ?? []);
       return;
@@ -755,7 +771,15 @@ export class CanvasMap {
     this.visible = keys;
     this.ev.onVisibleChunks(keys);
     for (const k of keys) if (!this.chunks.has(k)) this.loadChunk(k);
+    this.tellLoading();
     this.queueRender();
+  }
+
+  private tellLoading() {
+    const loading = !this.ready || this.loading.size > 0 || this.overviewDue;
+    if (loading === this.toldLoading || this.destroyed) return;
+    this.toldLoading = loading;
+    this.ev.onLoading?.(loading);
   }
 
   private async loadChunk(key: string) {
@@ -779,6 +803,7 @@ export class CanvasMap {
       if (this.loading.get(key) === ctrl) this.chunks.delete(key); // retried on next move
     } finally {
       if (this.loading.get(key) === ctrl) this.loading.delete(key);
+      this.tellLoading();
     }
   }
 
