@@ -93,8 +93,6 @@ export interface AppOptions {
   drawAccuracyMeters?: number;
   /** Everyone gets testing tools (simulated location, relaxed accuracy): development only. */
   devLocationAllowed: boolean;
-  /** Only browsers on the host computer itself (not via tunnel/proxy) get the testing tools. */
-  localTools: boolean;
   /**
    * Usernames that may set their location by hand from anywhere (no looser accuracy). Not given:
    * the owner's account (see OWNER).
@@ -197,7 +195,7 @@ type Headers = Record<string, string | string[] | undefined>;
 const PROXY_HEADERS = ['cf-connecting-ip', 'cf-ray', 'x-forwarded-for', 'forwarded', 'x-real-ip'];
 const isProxied = (headers: Headers) => PROXY_HEADERS.some((h) => headers[h] !== undefined);
 
-/** The visitor's IP. Behind the local Cloudflare tunnel every request comes from localhost. */
+/** The visitor's IP. Behind a proxy or tunnel on the same computer every request comes from localhost. */
 export function clientIp(addr: string | undefined, headers: Headers, trustedHeader?: string): string {
   if (trustedHeader) {
     const v = headers[trustedHeader];
@@ -671,11 +669,11 @@ export function createApp(opts: AppOptions) {
 
   // ---------- HTTP API ----------
   /**
-   * What a given connection may do: testing tools are for development or the host computer only;
+   * What a player may do: testing tools are for development only;
    * the accounts in `locationTesters` may also set their location by hand, from anywhere.
    */
-  const perksFor = (addr: string | undefined, headers: Parameters<typeof isDirectLocal>[1], player?: Player) => {
-    const tools = opts.devLocationAllowed || (opts.localTools && isDirectLocal(addr, headers));
+  const perksFor = (player?: Player) => {
+    const tools = opts.devLocationAllowed;
     return {
       simulate: tools || isTester(player),
       maxAccuracy: tools ? opts.relaxedAccuracyMeters : opts.maxAccuracyMeters,
@@ -684,7 +682,7 @@ export function createApp(opts: AppOptions) {
   };
 
   app.get('/api/config', (req, res) => {
-    const perks = perksFor(req.socket.remoteAddress, req.headers);
+    const perks = perksFor();
     res.json({
       ...publicConfig,
       app: { ...publicConfig.app, alerts: !!push?.ready },
@@ -2105,7 +2103,7 @@ export function createApp(opts: AppOptions) {
     if (isLang(lang)) store.speaks(player.id, token, lang);
     socket.data.player = player;
     socket.data.tokenHash = hashToken(token);
-    socket.data.perks = perksFor(socket.handshake.address, socket.handshake.headers, player);
+    socket.data.perks = perksFor(player);
     next();
   });
 
@@ -2336,7 +2334,7 @@ export function createApp(opts: AppOptions) {
     if (kept && kept.trip !== trip && now - kept.at <= LATE_FIX_MAX_MS) return reply(409, { ok: false, error: 'That trip is over.' });
     let phone = phones.get(player.id);
     if (!phone || phone.trip !== trip || phone.team !== player.team) {
-      phone = { trip, team: player.team, drawer: drawerFor(player, perksFor(req.socket.remoteAddress, req.headers, player), WORDS.en), at: now };
+      phone = { trip, team: player.team, drawer: drawerFor(player, perksFor(player), WORDS.en), at: now };
       phones.set(player.id, phone);
     }
     phone.at = now;

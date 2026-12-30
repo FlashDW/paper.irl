@@ -151,7 +151,7 @@ const sockets: Socket[] = [];
 before(async () => {
   app = createApp({
     port: 0, dbPath: join(dir, 'server.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
-    devLocationAllowed: true, localTools: false, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 0, now: () => now,
+    devLocationAllowed: true, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 0, now: () => now,
     contactEmail: 'help@paperirl.test', publicUrl: 'https://paperirl.test', appStoreUrl: 'https://apps.apple.com/us/app/paper-irl/id6850892519',
     admins: ['Boss'], staticDir: built, viewOnly: true, alertTimings: { quietMs: 1000, testMs: 0 },
     mailer: async (m) => void mails.push(m),

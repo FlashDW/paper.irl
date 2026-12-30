@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 
-/** QR codes, made by the library that also shows them in a terminal (scripts/launch.mjs). */
+/** QR codes, made with the qrcode-terminal library. */
 interface Code {
   addData(text: string): void;
   make(): void;

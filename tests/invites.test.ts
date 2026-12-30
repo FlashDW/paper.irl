@@ -12,7 +12,7 @@ import type { FriendNews, Invites, PlayerStats, Team } from '../shared/protocol.
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-invites-'));
 const app = createApp({
   port: 0, dbPath: join(dir, 'invites.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 1e6,
-  devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, admins: ['Boss'],
+  devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, admins: ['Boss'],
 });
 const url = `http://localhost:${await app.listen()}`;
 const sockets: Socket[] = [];

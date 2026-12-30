@@ -90,7 +90,7 @@ so keep it somewhere safe. Note the **Key ID** (in the table) and the **Issuer I
 
 ## 5. Make the signing key
 
-On your computer, in the game's folder (where you run `npm run play`):
+On your computer, in the game's folder:
 
 ```
 npm run ios:key

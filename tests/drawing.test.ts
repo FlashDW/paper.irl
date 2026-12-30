@@ -94,7 +94,7 @@ test('the server keeps the shape of a trip, for the player who drew it', async (
   const start = () =>
     createApp({
       port: 0, dbPath, gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 1e6,
-      devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, now: () => now,
+      devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, now: () => now,
     });
   let app = start();
   let url = `http://localhost:${await app.listen()}`;

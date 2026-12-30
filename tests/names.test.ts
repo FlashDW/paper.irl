@@ -15,7 +15,7 @@ const dir = mkdtempSync(join(tmpdir(), 'paperirl-names-'));
 const mails: Mail[] = [];
 const opts: AppOptions = {
   port: 0, dbPath: join(dir, 'names.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 1e6,
-  devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 60_000,
+  devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 60_000,
   admins: ['Boss', 'Deputy'], locationTesters: ['Boss', 'Tess', 'Later'], publicUrl: 'https://paperirl.test',
   mailer: async (m) => void mails.push(m),
 };

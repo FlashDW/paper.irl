@@ -68,7 +68,7 @@ const port = await app.listen();
 console.log(
   `paper.irl server on http://localhost:${port}  (grid level ${config.gridLevel}, ` +
     `${config.isProd ? 'production' : 'development'}, testing tools ${
-      config.devLocationAllowed ? 'ON' : config.localTools ? 'on this computer only' : 'OFF'
+      config.devLocationAllowed ? 'ON' : 'OFF'
     })`,
 );
 console.log(`Game data: ${resolve(config.dbPath)}`);
