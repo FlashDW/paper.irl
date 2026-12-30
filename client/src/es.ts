@@ -195,6 +195,7 @@ export const ES = {
   // Location and connection.
   'Location is off. Tap to turn it on': 'La ubicación está desactivada. Toca para activarla',
   'Can’t find your location. Tap for help': 'No encontramos tu ubicación. Toca para ver la ayuda',
+  'Your location is too rough to draw. Tap for help': 'Tu ubicación es demasiado imprecisa para dibujar. Toca para ver la ayuda',
   'No connection. Keep going: your route is saved and drawn in when you’re back online':
     'Sin conexión. Sigue adelante: tu recorrido se guarda y se dibuja cuando vuelva',
   'Connecting…': 'Conectando…',
@@ -236,6 +237,13 @@ export const ES = {
   'Then <open>open paper.irl’s settings</open> → <b>Location</b>: choose <b>{whileUsing}</b>, and turn on <b>{precise}</b> (the map needs to know which street you are on).':
     'Después <open>abre los ajustes de paper.irl</open> → <b>Ubicación</b>: elige <b>{whileUsing}</b> y activa <b>{precise}</b> (el mapa necesita saber en qué calle estás).',
   'Come back here and tap <b>Try again</b>.': 'Vuelve aquí y toca <b>Reintentar</b>.',
+  'Your location is too rough': 'Tu ubicación es muy imprecisa',
+  'Your iPhone only tells paper.irl roughly where you are. The map can’t know which street you’re on, so nothing is drawn.':
+    'Tu iPhone solo le dice a paper.irl más o menos dónde estás. El mapa no puede saber en qué calle, así que no se dibuja nada.',
+  '<open>Open paper.irl’s settings</open> → <b>Location</b>, and turn on <b>{precise}</b>.':
+    '<open>Abre los ajustes de paper.irl</open> → <b>Ubicación</b> y activa <b>{precise}</b>.',
+  'Is it on already? Then go outside: your iPhone finds you better there.': '¿Ya está activada? Entonces sal al aire libre: ahí tu iPhone te ubica mejor.',
+  'Still too rough. Check the steps above, then try again.': 'Sigue siendo demasiado imprecisa. Revisa los pasos de arriba e inténtalo de nuevo.',
   'Looking for you…': 'Buscándote…',
   'Still off. Check the steps above, then try again. Closing paper.irl and opening it again can help too.':
     'Sigue sin funcionar. Revisa los pasos de arriba e inténtalo de nuevo. También puede ayudar cerrar paper.irl y volver a abrirla.',

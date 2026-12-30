@@ -244,7 +244,8 @@ jobs:
           fi
           [ "${running:-0}" -gt 0 ] || { echo "::error::The app closed by itself."; failed=1; }
           # (A warning only: it may be the simulator's fault, see "Signed only to run on this Mac".)
-          keychain=$(grep -oE "ms: the iPhone's Keychain: .*" "$out/console.txt" | tail -1 | sed "s/^ms: the iPhone's Keychain: //" || true)
+          # (The simulator's lines end like a terminal's, with a return.)
+          keychain=$(tr -d '\r' < "$out/console.txt" | grep -oE "ms: the iPhone's Keychain: .*" | tail -1 | sed "s/^ms: the iPhone's Keychain: //" || true)
           [ "$keychain" = works ] || echo "::warning::The login may not be kept in the Keychain (KeptLoginPlugin.swift). The page says: ${keychain:-nothing}"
           [ -n "$(language console)" ] && [ -n "$(language console-spanish)" ] \
             || echo "::warning::The page didn't say which language it's in (English start: $(language console); Spanish start: $(language console-spanish))."

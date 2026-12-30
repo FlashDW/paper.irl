@@ -138,6 +138,13 @@ const app: Source = {
 
 const source: Source = isApp ? app : web;
 
+/**
+ * The iPhone only says roughly where it is, off by a kilometer or more: Precise Location is turned off
+ * for the game, or there is neither GPS nor Wi-Fi to go by (deep inside a building). Nothing can be
+ * drawn with that. (A first fix may be like this too, until a good one comes, seconds later.)
+ */
+export const isRough = (at: { accuracy: number; simulated: boolean }) => isApp && !at.simulated && at.accuracy >= 1000;
+
 /** Asks to use the device's location, before anything needs it (see Source.ask). */
 export const allowLocation = async () => source.available() && (await source.ask());
 

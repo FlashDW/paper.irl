@@ -47,7 +47,7 @@ import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { MeetTeam, StartCard } from './Start';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
-import { allowLocation, useLocation, type GeoState } from './useLocation';
+import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
 import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
 import {
@@ -818,7 +818,7 @@ export function App() {
               if (r.drawn) countDrawn([r.drawn], true);
             } else {
               setHere(null);
-              setHereError(r.reason);
+              setHereError(isRough(fix) ? '' : r.reason); // (the app says more about those)
             }
             resolve(r);
           },
@@ -939,19 +939,28 @@ export function App() {
   /** Location help's Try again: a fresh fix (which also asks again, where the browser still may). */
   const retryLocation = async () => {
     const g = await refreshGeo();
-    if (g.status !== 'ok') return false;
+    if (g.status !== 'ok' || isRough(g)) return false;
     void sendLocation(g);
     return true;
   };
+  /** Location is too rough to draw with (see isRough)... */
+  const rough = geo.status === 'ok' && isRough(geo);
+  /** ...and stays that way: there's something to do about it. */
+  const [tooRough, setTooRough] = useState(false);
+  useEffect(() => {
+    if (!rough) return setTooRough(false);
+    const timer = setTimeout(() => setTooRough(true), 5000);
+    return () => clearTimeout(timer);
+  }, [rough]);
   // Once location works (from the help, or turned on in the settings meanwhile), the help goes.
   const helpOpen = panel?.kind === 'location';
   useEffect(() => {
-    if (!helpOpen || geo.status !== 'ok') return;
+    if (!helpOpen || geo.status !== 'ok' || rough) return;
     setPanel(null);
     setFollow(true);
     cm.current?.flyTo(geo.lng, geo.lat);
     say(live.current.drawing ? t('Location is on. Drawing where you go.') : t('Location is on. Tap Start drawing to draw where you go.'), 'ok');
-  }, [helpOpen, geo.status]);
+  }, [helpOpen, geo.status, rough]);
   // Coming back from the phone's settings with the help open, look again.
   useEffect(() => {
     if (!helpOpen) return;
@@ -1316,9 +1325,10 @@ export function App() {
       if (live.current.drawing) setAtHome(false); // (off they go)
       return;
     }
+    if (tooRough) return; // (maybe they are moving, and it can't be seen)
     const timer = setTimeout(() => document.visibilityState === 'visible' && setAtHome(true), STILL_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [still]);
+  }, [still, tooRough]);
   /** Sets the reminder. False if the iPhone doesn't let the game send notifications. */
   const remindLater = async ({ at }: Later) => {
     if (!(await alerts.allow())) return false;
@@ -1620,7 +1630,8 @@ export function App() {
     else if (geo.status === 'unavailable') status = { text: t('Can’t find your location. Tap for help'), action: help };
     else if (gone && drawing) status = { text: t('No connection. Keep going: your route is saved and drawn in when you’re back online') };
     else if (gone) status = { text: t('Connecting…') };
-    else if (geo.status !== 'ok') status = { text: t('Finding your location…') };
+    else if (tooRough) status = { text: t('Your location is too rough to draw. Tap for help'), action: help };
+    else if (geo.status !== 'ok' || rough) status = { text: t('Finding your location…') };
     else if (hereError) status = { text: devEnabled ? `${hereError} Try “Simulate location”.` : hereError };
     else if (drawing && note) status = { text: note };
     else if (drawing && !follow) status = { text: t('Back to you'), action: goHome };
@@ -1946,7 +1957,7 @@ export function App() {
                     <IconClose />
                   </button>
                 </div>
-              ) : me && hint ? (
+              ) : tooRough ? null : me && hint ? ( // (Nothing is drawn now: the notice at the top says why.)
                 <HintBubble hint={hint} team={me.team} locked={inBackground} onAtHome={canRemind && isNew(me.progress) ? () => setAtHome(true) : undefined} />
               ) : (
                 <div className="keep-open" role="note">
@@ -2057,7 +2068,7 @@ export function App() {
       )}
       {panel?.kind === 'location' && (
         <LocationHelp
-          status={geo.status === 'unavailable' ? 'unavailable' : 'denied'}
+          status={geo.status === 'unavailable' ? 'unavailable' : geo.status === 'ok' ? 'rough' : 'denied'}
           onRetry={retryLocation}
           onClose={() => setPanel(null)}
         />
