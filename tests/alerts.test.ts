@@ -369,7 +369,7 @@ test('walking through another player’s land alerts their iPhone, and the app i
   let now = Date.UTC(2027, 0, 5, 15, 0);
   const app = createApp({
     port: 0, dbPath: join(dir, 'whole.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
-    devLocationAllowed: true, localTools: false, nearbyRadius: 1024, hoodProvider: null, admins: ['Boss'], locationTesters: [],
+    devLocationAllowed: true, nearbyRadius: 1024, hoodProvider: null, admins: ['Boss'], locationTesters: [],
     push, alertTimings: { quietMs: 1000, testMs: 0 }, now: () => now,
   });
   const url = `http://localhost:${await app.listen()}`;
@@ -436,7 +436,7 @@ test('walking through another player’s land alerts their iPhone, and the app i
     // The privacy policy says so where alerts are on, and only there.
     const policy = async (from: string) => (await fetch(`${from}/privacy`)).text();
     assert.match(await policy(url), /Alerts, if you turn them on/);
-    const without = createApp({ port: 0, dbPath: join(dir, 'without.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120, devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null });
+    const without = createApp({ port: 0, dbPath: join(dir, 'without.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120, devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null });
     try {
       const other = `http://localhost:${await without.listen()}`;
       assert.doesNotMatch(await policy(other), /alert/i);
@@ -456,7 +456,7 @@ test('signing up tells the owner’s iPhone at once, and nobody else can have th
   // (As the live server: the owner is an account from before the game was out.)
   const app = createApp({
     port: 0, dbPath, gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
-    devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, push,
+    devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, push,
   });
   const url = `http://localhost:${await app.listen()}`;
   const post = async (path: string, body: object, token?: string) => {

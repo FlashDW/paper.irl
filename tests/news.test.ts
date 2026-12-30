@@ -280,7 +280,7 @@ test('the link in the email stops it, only when its button is used', async () =>
   const items = [news()];
   const opts: AppOptions = {
     port: 0, dbPath: join(dir, 'app.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
-    devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, now: () => START,
+    devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, now: () => START,
     contactEmail: 'hello@example.com', mailer: async (m) => void mails.push(m), publicUrl: SITE, news: items, newsTimings: { gapMs: 0 },
   };
   /** The email someone gets who signs up with an address. */

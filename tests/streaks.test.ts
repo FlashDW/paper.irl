@@ -171,7 +171,7 @@ test('playing: days go by the clock on the phone, also for what it sends later',
   let now = Date.UTC(2027, 0, 6, 4, 0);
   const app = createApp({
     port: 0, dbPath: join(dir, 'play.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 1e6,
-    devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, now: () => now,
+    devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, now: () => now,
   });
   const url = `http://localhost:${await app.listen()}`;
   const sockets: Socket[] = [];

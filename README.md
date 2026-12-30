@@ -122,6 +122,7 @@ leaderboard is open, the map shows the borders of every neighbourhood, city or c
 tab is open), each filled with the color of the team holding the most pixels there: tap one to see
 its leaderboard. The **World** tab zooms out to the globe, turned toward where you are and tinted
 the color of the team holding the most pixels; leaving it flies back to where you were.
+Tapping a player opens their profile without moving the map, so it never seems to show where they are.
 Neighbourhood borders come from a free, shared map server, so the first look at a brand-new place
 can take a minute or two (the panel says when it is still loading); the server looks them up ahead
 of time wherever players have been or drawn, and after that they are kept and appear at once. The
@@ -173,38 +174,15 @@ reload to show pixels.
 ## Try it on a computer
 
 Players use the iPhone app (see [iPhone app](#iphone-app)). To try changes out, the game also runs in
-a web browser from your own computer, with a separate map and accounts.
-
-
-Requires [Node.js](https://nodejs.org) 22.13 or newer (it uses the built-in `node:sqlite`) and
-[Git](https://git-scm.com).
-
-**Windows:** double-click a launcher in the project folder. Each one downloads the latest version
-first, so there is nothing to re-download by hand.
-
-- **`Play on computer.bat`** opens the game in your browser at http://localhost:5173.
-- **`Play on phone.bat`** shows a QR code: scan it with your phone's camera and allow location
-  access. The first time, it installs Cloudflare's free tunnel tool (`cloudflared`).
-
-Both can be open at once: they share one game server, and if you close one window the other keeps
-the game running. Keep at least one window open while you play. The phone link changes every time,
-so on the phone you log in with your username and password. If Cloudflare says "429" (too many
-requests), it is briefly limiting free links from your internet connection: leave the window open
-and it tries again by itself, waiting a little longer each time.
-
-**Other systems:** `npm install`, then `npm run play` (computer) or `npm run phone` (phone; install
-[cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-first).
-
-If something goes wrong, the details are in `paperirl-computer-log.txt` / `paperirl-log.txt`.
+a web browser from your own computer, with a separate map and accounts: see [Develop](#develop).
 
 ### Testing tools
 
-The browser on the computer running the game gets a **Simulate location** panel (top-left, marked
+In development (`npm run dev`), the game has a **Simulate location** panel (top-left, marked
 TEST) to teleport to the map centre and step one pixel at a time (with drawing on, each step draws,
 so you can try the game without going outside), and it accepts the rough Wi-Fi locations laptops
-report. Players coming in through the phone link never get these: they need a real, precise
-location (±150 m to be located, ±40 m to draw).
+report. On the live server players need a real, precise location (±150 m to be located, ±40 m to
+draw).
 
 The accounts listed in `LOCATION_TESTERS` (usernames, comma-separated; set it empty to turn this
 off) get the Simulate location panel everywhere, the iPhone app included, to set their
@@ -264,7 +242,6 @@ in Railway's Variables changes what people get: `off` is only a page that says p
 and `on` lets them play in a web browser.
 
 From then on every push to `main` redeploys the server, and nothing needs to be running at home.
-The Play launchers still work for trying changes locally; they use their own separate database.
 
 **The domain** is `paperirl.com`, bought at Cloudflare, which also keeps its DNS records. In Railway
 it's under **Settings → Networking**, next to the `up.railway.app` address, which has to stay: the
@@ -415,6 +392,8 @@ Each upload builds its own version number into the app.
 
 ## Develop
 
+Requires [Node.js](https://nodejs.org) 22.13 or newer (it uses the built-in `node:sqlite`).
+
 ```bash
 npm install
 npm run dev        # server on :3001 with auto-reload, client on http://localhost:5173
@@ -475,8 +454,7 @@ listed in `.env.example`.
   kept with it (`shared/drawing.ts`: at most 128 by 128 blocks, which double in width as it grows, so
   16 KB whatever its size), in memory only, and for an hour after Stop: `GET /api/drawing?trip=…`
   gives it to the player who drew it, for the picture they can share, without saying where it is. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
-  development or, with `--local-tools`, for a browser on the host computer that is not coming through
-  a tunnel or proxy; simulated locations also for the accounts in `LOCATION_TESTERS`. Locations are kept in memory per connection (and a trip's last point for up to a day, so it can carry on) and never sent to other players;
+  development; simulated locations also for the accounts in `LOCATION_TESTERS`. Locations are kept in memory per connection (and a trip's last point for up to a day, so it can carry on) and never sent to other players;
   changes go out per 256×256 chunk, only to chunks someone is looking at (`runs`: runs of cells of
   one team, `shared/runs.ts`), with their team only, never who drew them.
 - **Accounts**: everything belongs to the account's number, never to its username, which can change.
@@ -499,9 +477,6 @@ listed in `.env.example`.
   (`from`) to one from before moves its pixels there (`mergePlayer` in `server/db.ts`), in that account's team
   color, closing any loops that makes (`holesAlong` in `server/enclose.ts`), and deletes the empty one. The app
   calls `POST /api/opened` the first time it's opened, which adds one to a count and keeps nothing else.
-- **Launchers** (`scripts/launch.mjs`): rebuild the client only when its files changed, start or
-  share the production server (`--local-tools`) on port 5173, and for phones run a Cloudflare quick
-  tunnel and print its QR code.
 - **Storage** (`server/db.ts`, schema version 5): `players` (scrypt-hashed passwords, team),
   `former_names` (each change of a username: the name before it, and whether the owner took it away),
   `name_locks` (who can't change the name they were given), `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and

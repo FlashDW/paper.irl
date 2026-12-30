@@ -104,10 +104,6 @@ const HELD_BATCH = 200;
 /** A link from one of the game's emails that opened this page (taken out of the address). */
 const EMAIL_LINK = takeEmailLink();
 
-/** Played from a server on someone's own computer (Play on computer / Play on phone), not from the live server or in the app. */
-const playedAtHome =
-  !isApp && !SERVER && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.trycloudflare\.com$/.test(location.hostname);
-
 const SIM_KEY = 'paperirl.sim';
 const SCOPE_KEY = 'paperirl.scope';
 const PERIOD_KEY = 'paperirl.period';
@@ -332,7 +328,7 @@ export function App() {
     }
   });
 
-  // Testing tools: the server offers them in development, or to the browser on the host computer,
+  // Testing tools: the server offers them in development,
   // and setting your location by hand to the accounts it names (`canSetLocation`).
   const devEnabled = !!config?.devLocationAllowed || !!me?.canSetLocation;
   // (Not behind the update screen of an app too old to play, nor before someone new wants to draw.)
@@ -1020,6 +1016,7 @@ export function App() {
       setLandCard(null);
       if (!alert) return;
       setPanel(null);
+      if (boardMap.current) cm.current?.dropWorld(); // (the map goes to that land, not back to where it was)
       if (live.current.replay) stopReplay();
       setFollow(false);
       const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
@@ -1379,6 +1376,7 @@ export function App() {
   // ---- how to play ----
   const startTour = (team: Team) => {
     setPanel(null);
+    if (boardMap.current) cm.current?.dropWorld(); // (the tutorial moves the map itself)
     if (replay) stopReplay();
     setTourChrome(false);
     setTour({ team });
@@ -1554,7 +1552,12 @@ export function App() {
       : null;
   const shownState: BoardState = liveWorld ? (world ? 'ready' : 'loading') : boardState;
   // The world tab: the map shows the whole world, in the color of the team winning it.
-  const worldOpen = boardOpen && scope === 'world';
+  // It stays just like that behind a player opened from the leaderboard: a map that moves then
+  // looks as if it shows where that player is.
+  const boardMap = useRef(false);
+  boardMap.current = boardOpen || (panel?.kind === 'profile' && boardMap.current);
+  const mapForBoard = boardMap.current;
+  const worldOpen = mapForBoard && scope === 'world';
   const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderOf(shownBoard.teams) || null : null;
   const wasWorld = useRef(false);
   useEffect(() => {
@@ -1562,12 +1565,12 @@ export function App() {
     if (worldOpen) {
       setFollow(false);
       m?.fitWorld(hereLngLat());
-    } else if (!(wasWorld.current && m?.leaveWorld(boardOpen)) && !boardOpen) {
+    } else if (!(wasWorld.current && m?.leaveWorld(mapForBoard)) && !mapForBoard) {
       // The panel's gone: the map's center back mid screen (see CanvasMap.fitArea).
       m?.unpad();
     }
     wasWorld.current = worldOpen;
-  }, [worldOpen, boardOpen]);
+  }, [worldOpen, mapForBoard]);
   useEffect(() => {
     cm.current?.setWorldTint(worldTint);
   }, [worldTint]);
@@ -1695,9 +1698,7 @@ export function App() {
         <Logo size={28} />
         <p>{t('Connecting to the paper.irl server…')}</p>
         <p className="small muted">
-          {playedAtHome
-            ? 'It may still be starting. Keep the paper.irl window open on the computer running the game.'
-            : t('Check that you’re online. Trying again…')}
+          {t('Check that you’re online. Trying again…')}
         </p>
       </div>
     );
@@ -2061,7 +2062,7 @@ export function App() {
           onHere={simHere}
           onStep={simStep}
           cell={here}
-          hint={config?.devLocationAllowed ? 'Testing tool: only on the computer running the game' : 'Testing tool: only for your account'}
+          hint={config?.devLocationAllowed ? 'Testing tool: only in development' : 'Testing tool: only for your account'}
         />
       )}
 

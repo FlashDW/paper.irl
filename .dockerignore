@@ -7,6 +7,5 @@ data
 *.db-*
 .env
 *.zip
-paperirl*log.txt
 ios
 .github

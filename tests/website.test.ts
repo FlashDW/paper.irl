@@ -27,7 +27,6 @@ const opts: AppOptions = {
   relaxedAccuracyMeters: 5000,
   maxSpeedMps: 120,
   devLocationAllowed: false,
-  localTools: false,
   nearbyRadius: 1024,
   hoodProvider: null,
   boardCacheMs: 0,

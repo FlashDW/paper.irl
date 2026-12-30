@@ -384,7 +384,7 @@ test('they go to the confirmed email of whoever looks after the game, or else to
   const mails: Mail[] = [];
   const opts: AppOptions = {
     port: 0, dbPath: join(dir, 'app.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120,
-    devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null,
+    devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null,
     admins: ['Boss'], contactEmail: 'hello@example.com', mailer: async (m) => void mails.push(m), ownerEmails: true,
   };
   const app = createApp(opts);

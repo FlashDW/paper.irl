@@ -29,7 +29,7 @@ const gToken = (sub: string, email?: string) => {
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-start-'));
 const app = createApp({
   port: 0, dbPath: join(dir, 'start.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 1e6,
-  devLocationAllowed: false, localTools: false, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 0,
+  devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null, boardCacheMs: 0,
   googleClientId: 'g-client', fetchSignInKeys: async () => ({ keys: [jwk] }), clientIpHeader: 'x-real-ip',
 });
 const { store } = app;

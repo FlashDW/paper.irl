@@ -120,9 +120,6 @@ export function nominatim(base = process.env.NOMINATIM_URL || 'https://nominatim
   return { place, shape };
 }
 
-/** Looks places up with Nominatim (see `nominatim`). */
-export const nominatimProvider = (url?: string, minGapMs?: number): PlaceProvider => nominatim(url, minGapMs).place;
-
 // ---------- cache + lookup ----------
 
 export interface Place {

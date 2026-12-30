@@ -8,12 +8,10 @@ export const appVersion = (v: string | undefined) => (v && APP_VERSION_RE.test(v
 /** An https:// address; anything else counts as not set. */
 export const httpsAddress = (v: string | undefined) => (v && /^https:\/\/[^\s"'<>]+$/i.test(v.trim()) ? v.trim() : undefined);
 const isProd = env.NODE_ENV === 'production';
-const localTools = env.LOCAL_TOOLS === '1' || process.argv.includes('--local-tools');
 /**
  * What a web browser gets at the server's address (WEBSITE):
  * - 'view': the live map, to look at. Playing takes the iPhone app. What the live server does.
- * - 'on': the game, to play in the browser. In development and with the Play launchers, to try
- *   changes out.
+ * - 'on': the game, to play in the browser. In development, to try changes out.
  * - 'off': no map, just a page that says paper.irl is an iPhone app.
  */
 export type Website = 'view' | 'on' | 'off';
@@ -21,7 +19,7 @@ export function websiteFrom(setting: string | undefined, live: boolean): Website
   const asked = setting?.trim().toLowerCase();
   return asked === 'view' || asked === 'on' || asked === 'off' ? asked : live ? 'view' : 'on';
 }
-const website = websiteFrom(env.WEBSITE, isProd && !localTools);
+const website = websiteFrom(env.WEBSITE, isProd);
 /** Hosted on Railway (it sets these on every service). */
 export const onRailway = !!(env.RAILWAY_PROJECT_ID || env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_ENVIRONMENT);
 
@@ -45,7 +43,7 @@ export const config = {
   /** Fixes less precise than this (metres) draw nothing: the trail would land on the wrong pixels. */
   drawAccuracyMeters: Number(env.DRAW_ACCURACY_M ?? 40),
   /**
-   * The looser limit used with testing tools (development, or the host computer with --local-tools):
+   * The looser limit used with testing tools (development):
    * laptops and desktops locate by Wi-Fi and are often off by hundreds of metres.
    */
   relaxedAccuracyMeters: Number(env.RELAXED_ACCURACY_M ?? 5000),
@@ -61,11 +59,6 @@ export const config = {
   places: env.PLACES !== 'off',
   /** Development mode: every player gets the testing tools (simulated location, relaxed accuracy). */
   devLocationAllowed: !isProd && env.ALLOW_DEV_LOCATION !== 'false',
-  /**
-   * Production, but the person on the computer running the server (a browser on localhost, not
-   * through a tunnel or proxy) still gets the testing tools. Used by the Play launchers.
-   */
-  localTools,
   /**
    * Accounts (usernames, comma-separated) that may set their location by hand anywhere, the app
    * included: the "Simulate location" tool, without the looser accuracy. Not set: the owner's

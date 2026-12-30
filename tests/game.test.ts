@@ -11,7 +11,7 @@ import { Store } from '../server/db.js';
 import { backupDatabase, copyDatabaseOnce, defaultDbPath, moveRenamedDatabase, oldDefaultDbPath } from '../server/storage.js';
 import { TileRenderer } from '../server/tiles.js';
 import { assembleRings, hoodOutline, makeHood, Neighbourhoods, overpassProvider, parseOverpass, pointInRings, TooBigError, type Hood } from '../server/neighbourhoods.js';
-import { createServer, get } from 'node:http';
+import { createServer } from 'node:http';
 import { gridToLngLat, lineCells, lngLatToCell, loopInterior, loopSpans, type Cell } from '../shared/grid.js';
 import { applyRuns, clearRuns } from '../shared/runs.js';
 import { planReplay } from '../shared/replay.js';
@@ -62,7 +62,6 @@ const baseOpts: AppOptions = {
   relaxedAccuracyMeters: 5000,
   maxSpeedMps: 120,
   devLocationAllowed: false,
-  localTools: false,
   nearbyRadius: 1024,
   hoodProvider: fakeProvider,
   boardCacheMs: 0,
@@ -1306,50 +1305,36 @@ test('simulated locations are refused in production', async () => {
   assert.equal(app.store.pixel(c.x, c.y), undefined);
 });
 
-test('testing tools (simulated location, loose accuracy) are for the host computer only', async () => {
-  sockets.forEach((s) => s.close());
-  await app.close();
-  await start({ ...baseOpts, localTools: true });
-  const tunnel = { 'cf-connecting-ip': '203.0.113.9', 'cf-ray': 'test' };
-  const config = async (headers = {}) => (await fetch(`${url}/api/config`, { headers })).json();
-  assert.deepEqual(
-    [(await config()).devLocationAllowed, (await config()).maxAccuracyMeters],
-    [true, baseOpts.relaxedAccuracyMeters],
-  );
-  assert.deepEqual(
-    [(await config(tunnel)).devLocationAllowed, (await config(tunnel)).maxAccuracyMeters],
-    [false, baseOpts.maxAccuracyMeters],
-  );
-
-  // Another site's name in the Host header (a tunnel without forwarding headers, DNS rebinding).
-  const viaHost = (host: string) =>
-    new Promise<{ devLocationAllowed: boolean }>((done, fail) =>
-      get(`${url}/api/config`, { headers: { host } }, (r) => {
-        let body = '';
-        r.on('data', (d) => (body += d)).on('end', () => done(JSON.parse(body)));
-      }).on('error', fail),
+test('testing tools (simulated location, loose accuracy) are for development only', async () => {
+  const config = async () => (await fetch(`${url}/api/config`)).json();
+  for (const dev of [true, false]) {
+    sockets.forEach((s) => s.close());
+    await app.close();
+    await start({ ...baseOpts, devLocationAllowed: dev });
+    const { devLocationAllowed, maxAccuracyMeters } = await config();
+    assert.deepEqual(
+      [devLocationAllowed, maxAccuracyMeters],
+      [dev, dev ? baseOpts.relaxedAccuracyMeters : baseOpts.maxAccuracyMeters],
     );
-  assert.equal((await viaHost('evil.example')).devLocationAllowed, false);
-  assert.equal((await viaHost(new URL(url).host)).devLocationAllowed, true);
+    const s = await joinGame(dev ? alice : bob);
+    assert.equal((await locate(s, LAT, LNG, { accuracy: 0, simulated: true })).ok, dev);
+    assert.equal((await locate(s, LAT, LNG, { accuracy: 900 })).ok, dev, 'Wi-Fi-grade fix');
+    assert.equal((await locate(s, LAT, LNG, { accuracy: 20 })).ok, true);
+  }
+});
+
+test('a browser on the computer running the server is told apart from visitors through a proxy', () => {
   assert.equal(isDirectLocal('127.0.0.1', { host: 'localhost:5173' }), true);
   assert.equal(isDirectLocal('::1', { host: '[::1]:5173' }), true);
-  assert.equal(isDirectLocal('127.0.0.1', { host: 'abc.trycloudflare.com' }), false);
+  assert.equal(isDirectLocal('127.0.0.1', { host: 'evil.example' }), false);
+  assert.equal(isDirectLocal('127.0.0.1', { host: 'localhost:5173', 'cf-ray': 'test' }), false);
   assert.equal(isDirectLocal('192.168.1.20', { host: 'localhost:5173' }), false);
-
-  const host = await joinGame(alice);
-  assert.equal((await locate(host, LAT, LNG, { accuracy: 0, simulated: true })).ok, true);
-  assert.equal((await locate(host, LAT, LNG, { accuracy: 900 })).ok, true, 'Wi-Fi-grade fix is fine on the host');
-
-  const phone = await joinGame(bob, tunnel);
-  assert.equal((await locate(phone, LAT, LNG, { accuracy: 0, simulated: true })).ok, false);
-  assert.equal((await locate(phone, LAT, LNG, { accuracy: 900 })).ok, false);
-  assert.equal((await locate(phone, LAT, LNG, { accuracy: 20 })).ok, true);
 });
 
 test('accounts named in locationTesters may set their location by hand on the live site, no one else', async () => {
   sockets.forEach((s) => s.close());
   await app.close();
-  await start({ ...baseOpts, devLocationAllowed: false, localTools: false, locationTesters: [' WBK2011 ', ''] });
+  await start({ ...baseOpts, devLocationAllowed: false, locationTesters: [' WBK2011 ', ''] });
   const tester = (await register('wbk2011')).body.token as string;
   const other = (await register('notwbk')).body.token as string;
   const tunnel = { 'cf-connecting-ip': '203.0.113.9', 'cf-ray': 'test' };
