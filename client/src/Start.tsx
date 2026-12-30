@@ -13,8 +13,9 @@ import { TeamScreen } from './TeamScreen';
 /**
  * How someone new starts: the game opens on the live map with one button, and playing takes no account.
  * Start drawing asks for their location, makes them an account with a made-up name (the server's
- * /api/start), and shows which team they are on; after their first drawing they can sign in to keep it
- * (KeepLand.tsx). What else there is to know, they are told while they draw (coach.ts).
+ * /api/start), shows which team they are on, and then how to play (Tutorial.tsx), which they can skip;
+ * after their first drawing they can sign in to keep it (KeepLand.tsx). While they draw, they are told
+ * what to do next (coach.ts).
  */
 
 /** At the bottom of the first screen. `onStart` throws what the server has against it (a friend it doesn't know, say). */
@@ -91,13 +92,14 @@ const HOW: Record<Team, PlainKey> = {
   yellow: 'Get moving and leave a yellow line. Come back to it, and everything inside turns yellow.',
 };
 
-/** Someone new is on a team: which, and how to play. (Until they have drawn, they can still join a friend's.) */
+/** Someone new is on a team: which, and the way into the tutorial. (Until they have drawn, they can still join a friend's.) */
 export function MeetTeam({
   team,
   friend,
   token,
   onFriend,
-  onGo,
+  onTutorial,
+  onSkip,
 }: {
   team: Team;
   /** Who invited them (then it's their team). */
@@ -105,7 +107,9 @@ export function MeetTeam({
   token: string;
   /** They have joined a friend's team instead. */
   onFriend: (now: Invites) => void;
-  onGo: () => void;
+  onTutorial: () => void;
+  /** Straight to drawing. */
+  onSkip: () => void;
 }) {
   /** Saying who invited them after all. */
   const [asked, setAsked] = useState(false);
@@ -115,8 +119,11 @@ export function MeetTeam({
         {friend && <b>{t('{friend} invited you, so you’re on the same team.', { friend })} </b>}
         {t(HOW[team])}
       </p>
-      <button className="tour-cta" onClick={onGo}>
-        {t('Let’s go')}
+      <button className="tour-cta" onClick={onTutorial}>
+        {t('Show me how')}
+      </button>
+      <button className="tour-skip-link" onClick={onSkip}>
+        {t('Skip, I’ll figure it out')}
       </button>
       <p className="tour-fine">{t('Watch where you’re going, not your phone. In a car, let a passenger hold it.')}</p>
       {friend ? (

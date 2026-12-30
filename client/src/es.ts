@@ -67,7 +67,6 @@ export const ES = {
     'Ponte en marcha y deja una línea verde. Regresa a ella y todo lo de dentro se pinta de verde.',
   'Get moving and leave a yellow line. Come back to it, and everything inside turns yellow.':
     'Ponte en marcha y deja una línea amarilla. Regresa a ella y todo lo de dentro se pinta de amarillo.',
-  'Let’s go': '¡Vamos!',
   'Watch where you’re going, not your phone. In a car, let a passenger hold it.':
     'Mira por dónde vas, no el teléfono. En un vehículo, que lo lleve alguien que no conduzca.',
 

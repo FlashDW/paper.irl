@@ -14,8 +14,8 @@ import { buzz } from './native';
 import { canDrawInBackground } from './backgroundTrip';
 
 /**
- * How to play, step by step, from the ? in your profile. (Someone new is told while they draw: see
- * coach.ts.) The game's own map is the stage: it dives down to where you are, a demo walk draws a
+ * How to play, step by step: by itself for someone new, right after they meet their team (MeetTeam in
+ * Start.tsx, so without the welcome here), and from the ? in your profile. The game's own map is the stage: it dives down to where you are, a demo walk draws a
  * trail, cuts through another team's pixels and closes a loop that floods in; then the game's buttons
  * are pointed out. Nothing in the demo is real: it is never sent to the server, and it is gone when the
  * tutorial ends.
@@ -34,6 +34,8 @@ const SPOTS: Partial<Record<StepId, string>> = {
 const EXAMPLE_SPOT: [number, number] = [2.1649, 41.3917];
 /** A beat before each step's part of the demo plays, to read its title. */
 const DEMO_DELAY_MS = 350;
+/** How long the demo waits for your location, if it is on its way, before it plays on the example spot. */
+const LOCATION_WAIT_MS = 4000;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -41,23 +43,29 @@ export type SavedView = { center: [number, number]; zoom: number };
 
 export function Tutorial({
   team,
+  first,
   map,
   level,
   where,
+  locating,
   onChrome,
   onFinish,
 }: {
   team: Team;
+  /** For someone new, who has just met their team and was about to draw: Skip takes them there. */
+  first: boolean;
   map: CanvasMap | null;
   level: number;
   /** Where you are, if known. */
   where: () => { lng: number; lat: number } | null;
+  /** Whether that is still being found out. */
+  locating: () => boolean;
   /** Whether the game's own buttons should show (they make way for the demo). */
   onChrome: (show: boolean) => void;
-  /** Done: `start` if they chose to start drawing; `back` is the view from before the tutorial. */
+  /** Done: `start` if they are to start drawing now; `back` is the view from before the tutorial. */
   onFinish: (start: boolean, back: SavedView | null) => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(first ? 1 : 0);
   const id = STEPS[index];
   const rival: Team = team === 'red' ? 'blue' : 'red';
   const others = TEAMS.filter((other) => other !== team).map((other) => t(TEAM_NAMES[other]));
@@ -68,6 +76,9 @@ export function Tutorial({
   const scene = useRef<DemoScene | null>(null);
   /** Whether the demo was put where you really are. */
   const [located, setLocated] = useState(true);
+  /** Whether the demo is on the map yet, and since when it has been waiting for your location. */
+  const [placed, setPlaced] = useState(false);
+  const waiting = useRef(0);
   const locatedRef = useRef(true);
   const demoOn = useRef(false);
   const [replays, setReplays] = useState(0);
@@ -87,6 +98,7 @@ export function Tutorial({
     },
     [map, onFinish],
   );
+  const skip = () => finish(first);
   const next = () => (index < STEPS.length - 1 ? setIndex(index + 1) : finish(false));
   const back = () => setIndex(Math.max(1, index - 1));
 
@@ -105,7 +117,7 @@ export function Tutorial({
   // Keyboard: arrows to move between steps, Escape to skip.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') finish(false);
+      if (e.key === 'Escape') skip();
       else if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft' && index > 1) back();
     };
@@ -132,6 +144,7 @@ export function Tutorial({
       const [lng, lat] = v.zoom >= 12 ? v.center : EXAMPLE_SPOT;
       at = lngLatToCell(lng, lat, level);
     }
+    setPlaced(true);
     setLocated(!!here);
     locatedRef.current = !!here;
     return demoScene(at, team, rival);
@@ -155,11 +168,15 @@ export function Tutorial({
     let begun = 0;
     let lastMs = -1;
     let lastWalker = '';
+    // This step's card may be taller: the demo stays clear of it.
+    if (demoOn.current && scene.current) map.showCells(scene.current.box, demoPad(), reducedMotion() ? 0 : 500);
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (!map.isReady()) return;
       startView.current ??= map.view();
       if (!demoOn.current) {
+        waiting.current ||= now;
+        if (!scene.current && !where() && locating() && now - waiting.current < LOCATION_WAIT_MS) return;
         scene.current ??= placeDemo();
         const s = scene.current;
         const far = Math.abs(map.view().zoom - 17) > 3;
@@ -263,11 +280,11 @@ export function Tutorial({
       {spotSel && !spot && <div className="tour-scrim" />}
 
       {/* Labels that follow the demo on the map. */}
-      <div ref={youTag} className={`tour-pin you${id === 'you' ? ' on' : ''}`} aria-hidden>
+      <div ref={youTag} className={`tour-pin you${id === 'you' && placed ? ' on' : ''}`} aria-hidden>
         <span className="tour-ring" />
         <span className="tour-tag">{t('You')}</span>
       </div>
-      <div ref={rivalTag} className={`tour-pin rival ${rival}${id === 'take' ? ' on' : ''}`} aria-hidden>
+      <div ref={rivalTag} className={`tour-pin rival ${rival}${id === 'take' && placed ? ' on' : ''}`} aria-hidden>
         <span className="tour-tag">{t('Team {team}', { team: t(TEAM_NAMES[rival]) })}</span>
       </div>
       <div ref={loopTag} className={`tour-pin loop${id === 'loop' && flooded ? ' on' : ''}`} aria-hidden>
@@ -281,7 +298,7 @@ export function Tutorial({
               <span key={s} className={i < step ? 'done' : ''} />
             ))}
           </div>
-          <button className="tour-skip" onClick={() => finish(false)}>
+          <button className="tour-skip" onClick={skip}>
             {t('Skip')}
           </button>
         </div>
