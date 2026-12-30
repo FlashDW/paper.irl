@@ -688,12 +688,12 @@ button:disabled { cursor: default; }
 
 /* Welcome: your team's color fills the screen. */
 .tour-welcome {
-  display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: hidden; padding: 24px; color: var(--team-ink);
+  display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden auto; padding: 24px; color: var(--team-ink);
   background-color: var(--team);
   background-image: radial-gradient(120% 85% at 50% 28%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 55%, rgba(0,0,0,0.26) 100%);
   animation: tour-fade 420ms ease-out;
 }
-.tour-mosaic { position: absolute; inset: 0; pointer-events: none; }
+.tour-mosaic { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .tour-mosaic span {
   position: absolute; background: #fff; border-radius: 22%; translate: -50% -50%; scale: 0;
   animation: tour-pop 700ms cubic-bezier(0.2, 1.5, 0.4, 1) both, tour-float 5.5s ease-in-out infinite alternate;
@@ -702,7 +702,7 @@ button:disabled { cursor: default; }
 @keyframes tour-float { from { translate: -50% -50%; } to { translate: -50% calc(-50% - 16px); } }
 .tour-welcome-body {
   position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
-  width: 100%; max-width: 460px; gap: 12px;
+  width: 100%; max-width: 460px; gap: 12px; margin: auto; /* (centred; too tall, it scrolls from its top) */
 }
 .tour-welcome-body > * { animation: tour-rise 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .tour-welcome-body > :nth-child(2) { animation-delay: 120ms; }
@@ -835,6 +835,18 @@ button:disabled { cursor: default; }
   .tour-card { bottom: calc(8px + var(--safe-b)); padding: 12px 16px 14px; }
   .tour-body h2 { font-size: 19px; }
   .tour-body p { font-size: 14.5px; }
+}
+/* The smallest phones: all of the team's screen fits. */
+@media (max-height: 640px) {
+  .tour-welcome { padding-block: 14px; }
+  .tour-welcome-body { gap: 7px; }
+  .tour-badge { width: 60px; height: 60px; border-radius: 18px; margin-bottom: 8px; }
+  .tour-badge::before { inset: -7px; border-radius: 24px; }
+  .tour-badge span, .tour-badge .team-shape { width: 32px; height: 32px; }
+  .tour-welcome h1 { font-size: 27px; }
+  .tour-lead { margin-bottom: 4px; font-size: 15px; line-height: 1.4; }
+  .tour-cta { height: 50px; }
+  .tour-fine { margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour *, .tour { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }

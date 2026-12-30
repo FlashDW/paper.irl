@@ -318,8 +318,11 @@ export function App() {
   /** While drawing, the map keeps you in the middle (until you move the map yourself). */
   const [follow, setFollow] = useState(true);
   const [replay, setReplay] = useState<Replay | null>(null);
-  /** How to play, running (for this team), from your profile. */
-  const [tour, setTour] = useState<{ team: Team } | null>(null);
+  /**
+   * How to play, running (for this team): from your profile, or by itself for someone new (`first`, with
+   * whether they let the app use their location), who goes on to draw after it.
+   */
+  const [tour, setTour] = useState<{ team: Team; first?: { located: boolean } } | null>(null);
   /** Whether the game's buttons show while it runs (they make way for its demo). */
   const [tourChrome, setTourChrome] = useState(true);
   const [sim, setSim] = useState<{ lat: number; lng: number } | null>(() => {
@@ -636,6 +639,7 @@ export function App() {
     setHereError('');
     flewHome.current = false;
     setMeet(null);
+    setTour(null);
     setStartSoon(false);
     setKeep(null);
     setAtHome(false);
@@ -1252,14 +1256,17 @@ export function App() {
     enter(r);
     setMeet({ team: r.team, friend: r.friend, located: true });
   };
-  /** Let's go, on the screen with their team: off they go. */
-  const letsGo = async () => {
+  /** On the screen with their team: how to play comes next, or (`skip`) off they go. */
+  const leaveMeet = async (skip: boolean) => {
+    if (!meet) return;
     askForCompass();
-    const located = meet?.located || (await allowLocation());
+    const located = meet.located || (await allowLocation());
     setMeet(null);
-    if (located) setStartSoon(true);
-    else setPanel({ kind: 'location' });
+    if (skip) firstDrawing(located);
+    else startTour(me?.team ?? meet.team, { located });
   };
+  /** Someone new starts drawing: as soon as the game is connected, or once they allow their location. */
+  const firstDrawing = (located: boolean) => (located ? setStartSoon(true) : setPanel({ kind: 'location' }));
   useEffect(() => {
     if (!startSoon || !connected || !me) return;
     setStartSoon(false);
@@ -1402,12 +1409,12 @@ export function App() {
   }, [started]);
 
   // ---- how to play ----
-  const startTour = (team: Team) => {
+  const startTour = (team: Team, first?: { located: boolean }) => {
     setPanel(null);
     if (boardMap.current) cm.current?.dropWorld(); // (the tutorial moves the map itself)
     if (replay) stopReplay();
     setTourChrome(false);
-    setTour({ team });
+    setTour({ team, first });
   };
   const finishTour = (start: boolean, back: SavedView | null) => {
     setTour(null);
@@ -1419,6 +1426,7 @@ export function App() {
       setFollow(true);
       m.flyTo(g.lng, g.lat);
     } else if (m && back) m.restoreView(back);
+    if (start && tour?.first) return firstDrawing(tour.first.located || g.status === 'ok');
     // (Already drawing, e.g. a trip carried on meanwhile: that trip goes on.)
     if (start && !live.current.drawing) startDrawing();
   };
@@ -2173,19 +2181,22 @@ export function App() {
             // (Their new team comes over the live connection too, once that is there.)
             void api.me(token).then(setMe, () => {});
           }}
-          onGo={() => void letsGo()}
+          onTutorial={() => void leaveMeet(false)}
+          onSkip={() => void leaveMeet(true)}
         />
       )}
 
       {tour && config && (
         <Tutorial
           team={tour.team}
+          first={!!tour.first}
           map={cm.current}
           level={config.gridLevel}
           where={() => {
             const g = live.current.geo;
             return g.status === 'ok' ? { lng: g.lng, lat: g.lat } : null;
           }}
+          locating={() => live.current.geo.status === 'locating'}
           onChrome={setTourChrome}
           onFinish={finishTour}
         />

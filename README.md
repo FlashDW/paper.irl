@@ -60,7 +60,8 @@ many pixels each player holds.
 
 **Starting out.** The app opens on the live map, the whole globe, with one button: **Start drawing**.
 The first tap asks for your location, makes you an account with a made-up username (nothing to fill in)
-and shows which team you're on; the second one, **Let's go**, starts drawing where you are. While you draw,
+and shows which team you're on. **Show me how** goes on to the tour (below), which ends with Start drawing;
+**Skip**, there or at any step, goes straight to drawing where you are. While you draw,
 a bubble says what to do next: get going, then get back to where you started, until you've closed your
 first loop (`client/src/coach.ts`). After the first drawing worth keeping (10 pixels, or a loop), and each
 one after it until you do, a card asks you to keep your pixels by signing in (see **Accounts**).
@@ -69,7 +70,8 @@ Not out right now? If you don't get anywhere for 40 seconds, or say so, the app 
 you pick: a notification your iPhone sends by itself (`ios/App/App/ReminderPlugin.swift`). It's called off
 once you've drawn something.
 
-**The tour.** The **?** at the top of your profile shows how to play on the map around you: the map dives
+**The tour.** It comes up by itself once, when someone new starts playing, and the **?** at the top of your
+profile shows it again. It shows how to play on the map around you: the map dives
 down to where you are and a demo walk draws a trail, cuts through another team's pixels and closes a loop
 that floods in, before the leaderboard, safety tips and the Start drawing button are pointed out. The demo is
 only on your screen (nothing is drawn for real) and is gone when the tour ends; without a location yet it

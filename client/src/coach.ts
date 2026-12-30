@@ -2,7 +2,7 @@ import type { PlainKey } from './lang';
 import type { Walk } from './trip';
 
 /**
- * Helping someone new along, as the tour no longer comes first: what to tell them while they draw, until
+ * Helping someone new along after the tutorial, or without it: what to tell them while they draw, until
  * they have closed a loop, and what to offer someone who is at home and isn't going anywhere right now.
  */
 

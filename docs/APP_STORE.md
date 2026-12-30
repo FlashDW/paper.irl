@@ -154,7 +154,7 @@ iPhone and open the invitation (by email, or it shows in TestFlight). Internal t
 review.
 
 Check: starting as someone new (**log out first**: deleting the app isn't enough from version 1.5, since the
-iPhone keeps the login), the location question, drawing outside, closing a loop (the phone
+iPhone keeps the login), the location question, the tutorial that comes up by itself, drawing outside, closing a loop (the phone
 buzzes), signing in to keep the account, the leaderboard, Privacy policy / Terms / Help (they open in
 Safari), and deleting a test account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
@@ -447,10 +447,10 @@ tracking**.
 
   ```
   New in 1.5:
-  - Players no longer have to sign up first. The app opens on the live map: "Start drawing" asks for location access and makes an account with a made-up username, "Let's go" starts drawing.
+  - Players no longer have to sign up first. The app opens on the live map: "Start drawing" asks for location access and makes an account with a made-up username, and a short tutorial comes up by itself. "Skip" goes straight to drawing.
   - To log in with the demo account instead, tap "I have an account" on the first screen. If the app opens with the account of an earlier review, it can be used as it is.
   - After a drawing, a card asks a player who hasn't signed in to keep the account: with Sign in with Apple, Google, or a username and password. "Later" closes it. It is also in the profile.
-  - While a new player draws, a bubble above the bar explains what to do next, instead of the tour that came first before (it is still in the profile, under the "?").
+  - While a new player draws, a bubble above the bar explains what to do next. The tutorial can be seen again from the profile, under the "?".
   - If a new player doesn't get anywhere for 40 seconds, the app offers a reminder: one local notification at a time they pick. Only then does it ask to send notifications. It is called off once they have drawn something.
   - Invitations: a friend's link (paperirl.com/join/ and their username) opens the app if it is installed. If not, its page leads to the App Store and copies the link; "Invited by a friend?" on the first screen then pastes it (only when tapped), so nobody has to type the friend's username.
   - Deleting the account is at the bottom of the profile as before, also for players who haven't signed in.
@@ -461,7 +461,7 @@ tracking**.
 
   ```
   • Start drawing right away: no sign-up first. Sign in when you like, to keep your account for good.
-  • Hints on the way to your first loop, and a reminder if you can't go out right now.
+  • A tutorial when you start, hints on the way to your first loop, and a reminder if you can't go out right now.
   • The map flies to you and stays with you as soon as you start drawing.
   • No more "No connection" for a moment after your phone was locked.
   ```
@@ -521,7 +521,7 @@ while a new version is being prepared, and goes out with it:
 
   ```
   • Empieza a dibujar enseguida, sin crear una cuenta antes. Inicia sesión cuando quieras, para conservar la tuya.
-  • Pistas hasta que cierres tu primer circuito, y un recordatorio si ahora no puedes salir.
+  • Un tutorial al empezar, pistas hasta que cierres tu primer circuito, y un recordatorio si ahora no puedes salir.
   • El mapa vuela hasta ti y te sigue en cuanto empiezas a dibujar.
   • Ya no aparece “Sin conexión” por un momento después de tener el iPhone bloqueado.
   ```
