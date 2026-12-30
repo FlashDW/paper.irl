@@ -6,11 +6,11 @@ export function privacyInSpanish({ contact, alerts, ownerMail, news }: PrivacyFa
   const reach = contact ? `escribe a ${contact}` : 'ponte en contacto con quien administra este juego';
   return {
     title: 'Política de privacidad',
-    about: 'Qué guarda paper.irl sobre sus jugadores, por qué y quién más lo ve.',
+    about: 'Qué guarda Paper.irl sobre sus jugadores, por qué y quién más lo ve.',
     body: `<p class="translated">Esta es una traducción. Si en algo no coincide con la
 <a href="/privacy?lang=en">versión en inglés</a>, vale la versión en inglés.</p>
 
-<p>paper.irl es un juego para iPhone que se juega en un mapa del mundo entero: con el dibujo activado, los
+<p>Paper.irl es un juego para iPhone que se juega en un mapa del mundo entero: con el dibujo activado, los
 lugares por donde pasas toman el color de tu equipo. Esta página explica qué guardan el juego y su sitio web
 sobre ti, por qué, y quién más lo ve. No hay anuncios ni rastreo publicitario, y nada sobre ti se vende ni se
 comparte con fines de publicidad.</p>
@@ -52,7 +52,7 @@ conexión antes. Nadie más puede verla.</p>
 app sigue usando tu ubicación en segundo plano (tu iPhone muestra que lo hace) y envía los lugares por los que
 pasas al servidor del juego sobre la marcha, más o menos cada 10 segundos, donde se usan de la misma manera:
 los píxeles por los que pasas se colorean a medida que avanzas. Sin conexión, los guarda en tu teléfono y los
-envía en cuanto puede, o cuando vuelves a abrir paper.irl. Se detiene cuando tocas Detener, tras una hora sin
+envía en cuanto puede, o cuando vuelves a abrir Paper.irl. Se detiene cuando tocas Detener, tras una hora sin
 moverte o tras 10 horas en segundo plano. Con el dibujo desactivado, la app no usa tu ubicación en segundo
 plano.</p>
 
@@ -180,7 +180,7 @@ rápida. Las copias de seguridad de los datos del juego se reemplazan con el tie
 de ellas en un máximo de 30 días. Para preguntar por tus datos, ${reach}.</p>
 
 <h2>Menores</h2>
-<p>paper.irl no está pensado para menores de 13 años, y no guarda datos sobre ellos a sabiendas. Si crees que
+<p>Paper.irl no está pensado para menores de 13 años, y no guarda datos sobre ellos a sabiendas. Si crees que
 un menor de 13 años está jugando, ${reach} y se eliminará su cuenta.</p>
 
 <h2>Cambios</h2>

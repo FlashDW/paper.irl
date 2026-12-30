@@ -74,7 +74,7 @@ export function card(site: string, c: Card): string {
 
 export function mailPage(m: MailPage): string {
   const { site, reader, button } = m;
-  const name = `<span style="${site ? 'padding-left:11px;' : ''}font-size:22px;font-weight:700;letter-spacing:-.02em;vertical-align:middle">paper.irl</span>`;
+  const name = `<span style="${site ? 'padding-left:11px;' : ''}font-size:22px;font-weight:700;letter-spacing:-.02em;vertical-align:middle">Paper.irl</span>`;
   const top = site
     ? `<a href="${esc(inLang(site, reader?.lang))}" style="color:${INK};text-decoration:none">${image(site, 'logo.png', 'width="42" height="42" alt="" style="vertical-align:middle;border-radius:10px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.18)"')}${name}</a>`
     : name;

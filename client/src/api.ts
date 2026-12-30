@@ -36,7 +36,7 @@ export const clearToken = () => {
 };
 
 /** What players see when the game's server doesn't answer: no connection, or the server is down. */
-const UNREACHABLE = 'Can’t reach paper.irl. Check your internet connection and try again.';
+const UNREACHABLE = 'Can’t reach Paper.irl. Check your internet connection and try again.';
 
 const unreachable = (cause: unknown) => Object.assign(new Error(t(UNREACHABLE)), { cause });
 

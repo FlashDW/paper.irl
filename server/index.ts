@@ -66,7 +66,7 @@ const app = createApp({
 });
 const port = await app.listen();
 console.log(
-  `paper.irl server on http://localhost:${port}  (grid level ${config.gridLevel}, ` +
+  `Paper.irl server on http://localhost:${port}  (grid level ${config.gridLevel}, ` +
     `${config.isProd ? 'production' : 'development'}, testing tools ${
       config.devLocationAllowed ? 'ON' : 'OFF'
     })`,
@@ -88,7 +88,7 @@ console.log(
       ? 'the game, to play'
       : config.website === 'view'
         ? 'the live map, to look at (playing takes the iPhone app)'
-        : 'a page that says paper.irl is an iPhone app'
+        : 'a page that says Paper.irl is an iPhone app'
   }`,
 );
 if (config.googleIosClientId && !config.googleIosClientId.endsWith('.apps.googleusercontent.com')) {

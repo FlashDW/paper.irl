@@ -31,8 +31,8 @@ function privacy({ contact, alerts, ownerMail, news }: PrivacyFacts): Article {
   const reach = contact ? `email ${contact}` : 'contact the person who runs this game';
   return {
     title: 'Privacy policy',
-    about: 'What paper.irl keeps about its players, why, and who else sees it.',
-    body: `<p>paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
+    about: 'What Paper.irl keeps about its players, why, and who else sees it.',
+    body: `<p>Paper.irl is an iPhone game played on a map of the whole world: with drawing on, the places you go turn
 your team's color. This page explains what the game and its website keep about you, why, and who else sees it.
 There are no ads and no tracking, and nothing about you is sold or shared for marketing.</p>
 
@@ -72,7 +72,7 @@ Nobody else can see it.</p>
 While drawing is on, the app keeps using your location in the background (your iPhone shows that it
 does) and sends the places you pass to the game's server as you go, about every 10 seconds, where
 they are used the same way: the pixels you pass are colored as you go. Without a connection, it
-keeps them on your phone and sends them once it can, or when you open paper.irl again. It stops when
+keeps them on your phone and sends them once it can, or when you open Paper.irl again. It stops when
 you tap Stop, after an hour without moving, or after 10 hours in the background. With drawing off,
 the app doesn't use your location in the background.</p>
 
@@ -194,7 +194,7 @@ are replaced as they age: what was deleted is gone from them within 30 days. To 
 ${reach}.</p>
 
 <h2>Children</h2>
-<p>paper.irl is not meant for children under 13, and doesn't knowingly keep data about them. If you
+<p>Paper.irl is not meant for children under 13, and doesn't knowingly keep data about them. If you
 think a child under 13 is playing, ${reach} and their account will be deleted.</p>
 
 <h2>Changes</h2>

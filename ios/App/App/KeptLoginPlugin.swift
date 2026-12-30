@@ -22,6 +22,7 @@ public class KeptLoginPlugin: CAPPlugin, CAPBridgedPlugin {
     /// The one item this is about.
     private let item: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
+        // (Not what players read. It stays as it is: with another one, saved logins aren't found.)
         kSecAttrService as String: "paper.irl",
         kSecAttrAccount as String: "login"
     ]

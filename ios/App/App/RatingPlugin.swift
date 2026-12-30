@@ -2,7 +2,7 @@ import Capacitor
 import StoreKit
 
 /**
- * Apple's own "Enjoying paper.irl?" pop-up, with stars to tap (client/src/rating.ts says when; Apple
+ * Apple's own "Enjoying Paper.irl?" pop-up, with stars to tap (client/src/rating.ts says when; Apple
  * doesn't allow apps to make their own). iOS decides whether it really comes up: at most 3 times a
  * year, not for players who turned these off in Settings or rated the app already, and never in
  * TestFlight. It doesn't say what happened. (Builds run from Xcode, or in the simulator, always

@@ -65,7 +65,7 @@ test('what iOS itself asks the player is in Spanish too', () => {
   assert.deepEqual([...es.keys()].sort(), asks.map(([key]) => key).sort());
   for (const [key, english] of asks) {
     const spanish = es.get(key)!;
-    assert.ok(spanish !== english && /^paper\.irl .+\.$/s.test(spanish), key);
+    assert.ok(spanish !== english && /^Paper\.irl .+\.$/s.test(spanish), key);
   }
   // (iOS picks the app's language from these, and the App Store lists them.)
   const said = plist.match(/<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/)![1];
@@ -299,7 +299,7 @@ test('emails come in the language of whoever asks for them, and news in the one 
   mails.length = 0;
   const token = await signUp('Cleo', { email: 'cleo@example.com' }, '?lang=es');
   const [confirm] = mails.splice(0);
-  assert.equal(confirm.subject, 'Confirma tu correo para paper.irl');
+  assert.equal(confirm.subject, 'Confirma tu correo para Paper.irl');
   assert.match(confirm.html, /<html lang="es">/);
   const link = confirm.text.match(/https:\/\/paperirl\.test\/\?confirm=([\w-]+)&lang=es/)!;
   assert.match(visible(confirm.text), /^Hola, Cleo: confirma esta dirección [^]*Confirmar mi correo: https/);
@@ -308,11 +308,11 @@ test('emails come in the language of whoever asks for them, and news in the one 
   assert.equal(kept(), 'es');
 
   await ask('/api/password/forgot?lang=es', undefined, { login: 'Cleo' });
-  assert.equal(mails[0].subject, 'Restablece tu contraseña de paper.irl');
+  assert.equal(mails[0].subject, 'Restablece tu contraseña de Paper.irl');
   assert.match(mails.splice(0)[0].text, /\?reset=[\w-]+&lang=es/);
   // Someone else uses her address: she hears of it in her language, whatever theirs is.
   await signUp('Dan', { email: 'cleo@example.com' });
-  assert.equal(mails.splice(0)[0].subject, 'Tu correo y paper.irl');
+  assert.equal(mails.splice(0)[0].subject, 'Tu correo y Paper.irl');
   await ask('/api/password/forgot', undefined, { login: 'Cleo' });
   assert.match(mails.splice(0)[0].text, /\?reset=[\w-]+$/m, 'asked for in English');
 
@@ -345,9 +345,9 @@ Hola, Eva: ya salió.
 
 Actualizar: https://apps.apple.com/app/id1
 
-— paper.irl
+— Paper.irl
 
-Todavía no para todos. Recibes novedades de paper.irl porque esta dirección está en tu cuenta, Eva.
+Todavía no para todos. Recibes novedades de Paper.irl porque esta dirección está en tu cuenta, Eva.
 Dejar de recibir estos correos: https://paperirl.test/stop-emails/k?lang=es`,
   );
   assert.equal(es.subject, 'Nueva');

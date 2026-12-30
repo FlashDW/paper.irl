@@ -162,7 +162,7 @@ test('the reminder: in the evening, once, and only when a streak is about to end
   assert.deepEqual([store.hasPushDevice(ann.id), store.hasPushDevice(ann.id, 'streak')], [false, true]);
   says = 'gone';
   assert.equal((await told()).length, 1);
-  assert.deepEqual(store.pushDevices(ann.id, 'streak'), [], 'that phone has no paper.irl any more');
+  assert.deepEqual(store.pushDevices(ann.id, 'streak'), [], 'that phone has no Paper.irl any more');
   store.close();
 });
 

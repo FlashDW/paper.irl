@@ -65,7 +65,7 @@ function linkMail(
   return {
     to: to.email,
     subject: m.subject,
-    text: [...m.lines, `${button.text}: ${button.url}`, m.after, m.more && `${m.more.title}: ${m.more.text}`, m.small, '— paper.irl'].filter(Boolean).join('\n\n'),
+    text: [...m.lines, `${button.text}: ${button.url}`, m.after, m.more && `${m.more.title}: ${m.more.text}`, m.small, '— Paper.irl'].filter(Boolean).join('\n\n'),
     html: mailPage({ ...m, button, site, reader: to, body: m.lines.map(paragraph).join('\n'), more: m.more && card(site, m.more) }),
   };
 }
@@ -74,7 +74,7 @@ function linkMail(
 export function confirmMail(to: Reader, site: string, url: string, news = false) {
   const t = wordsFor(to.lang);
   return linkMail(to, site, {
-    subject: t('Confirm your email for paper.irl'),
+    subject: t('Confirm your email for Paper.irl'),
     preview: t('Then you can log in with it, and reset your password if you forget it.'),
     picture: { file: 'confirm.jpg', shows: t('A map where a check mark has just been drawn.') },
     title: t('Confirm your email'),
@@ -96,14 +96,14 @@ export function confirmMail(to: Reader, site: string, url: string, news = false)
 export function takenMail(to: Reader, site: string) {
   const t = wordsFor(to.lang);
   return linkMail(to, site, {
-    subject: t('Your email and paper.irl'),
+    subject: t('Your email and Paper.irl'),
     preview: t('This address already belongs to your account.'),
     title: t('You already have an account'),
     lines: [
-      t('Someone asked to use this email address for a paper.irl account, but it already belongs to your account, so nothing changed.'),
+      t('Someone asked to use this email address for a Paper.irl account, but it already belongs to your account, so nothing changed.'),
       t('If that was you, log in to your account instead. Forgot your password? Use “Forgot password?” on the Log in tab.'),
     ],
-    button: { text: t('Go to paper.irl'), url: site },
+    button: { text: t('Go to Paper.irl'), url: site },
     small: t('If it wasn’t you, you can ignore this email.'),
   });
 }
@@ -111,11 +111,11 @@ export function takenMail(to: Reader, site: string) {
 export function resetMail(to: Reader, site: string, url: string) {
   const t = wordsFor(to.lang);
   return linkMail(to, site, {
-    subject: t('Reset your paper.irl password'),
+    subject: t('Reset your Paper.irl password'),
     preview: t('Choose a new one. The link works for an hour.'),
     picture: { file: 'password.jpg', shows: t('A map where a key has just been drawn.') },
     title: t('Reset your password'),
-    lines: [t('Hi {name}, someone (hopefully you) asked to reset the password of your paper.irl account.', { name: unlinked(to.username) })],
+    lines: [t('Hi {name}, someone (hopefully you) asked to reset the password of your Paper.irl account.', { name: unlinked(to.username) })],
     button: { text: t('Choose a new password'), url },
     after: t('The link works for an hour.'),
     small: t('If you didn’t ask for this, ignore this email: your password stays as it is.'),

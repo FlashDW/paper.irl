@@ -45,7 +45,7 @@ function support({ contact, email, store, join }: SupportFacts): Article {
     a link to set a new password.`;
   const app = store
     ? `
-<p>paper.irl is a free app for iPhone: <a href="${store}">get it on the App Store</a>.</p>`
+<p>Paper.irl is a free app for iPhone: <a href="${store}">get it on the App Store</a>.</p>`
     : '';
   const page = join
     ? ` You also have a page of your own to
@@ -53,7 +53,7 @@ send people to: <strong>${join}</strong> and your username.`
     : '';
   return {
     title: 'Help',
-    about: 'How to play paper.irl, and answers about your location, your account, and other players.',
+    about: 'How to play Paper.irl, and answers about your location, your account, and other players.',
     body: `<h2>How to play</h2>
 <p>You're on one of four teams. Tap <strong>Start drawing</strong> and walk, run or ride (as a
 passenger): your path is drawn on the map in your team's color. Come back to your own trail to close
@@ -62,11 +62,11 @@ you move (see below).</p>${app}
 
 <h2>Drawing with the phone locked</h2>
 <p>Drawing goes on when you lock your phone or switch to another app, until you
-tap <strong>Stop</strong>. Meanwhile your iPhone shows that paper.irl is using your location (a blue
+tap <strong>Stop</strong>. Meanwhile your iPhone shows that Paper.irl is using your location (a blue
 bubble or a location arrow at the top of the screen). Your trail is drawn as you go, every 10
 seconds or so, and other players see it as it happens. Where you have no signal, it's drawn once you
-do, or when you open paper.irl again; back in the app, the bar counts what you drew meanwhile. It
-stops by itself after an hour without moving or after 10 hours, and if you swipe paper.irl away in
+do, or when you open Paper.irl again; back in the app, the bar counts what you drew meanwhile. It
+stops by itself after an hour without moving or after 10 hours, and if you swipe Paper.irl away in
 the app switcher. From version 1.3, a notification tells you when it does: there's a switch for it in
 your profile. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
@@ -98,13 +98,13 @@ start if your iPhone is set to Differentiate Without Color. On the website, the 
 of the leaderboard.</p>
 
 <h2>Language</h2>
-<p>From version 1.4, paper.irl comes in English and in Spanish. It goes by your iPhone's language, and you
+<p>From version 1.4, Paper.irl comes in English and in Spanish. It goes by your iPhone's language, and you
 can pick another one under Display in your profile. On the website, it goes by your browser's.</p>
 
 <h2>My location isn't working</h2>
 <ul>
   <li>Settings → Privacy &amp; Security → Location Services: on.</li>
-  <li>Settings → Apps → paper.irl → Location (on older iOS, Settings → paper.irl → Location):
+  <li>Settings → Apps → Paper.irl → Location (on older iOS, Settings → Paper.irl → Location):
     <strong>While Using the App</strong>, with <strong>Precise Location</strong> on.</li>
   <li>Go outside or near a window: indoors, your position can be off by a lot.</li>
 </ul>

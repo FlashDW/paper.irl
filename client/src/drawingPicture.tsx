@@ -94,7 +94,7 @@ export function drawingPicture({ rows, team, username, walk }: { rows: string[];
   };
   ctx.textBaseline = 'alphabetic';
   paintLogo(ctx, MARGIN, 72, 66);
-  write('paper.irl', MARGIN + 88, 122, 750, 52, INK);
+  write('Paper.irl', MARGIN + 88, 122, 750, 52, INK);
   ctx.textAlign = 'right';
   write(username, W - MARGIN, 120, 600, 42, INK_2, 480);
   ctx.textAlign = 'left';

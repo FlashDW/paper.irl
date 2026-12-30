@@ -1,4 +1,4 @@
-# Putting paper.irl on the App Store
+# Putting Paper.irl on the App Store
 
 Everything here is done in a web browser, on Windows: GitHub builds the app on one of its Macs. It
 costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are free for this
@@ -10,7 +10,7 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   talking to the live server. iPhone only (iOS 16.4 or later), upright only. It uses the phone's location directly,
   buzzes when a loop closes, and goes on drawing with the screen locked (or in another app) until
   you tap Stop, sending where you go to the server as you go, so it's drawn live. Its icon and launch
-  screen are the paper.irl logo.
+  screen are the Paper.irl logo.
 - **What Apple asks of every app like this**, already in the game: deleting your account in the
   app; a filter for offensive usernames, reporting and blocking players, and tools for you to deal
   with reports; the [privacy policy](https://paperirl.com/privacy),
@@ -27,7 +27,7 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
   about to end (after 1.1), once you've set them up (step 8c). Each player turns them on themselves.
 - **Sharing** (versions after 1.1): a picture of what a player drew, and invitations to friends, go
   through the iPhone's own share sheet. Neither the game nor you see who gets them.
-- **Apple's rating pop-up** ("Enjoying paper.irl?", versions after 1.1): a few seconds after a
+- **Apple's rating pop-up** ("Enjoying Paper.irl?", versions after 1.1): a few seconds after a
   drawing that took land with a loop, from a player's second one on, and at most every four months (it
   waits a little longer while the card to share the drawing is there). iOS
   decides whether it really shows (never more than 3 times a year), and never shows it in TestFlight.
@@ -69,8 +69,8 @@ Continue → Register. (This ID can't change once the app is uploaded. To use an
 [App Store Connect → Apps](https://appstoreconnect.apple.com/apps) → **+** → **New App**:
 
 - Platforms: **iOS**
-- Name: `paper.irl` (names are unique across the whole store; if it's taken, try something like
-  `paper.irl: Paint the Map`. The name under the icon on the phone stays "paper.irl".)
+- Name: `Paper.irl` (names are unique across the whole store; if it's taken, try something like
+  `Paper.irl: Paint the Map`. The name under the icon on the phone stays "Paper.irl".)
 - Primary language: English (U.S.)
 - Bundle ID: `io.github.flashdw.paperirl` (from step 2)
 - SKU: `paperirl` (any code you like; players never see it)
@@ -125,11 +125,11 @@ of the repository on other accounts don't get them.
 - Which Mac: `intel`
 
 Then **Run workflow**. It takes about 10 minutes. The first time, it registers a distribution
-certificate and an App Store profile for paper.irl in your Apple account (you'll see them under
+certificate and an App Store profile for Paper.irl in your Apple account (you'll see them under
 Certificates, Identifiers & Profiles); later runs reuse them. Each run gets a higher build number
 on its own.
 
-When it's green, the build appears in App Store Connect under **paper.irl → TestFlight** once Apple
+When it's green, the build appears in App Store Connect under **Paper.irl → TestFlight** once Apple
 has processed it (5 to 30 minutes; Apple emails you). If it's red, click the run, then the step
 with the ✗: the red lines say what went wrong.
 
@@ -148,7 +148,7 @@ with the ✗: the red lines say what went wrong.
 
 ## 8. Try it on your iPhone
 
-App Store Connect → paper.irl → **TestFlight** → **Internal Testing** → **+** → a group called
+App Store Connect → Paper.irl → **TestFlight** → **Internal Testing** → **+** → a group called
 `Me` → add yourself → add the build to the group. Install **TestFlight** from the App Store on your
 iPhone and open the invitation (by email, or it shows in TestFlight). Internal testing needs no
 review.
@@ -158,7 +158,7 @@ iPhone keeps the login), the location question, the tutorial that comes up by it
 buzzes), signing in to keep the account, the leaderboard, Privacy policy / Terms / Help (they open in
 Safari), and deleting a test account. Then **drawing with the phone locked**: tap Start drawing, lock the phone and walk for a
 few minutes with it in your pocket (the time at the top of the lock screen turns into a blue
-bubble or shows a location arrow while paper.irl draws). Your trail is drawn as you go, every 10
+bubble or shows a location arrow while Paper.irl draws). Your trail is drawn as you go, every 10
 seconds or so. Then unlock the phone: the bar counts
 what was drawn meanwhile, and a message sums it up. Tap Stop: the blue bubble goes. Do this once
 before submitting, and record it (see the review notes in step 9).
@@ -206,7 +206,7 @@ doesn't take it, the app has no Apple button, and the deploy's log says what to 
 
 Then **upload again** (step 7, same version) and update the app in TestFlight. Check: making an
 account with each button, logging out and in again, connecting one to an account you already have
-(profile → Logging in), and deleting a test account made with Apple: paper.irl should then be gone
+(profile → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
 from your iPhone's **Settings → your name → Sign in with Apple**.
 
 ## 8c. Alerts when land is taken
@@ -255,7 +255,7 @@ open the app. (Typing the address in Safari doesn't: that shows the page.)
 
 ## 9. The App Store page
 
-App Store Connect → paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
+App Store Connect → Paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
 **Pricing and Availability**, **App Privacy** on the left).
 
 **Screenshots** (up to 10, upright): Apple needs them in exact sizes, **1206 × 2622** pixels
@@ -283,11 +283,11 @@ text. A new game shows up for the words in its own name, and only where the big 
 *claim territory* or *territory run*, not for *walk* or *map game* (looked up in December 2026). All of
 these but the promotional text can only be changed together with a new version.
 
-- Name (**App Information**): `paper.irl: Claim Territory` (under the icon it stays *paper.irl*)
+- Name (**App Information**): `Paper.irl: Claim Territory` (under the icon it stays *Paper.irl*)
 - Subtitle (**App Information**): `Walk, run & capture real land`
 - Keywords: `conquer,gps,map,walking,running,draw,world,city,location,based,explore,outdoor,irl,color,art,pixel`
   (at most 100 characters, commas without spaces. Don't repeat words of the name, the subtitle or the
-  category. Except *irl*: Apple's search doesn't seem to see it in *paper.irl*, since the game was missing
+  category. Except *irl*: Apple's search doesn't seem to see it in *Paper.irl*, since the game was missing
   from the list for *irl game*. Never the names of other games.)
 - Promotional text: `The map is still wide open. Be the first to claim your neighborhood: walk, run, or ride to color it in, and close loops to take all the land inside.`
 - Description. Copy it as it is: every paragraph is one line, because the App Store shows a line break
@@ -328,7 +328,7 @@ these but the promotional text can only be changed together with a new version.
   license.
 
 **Age rating** (App Information → Age Ratings → **Set Up Age Ratings**): answer honestly. For
-paper.irl:
+Paper.irl:
 
 - **Yes**: User-Generated Content (usernames and drawings), Shared Location (trails show up live for
   everyone, though without a name)
@@ -379,7 +379,7 @@ tracking**.
 - **A video of drawing with the phone locked.** The app uses location in the background (only
   while drawing is on), and Apple looks closely at apps that do: reviewers often ask to see it.
   Record one on your walk from step 8: start a screen recording (Control Center → the record
-  button), open paper.irl, tap Start drawing, lock the phone, walk for a minute or two, unlock it
+  button), open Paper.irl, tap Start drawing, lock the phone, walk for a minute or two, unlock it
   (the recording shows the trail drawn meanwhile), tap Stop, and stop the recording. Some iPhones
   stop a screen recording when they lock, so try it at home first: start one, lock the phone for ten
   seconds, unlock it, and see if it's still recording. If it isn't, open another app instead of
@@ -388,7 +388,7 @@ tracking**.
 - Notes:
 
   ```
-  paper.irl is played outdoors: the player's trail is drawn on a shared world map as they walk,
+  Paper.irl is played outdoors: the player's trail is drawn on a shared world map as they walk,
   and closing a loop fills it in for their team.
 
   Background location: when the player taps Start drawing, drawing carries on with the screen
@@ -486,7 +486,7 @@ while a new version is being prepared, and goes out with it:
    has the two wide pictures: only the one for search results has words in it.
 4. All of it again for **Spanish (Spain)**, if you like.
 
-- Name (**App Information**): `paper.irl: Conquista tu barrio`
+- Name (**App Information**): `Paper.irl: Conquista tu barrio`
 - Subtitle (**App Information**): `Camina, corre, gana territorio`
 - Privacy Policy URL (**App Privacy**): `https://paperirl.com/privacy?lang=es`
 - Keywords: `conquistar,capturar,mapa,gps,caminar,correr,ciudad,mundo,real,vida,zonas,pasos,explorar,pintar,irl`
@@ -562,10 +562,10 @@ version).
 - **When an old version can't keep up:** if a change to the server would stop older versions of
   the app working, set `MIN_APP_VERSION` in Railway → Variables to the oldest version that works
   with it (for example `1.1`) once that version is out on the App Store. Older apps then show *This
-  version of paper.irl is out of date* and send the player to update, instead of starting the game
+  version of Paper.irl is out of date* and send the player to update, instead of starting the game
   (one already open switches over when it reconnects, as it does when the server restarts with the
   new setting).
-  Set `APP_STORE_URL` too, to the app's address on the App Store (App Store Connect → paper.irl →
+  Set `APP_STORE_URL` too, to the app's address on the App Store (App Store Connect → Paper.irl →
   App Information → **View on App Store**, starting `https://apps.apple.com/`), so that screen has
   a button to it. Without `MIN_APP_VERSION`, every version plays.
 - **Changing the icon or name:** the icon is

@@ -729,7 +729,7 @@ export class Store {
     const hasTable = (name: string) => !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
     const before = versionNow();
     if (before > SCHEMA_VERSION) {
-      throw new Error(`This database was made by a newer version of paper.irl (schema ${before}). Update the game.`);
+      throw new Error(`This database was made by a newer version of Paper.irl (schema ${before}). Update the game.`);
     }
     // An older game is about to be erased, or its pixels converted: keep a copy of it first.
     if (before < 4 && hasTable('players')) {
@@ -762,7 +762,7 @@ export class Store {
     try {
       const version = versionNow();
       if (version > SCHEMA_VERSION) {
-        throw new Error(`This database was made by a newer version of paper.irl (schema ${version}). Update the game.`);
+        throw new Error(`This database was made by a newer version of Paper.irl (schema ${version}). Update the game.`);
       }
       if (version < 4 && hasTable('players')) this.resetGame(version);
       const noStreaks = !hasTable('streaks');
@@ -1394,7 +1394,8 @@ export class Store {
 
   /**
    * What tells a player apart from others whatever their username (see PlayerStats.key): made from
-   * their account's number and when it was made, without giving either away.
+   * their account's number and when it was made, without giving either away. (The game's name in it
+   * keeps its small p: any change gives everyone a new key, and people's blocks go by it.)
    */
   playerKey(id: number): string {
     return createHash('sha256').update(`paper.irl player ${id} ${this.createdAt(id)}`).digest('base64url').slice(0, 10);

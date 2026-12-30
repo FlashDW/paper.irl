@@ -11,7 +11,7 @@ function Steps() {
     <ol className="help-steps">
       <li>{rich('Open the <b>{settings}</b> app, then <b>Privacy & Security</b> → <b>Location Services</b>, and make sure it is on.', { settings })}</li>
       <li>
-        {rich('Then <open>open paper.irl’s settings</open> → <b>Location</b>: choose <b>{whileUsing}</b>, and turn on <b>{precise}</b> (the map needs to know which street you are on).', {
+        {rich('Then <open>open Paper.irl’s settings</open> → <b>Location</b>: choose <b>{whileUsing}</b>, and turn on <b>{precise}</b> (the map needs to know which street you are on).', {
           whileUsing,
           precise,
           open: (words) => (isApp ? <a className="link inline" href="app-settings:">{words}</a> : words),
@@ -27,7 +27,7 @@ function RoughSteps() {
   return (
     <ol className="help-steps">
       <li>
-        {rich('<open>Open paper.irl’s settings</open> → <b>Location</b>, and turn on <b>{precise}</b>.', {
+        {rich('<open>Open Paper.irl’s settings</open> → <b>Location</b>, and turn on <b>{precise}</b>.', {
           precise: settingsNames().precise,
           open: (words) => (isApp ? <a className="link inline" href="app-settings:">{words}</a> : words),
         })}
@@ -71,8 +71,8 @@ export function LocationHelp({
       <div className="location-help">
         <p className="small">
           {status === 'rough'
-            ? t('Your iPhone only tells paper.irl roughly where you are. The map can’t know which street you’re on, so nothing is drawn.')
-            : t('paper.irl draws where you go, so it needs your location while it is open. It is only used to color the map: nobody can see which pixels are yours.')}
+            ? t('Your iPhone only tells Paper.irl roughly where you are. The map can’t know which street you’re on, so nothing is drawn.')
+            : t('Paper.irl draws where you go, so it needs your location while it is open. It is only used to color the map: nobody can see which pixels are yours.')}
         </p>
         {status === 'unavailable' && (
           <p className="small muted">
@@ -87,7 +87,7 @@ export function LocationHelp({
           <p className="small help-failed" role="status" ref={answer}>
             {status === 'rough'
               ? t('Still too rough. Check the steps above, then try again.')
-              : t('Still off. Check the steps above, then try again. Closing paper.irl and opening it again can help too.')}
+              : t('Still off. Check the steps above, then try again. Closing Paper.irl and opening it again can help too.')}
           </p>
         )}
       </div>

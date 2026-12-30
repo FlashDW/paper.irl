@@ -37,7 +37,7 @@ export function HintBubble({
       <b>{t(hint === 'go' ? GO[team] : BACK[team])}</b>
       {hint === 'go' && (
         <span>
-          {locked ? t('You can lock your phone: it keeps drawing.') : t('Keep paper.irl open, with the screen on.')}
+          {locked ? t('You can lock your phone: it keeps drawing.') : t('Keep Paper.irl open, with the screen on.')}
           {onAtHome && (
             <>
               {' '}
@@ -86,7 +86,7 @@ export function AtHomeCard({
       </p>
       {blocked && (
         <p className="small notice" role="alert">
-          {rich('Your iPhone doesn’t let paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
+          {rich('Your iPhone doesn’t let Paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
             open: (words) => <a className="link inline" href="app-settings:">{words}</a>,
           })}
         </p>

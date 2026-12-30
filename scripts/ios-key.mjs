@@ -39,7 +39,7 @@ try {
 } catch {}
 
 console.log(`
-${made ? 'Made the key' : 'You already have a key'} that signs the paper.irl iPhone app:
+${made ? 'Made the key' : 'You already have a key'} that signs the Paper.irl iPhone app:
 
   ${file}
 

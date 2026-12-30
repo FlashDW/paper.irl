@@ -61,13 +61,13 @@ for (const [name, { html, text }] of Object.entries(mails)) {
 test('the emails about an account say it all without their pictures', () => {
   assert.equal(
     words(mails.confirm.html),
-    'Then you can log in with it, and reset your password if you forget it. paper.irl S Confirm your email ' +
+    'Then you can log in with it, and reset your password if you forget it. Paper.irl S Confirm your email ' +
       'Hi sam.park, confirm this address to log in with it and to reset your password if you forget it. Confirm my email The link works for a day. ' +
       'News about the game Now and then we also email you what’s new. Each of those emails has a link to stop them. If you didn’t ask for this, ignore this email.',
   );
   assert.equal(
     mails.password.text.replace(/\u200b/g, ''),
-    `Hi sam.park, someone (hopefully you) asked to reset the password of your paper.irl account.
+    `Hi sam.park, someone (hopefully you) asked to reset the password of your Paper.irl account.
 
 Choose a new password: ${SITE}/?reset=x
 
@@ -75,11 +75,11 @@ The link works for an hour.
 
 If you didn’t ask for this, ignore this email: your password stays as it is.
 
-— paper.irl`,
+— Paper.irl`,
   );
   assert.equal(
     words(mails.password.html),
-    'Choose a new one. The link works for an hour. paper.irl S Reset your password Hi sam.park, someone (hopefully you) asked to reset the password of your paper.irl account. ' +
+    'Choose a new one. The link works for an hour. Paper.irl S Reset your password Hi sam.park, someone (hopefully you) asked to reset the password of your Paper.irl account. ' +
       'Choose a new password The link works for an hour. If you didn’t ask for this, ignore this email: your password stays as it is.',
   );
   assert.match(words(mails.taken.html), /You already have an account Someone asked to use this email address/);
@@ -97,10 +97,10 @@ test('without the website’s address the emails about the game have no pictures
   for (const { html } of [reportsMail([report]), week()]) {
     assert.deepEqual(pictures(html), []);
     assert.doesNotMatch(html, /<a |undefined/);
-    assert.match(words(html), /^paper\.irl /);
+    assert.match(words(html), /^Paper\.irl /);
   }
-  assert.match(words(mails.reports.html), /^paper\.irl A player was reported B4d\.name \(Team Red\) was reported for an offensive username\. “See <b>evil\.example\/x<\/b>”/);
-  assert.match(words(mails.week.html), /^paper\.irl Dec 28 to Jan 4 Joined 1 9 in all Drew 1 of 9 players Pixels drawn 12 /);
+  assert.match(words(mails.reports.html), /^Paper\.irl A player was reported B4d\.name \(Team Red\) was reported for an offensive username\. “See <b>evil\.example\/x<\/b>”/);
+  assert.match(words(mails.week.html), /^Paper\.irl Dec 28 to Jan 4 Joined 1 9 in all Drew 1 of 9 players Pixels drawn 12 /);
 });
 
 test('each square has its picture', () => {

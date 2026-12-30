@@ -1,4 +1,4 @@
-# paper.irl
+# Paper.irl
 
 > **Disclaimer:** This project was made using AI. The code was written with Claude Code, Anthropic's AI coding assistant.
 
@@ -32,7 +32,7 @@ needs permission, asked the first time you press Start drawing or the target but
 use other apps, until you press Stop. The app keeps taking your location in the background meanwhile
 (the iPhone shows that it does) and sends it to the server as you go, about every 10 seconds, so your
 trail is drawn live, loops included, and other players see it as it happens. Without signal it keeps
-the places you pass and sends them once it can, or when you open paper.irl again, joined up as you
+the places you pass and sends them once it can, or when you open Paper.irl again, joined up as you
 passed them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
 stops by itself after an hour without moving or 10 hours in the background, and says so when you're
 back. (If it can't draw in the background, it keeps
@@ -139,7 +139,7 @@ itself if the iPhone is set to Differentiate Without Color, and it's offered wit
 and on the website's leaderboard. The choice stays on the phone; the server isn't told.
 
 **Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
-by the iPhone's language (or the one picked for paper.irl in iOS's settings), and your profile has a choice of its own,
+by the iPhone's language (or the one picked for Paper.irl in iOS's settings), and your profile has a choice of its own,
 under **Display**. The website goes by the browser's language, and a button with a flag on it switches to the other
 one. What only the owner sees (their tools, their emails, the log) is in English.
 
@@ -241,7 +241,7 @@ browser. (It's the app's own code, which sees that it's the website: `viewOnly` 
 Links to it show a picture, a title and what it is in messages and on social media
 (`server/site.ts`). The pictures are in `site/`, made by `scripts/link-pictures.mjs`. Set
 `APP_STORE_URL` for the buttons to the App Store, and `PUBLIC_URL` for the links and pictures. `WEBSITE`
-in Railway's Variables changes what people get: `off` is only a page that says paper.irl is an iPhone app,
+in Railway's Variables changes what people get: `off` is only a page that says Paper.irl is an iPhone app,
 and `on` lets them play in a web browser.
 
 From then on every push to `main` redeploys the server, and nothing needs to be running at home.
@@ -338,7 +338,7 @@ Usernames and passwords always work. The rest turn on when their settings are in
 1. Sign up at resend.com, **Domains → Add domain**, and add its DNS records with **Sign in to
    Cloudflare** (a domain of your own is needed: emails can't come from `railway.app`).
 2. **API Keys → Create API key** (sending access is enough).
-3. In Railway add `RESEND_API_KEY` (the key), `MAIL_FROM` = `paper.irl <hello@paperirl.com>` (an
+3. In Railway add `RESEND_API_KEY` (the key), `MAIL_FROM` = `Paper.irl <hello@paperirl.com>` (an
    address on that domain) and `PUBLIC_URL` = `https://paperirl.com`, where the links in the emails go
    (without it: the server's Railway address).
 
@@ -388,7 +388,7 @@ Store screenshots from your own (`npm run ios:screenshots`), and what to tell Ap
 The app keeps its own copy of the game's pages, so a player can go on using an old version for a
 long time. If a change to the server would stop older versions working, set `MIN_APP_VERSION` in
 Railway to the oldest version that still works with it (like `1.1`): older apps then say *This
-version of paper.irl is out of date* and send the player to the App Store instead of starting the
+version of Paper.irl is out of date* and send the player to the App Store instead of starting the
 game (one already open switches over when it reconnects, as it does when the server restarts with
 the new setting). `APP_STORE_URL` (the app's `https://apps.apple.com/…` address) gives that screen its button.
 Each upload builds its own version number into the app.

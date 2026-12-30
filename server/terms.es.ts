@@ -4,11 +4,11 @@ import type { Article } from './pages.js';
 export function termsInSpanish(contact?: string): Article {
   return {
     title: 'Términos de uso',
-    about: 'Las reglas de paper.irl: cuidarse, jugar limpio y tratar bien a los demás.',
+    about: 'Las reglas de Paper.irl: cuidarse, jugar limpio y tratar bien a los demás.',
     body: `<p class="translated">Esta es una traducción. Si en algo no coincide con la
 <a href="/terms?lang=en">versión en inglés</a>, vale la versión en inglés.</p>
 
-<p>paper.irl es un juego al aire libre: coloreas el mapa para tu equipo caminando, corriendo o viajando con el
+<p>Paper.irl es un juego al aire libre: coloreas el mapa para tu equipo caminando, corriendo o viajando con el
 juego abierto. Al jugar, aceptas estas reglas. Si no estás de acuerdo, por favor no juegues.</p>
 
 <h2>Cuídate</h2>
@@ -47,10 +47,10 @@ eliminen si el juego cierra. Lo que el juego guarda sobre ti se explica en la
 <a href="/privacy">política de privacidad</a>.</p>
 
 <h2>El juego</h2>
-<p>paper.irl es gratis y se ofrece tal como es, sin ninguna promesa de que siempre estará disponible, de que no
+<p>Paper.irl es gratis y se ofrece tal como es, sin ninguna promesa de que siempre estará disponible, de que no
 tendrá errores o de que lo que dibujaste seguirá en el mapa: otros jugadores pueden quitártelo, y el mapa puede
 borrarse, por ejemplo después de unas pruebas. En la medida en que la ley lo permita, quienes administran
-paper.irl no responden por ninguna pérdida ni ningún daño que resulte de usarlo.</p>
+Paper.irl no responden por ninguna pérdida ni ningún daño que resulte de usarlo.</p>
 
 <h2>Contacto</h2>
 <p>¿Tienes preguntas, o algo que reportar que el juego no contempla? ${contact ? `Escribe a ${contact}` : 'Ponte en contacto con quien administra este juego'}.</p>

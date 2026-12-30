@@ -5,7 +5,7 @@ import UIKit
 import UserNotifications
 
 /**
- * Keeps a walk being drawn going while paper.irl is in the background: the phone locked, or another
+ * Keeps a walk being drawn going while Paper.irl is in the background: the phone locked, or another
  * app open. The game's page stops running there, so this records where the player goes, and sends it
  * to the game's server itself as it goes (every 10 seconds or so), which draws it at once: other
  * players see the walk as it happens. What can't be sent yet (no signal) is kept and sent later, or
@@ -447,7 +447,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         // (Without location updates iOS soon stops the app: this gives it the moment it takes to set
         // this one, and to take back the one for "closed", see `end`.)
         let time = BackgroundTime()
-        time.start("paper.irl drawing stopped")
+        time.start("Paper.irl drawing stopped")
         notify(Notices.stopped, reason: reason)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { time.finish() }
     }
@@ -533,7 +533,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
                 time.finish()
             }
         }
-        time.start("paper.irl trip upload") { task.cancel() }
+        time.start("Paper.irl trip upload") { task.cancel() }
         task.resume()
     }
 

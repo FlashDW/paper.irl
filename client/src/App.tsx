@@ -180,7 +180,7 @@ function leaderOf(scores: Record<Team, number> | undefined): Team | '' {
 }
 /** What the app drew while it was in the background (`more`: and the rest is being drawn in now). */
 const lockedWalkText = (w: Walk, more: boolean) =>
-  t('While paper.irl was in the background: {what}.', { what: drewText(w) }) + (more ? ` ${t('Drawing in the rest.')}` : '');
+  t('While Paper.irl was in the background: {what}.', { what: drewText(w) }) + (more ? ` ${t('Drawing in the rest.')}` : '');
 /** "1,284 pixels · 976 m · 1 loop" */
 const drewText = (w: Walk) => `${pixelsText(w.painted)} · ${howFar(w)}`;
 const teamText = (team: Team) => t('Team {team}', { team: t(TEAM_NAMES[team]) });
@@ -192,14 +192,14 @@ function awayText(seconds: number) {
   return t('{n} {n|hour|hours}', { n: Math.floor(minutes / 60) }) + (minutes % 60 ? ` ${minutesText(minutes % 60)}` : '');
 }
 const minutesText = (n: number) => t('{n} {n|minute|minutes}', { n });
-/** For a trip that was cut off: "Drawing stopped when paper.irl closed 3 minutes ago (120 pixels · 800 m so far). Carry on with this trip?" */
+/** For a trip that was cut off: "Drawing stopped when Paper.irl closed 3 minutes ago (120 pixels · 800 m so far). Carry on with this trip?" */
 function resumeText({ at, walk }: SavedTrip, stoppedFirst: boolean) {
   const time = awayText(Math.max(1, Math.round((Date.now() - at) / 1000)));
   const drew = `${pixelsText(walk.painted)} · ${distanceText(walk.meters)}`;
   const sofar = walk.painted || walk.meters ? ` (${t('{what} so far', { what: drew })})` : '';
   return stoppedFirst
     ? rich('<b>Drawing stopped</b> {time} ago{sofar}. Carry on with this trip?', { time, sofar })
-    : rich('<b>Drawing stopped</b> when paper.irl closed {time} ago{sofar}. Carry on with this trip?', { time, sofar });
+    : rich('<b>Drawing stopped</b> when Paper.irl closed {time} ago{sofar}. Carry on with this trip?', { time, sofar });
 }
 
 /** The update screen's details if this app is older than the server works with (ServerConfig.app), else null. */
@@ -311,7 +311,7 @@ export function App() {
     trail.current = t;
     setTrailVersion((v) => v + 1);
   };
-  /** Set when you come back to paper.irl after it was in the background while drawing. */
+  /** Set when you come back to Paper.irl after it was in the background while drawing. */
   const [paused, setPaused] = useState<{ id: number; seconds: number } | null>(null);
   /** Why the last move drew nothing (location too rough), while drawing. */
   const [note, setNote] = useState('');
@@ -541,7 +541,7 @@ export function App() {
     setSharing(true);
     try {
       const picture = drawingPicture({ rows: done.rows, team: done.team, username: me.username, walk });
-      if (await share({ title: t('My drawing on paper.irl'), image: picture.toDataURL('image/png').split(',')[1] })) setDone(null);
+      if (await share({ title: t('My drawing on Paper.irl'), image: picture.toDataURL('image/png').split(',')[1] })) setDone(null);
     } catch {
       say(t('Couldn’t open the share sheet. Try again.'), 'error');
     } finally {
@@ -1149,7 +1149,7 @@ export function App() {
     if (more || r.drawn.length) drainedAt.current = Date.now();
     const w = addSteps(NO_WALK, r.drawn);
     if (w.painted || w.meters) say(lockedWalkText(w, more), 'ok');
-    else if (more) say(t('Drawing in where you went while paper.irl was in the background.'), 'ok');
+    else if (more) say(t('Drawing in where you went while Paper.irl was in the background.'), 'ok');
   };
   useEffect(() => {
     if (!paused) return;
@@ -1717,7 +1717,7 @@ export function App() {
     return (
       <div className="fatal">
         <Logo size={28} />
-        <p>{t('This version of paper.irl is out of date.')}</p>
+        <p>{t('This version of Paper.irl is out of date.')}</p>
         <p className="small muted">{t('Update it from the App Store to keep playing. Your account and everything you’ve drawn stay as they are.')}</p>
         {outdated.storeUrl && (
           <a className="primary update-link" href={outdated.storeUrl} target="_blank" rel="noopener">
@@ -1732,7 +1732,7 @@ export function App() {
     return (
       <div className="fatal">
         <Logo size={28} />
-        <p>{t('Connecting to the paper.irl server…')}</p>
+        <p>{t('Connecting to the Paper.irl server…')}</p>
         <p className="small muted">
           {t('Check that you’re online. Trying again…')}
         </p>
@@ -1745,14 +1745,14 @@ export function App() {
       <div ref={mapEl} className="map" />
       {noMap && (
         <p className="no-map">
-          {isApp ? t('The map can’t be shown right now. Close paper.irl and open it again.') : t('This browser can’t show the map. Try another one, or a newer version of it.')}
+          {isApp ? t('The map can’t be shown right now. Close Paper.irl and open it again.') : t('This browser can’t show the map. Try another one, or a newer version of it.')}
         </p>
       )}
 
       <header className="topbar">
         <div className="brand">
           <Logo />
-          <span>paper.irl</span>
+          <span>Paper.irl</span>
         </div>
         <div className="top-actions">
           <button className="pill-btn board-btn" onClick={() => setPanel(boardOpen ? null : { kind: 'leaderboard' })} aria-label={t('Leaderboard')}>
@@ -2019,7 +2019,7 @@ export function App() {
                 <div key={paused.id} className="keep-open paused" role="alert">
                   <IconAlert />
                   <span>
-                    {rich('<b>Drawing paused</b> for {time} while paper.irl was in the background. Keep it open to draw your whole route.', {
+                    {rich('<b>Drawing paused</b> for {time} while Paper.irl was in the background. Keep it open to draw your whole route.', {
                       time: awayText(paused.seconds),
                     })}
                   </span>
@@ -2034,8 +2034,8 @@ export function App() {
                   {inBackground ? <IconWalk /> : <IconAlert />}
                   <span>
                     {inBackground
-                      ? rich('<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.')
-                      : rich('<b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
+                      ? rich('<b>Put your phone away</b> if you like: Paper.irl keeps drawing with the screen locked, until you tap Stop.')
+                      : rich('<b>Keep Paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
                   </span>
                 </div>
               ))}

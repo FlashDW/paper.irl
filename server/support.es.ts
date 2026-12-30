@@ -13,7 +13,7 @@ export function supportInSpanish({ contact, email, store, join }: SupportFacts):
     enlace para crear una contraseña nueva.`;
   const app = store
     ? `
-<p>paper.irl es una app gratis para iPhone: <a href="${store}">descárgala en el App Store</a>.</p>`
+<p>Paper.irl es una app gratis para iPhone: <a href="${store}">descárgala en el App Store</a>.</p>`
     : '';
   const page = join
     ? ` También tienes una página propia para
@@ -21,7 +21,7 @@ compartir: <strong>${join}</strong> y tu nombre de usuario.`
     : '';
   return {
     title: 'Ayuda',
-    about: 'Cómo se juega a paper.irl, y respuestas sobre tu ubicación, tu cuenta y los demás jugadores.',
+    about: 'Cómo se juega a Paper.irl, y respuestas sobre tu ubicación, tu cuenta y los demás jugadores.',
     body: `<h2>Cómo se juega</h2>
 <p>Estás en uno de los cuatro equipos. Toca <strong>Dibujar</strong> y camina, corre o viaja (si conduce otra
 persona): tu recorrido se dibuja en el mapa con el color de tu equipo. Vuelve a tu propio rastro para cerrar
@@ -30,11 +30,11 @@ mientras te mueves (ver más abajo).</p>${app}
 
 <h2>Dibujar con el teléfono bloqueado</h2>
 <p>El dibujo sigue cuando bloqueas el teléfono o cambias a otra app, hasta que tocas <strong>Detener</strong>.
-Mientras tanto, tu iPhone muestra que paper.irl está usando tu ubicación (una burbuja azul o una flecha en la
+Mientras tanto, tu iPhone muestra que Paper.irl está usando tu ubicación (una burbuja azul o una flecha en la
 parte de arriba de la pantalla). Tu rastro se dibuja sobre la marcha, más o menos cada 10 segundos, y los demás
-jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras paper.irl de
+jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras Paper.irl de
 nuevo; al volver a la app, la barra cuenta lo que dibujaste mientras tanto. Se detiene solo tras una hora sin
-moverte o tras 10 horas, y también si cierras paper.irl en el selector de apps. Desde la versión 1.3, una
+moverte o tras 10 horas, y también si cierras Paper.irl en el selector de apps. Desde la versión 1.3, una
 notificación te avisa cuando pasa: tiene su interruptor en tu perfil. Basta con permitir la ubicación
 <strong>Al usar la app</strong>.</p>
 
@@ -66,13 +66,13 @@ principio si tu iPhone tiene activada la opción Diferenciar sin color. En el si
 final de la clasificación.</p>
 
 <h2>Idioma</h2>
-<p>Desde la versión 1.4, paper.irl está en inglés y en español. Usa el idioma de tu iPhone, y puedes elegir otro
+<p>Desde la versión 1.4, Paper.irl está en inglés y en español. Usa el idioma de tu iPhone, y puedes elegir otro
 en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
 
 <h2>Mi ubicación no funciona</h2>
 <ul>
   <li>Configuración → Privacidad y seguridad → Localización: activada.</li>
-  <li>Configuración → Apps → paper.irl → Ubicación (en versiones anteriores de iOS, Configuración → paper.irl →
+  <li>Configuración → Apps → Paper.irl → Ubicación (en versiones anteriores de iOS, Configuración → Paper.irl →
     Ubicación): <strong>Al usar la app</strong>, con <strong>Ubicación precisa</strong> activada.</li>
   <li>Sal al aire libre o acércate a una ventana: en interiores, tu posición puede tener mucho error.</li>
 </ul>

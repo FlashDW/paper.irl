@@ -76,7 +76,7 @@ export const ES = {
   'Now get moving! You leave a green line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea verde.',
   'Now get moving! You leave a yellow line behind you.': '¡Ahora ponte en marcha! Vas dejando una línea amarilla.',
   'You can lock your phone: it keeps drawing.': 'Puedes bloquear el teléfono: sigue dibujando.',
-  'Keep paper.irl open, with the screen on.': 'Deja paper.irl abierta y la pantalla encendida.',
+  'Keep Paper.irl open, with the screen on.': 'Deja Paper.irl abierta y la pantalla encendida.',
   'Nice line! Now get back to where you started, and everything inside turns red.':
     '¡Buena línea! Ahora vuelve a donde empezaste y todo lo de dentro se pinta de rojo.',
   'Nice line! Now get back to where you started, and everything inside turns blue.':
@@ -129,15 +129,15 @@ export const ES = {
   '<b>Drawing</b> · Team {team}': '<b>Dibujando</b> · {team}',
   '{n}-day streak': 'Racha de {n} {n|día|días}',
   '{n}-day streak. Draw today to keep it going': 'Racha de {n} {n|día|días}. Dibuja hoy para no perderla',
-  '<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.':
-    '<b>Guarda el teléfono</b> si quieres: paper.irl sigue dibujando con la pantalla bloqueada hasta que toques Detener.',
-  '<b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.':
-    '<b>Deja paper.irl abierta</b> y la pantalla encendida. El dibujo se pausa si cambias de app o bloqueas el teléfono.',
-  '<b>Drawing paused</b> for {time} while paper.irl was in the background. Keep it open to draw your whole route.':
-    '<b>El dibujo se pausó</b> durante {time} mientras paper.irl estaba en segundo plano. Déjala abierta para dibujar todo tu recorrido.',
+  '<b>Put your phone away</b> if you like: Paper.irl keeps drawing with the screen locked, until you tap Stop.':
+    '<b>Guarda el teléfono</b> si quieres: Paper.irl sigue dibujando con la pantalla bloqueada hasta que toques Detener.',
+  '<b>Keep Paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.':
+    '<b>Deja Paper.irl abierta</b> y la pantalla encendida. El dibujo se pausa si cambias de app o bloqueas el teléfono.',
+  '<b>Drawing paused</b> for {time} while Paper.irl was in the background. Keep it open to draw your whole route.':
+    '<b>El dibujo se pausó</b> durante {time} mientras Paper.irl estaba en segundo plano. Déjala abierta para dibujar todo tu recorrido.',
   '<b>Drawing stopped</b> {time} ago{sofar}. Carry on with this trip?': '<b>El dibujo se detuvo</b> hace {time}{sofar}. ¿Continúas con este recorrido?',
-  '<b>Drawing stopped</b> when paper.irl closed {time} ago{sofar}. Carry on with this trip?':
-    '<b>El dibujo se detuvo</b> al cerrarse paper.irl hace {time}{sofar}. ¿Continúas con este recorrido?',
+  '<b>Drawing stopped</b> when Paper.irl closed {time} ago{sofar}. Carry on with this trip?':
+    '<b>El dibujo se detuvo</b> al cerrarse Paper.irl hace {time}{sofar}. ¿Continúas con este recorrido?',
   '{what} so far': '{what} hasta ahora',
   Resume: 'Continuar',
   'You drew {pixels}': 'Dibujaste {pixels}',
@@ -145,7 +145,7 @@ export const ES = {
   'You’re #{rank} around here': 'Estás en el puesto #{rank} por aquí',
   Share: 'Compartir',
   'Couldn’t open the share sheet. Try again.': 'No se pudo abrir el menú para compartir. Inténtalo de nuevo.',
-  'My drawing on paper.irl': 'Mi dibujo en paper.irl',
+  'My drawing on Paper.irl': 'Mi dibujo en Paper.irl',
   'of the real world, colored in for Team {team}': 'del mundo real, coloreados para el equipo {team}',
   '<b>Get a notification</b> when another team takes your land?': '<b>¿Quieres un aviso</b> cuando otro equipo te quite territorio?',
   '<b>Drawing stopped by itself.</b> Get a notification if that happens again?': '<b>El dibujo se detuvo solo.</b> ¿Quieres un aviso si vuelve a pasar?',
@@ -168,24 +168,24 @@ export const ES = {
   'Big loop closed! Filling in about {pixels}…': '¡Circuito enorme cerrado! Rellenando unos {pixels}…',
   'Your big loop is filled in: {pixels}!': '¡Tu circuito enorme ya está relleno: {pixels}!',
   'Your big loop is filled in. Everything inside was already your team’s.': 'Tu circuito enorme ya está relleno. Todo lo de dentro ya era de tu equipo.',
-  'Drawing in where you went while paper.irl was in the background.': 'Dibujando por donde fuiste mientras paper.irl estaba en segundo plano.',
-  'While paper.irl was in the background: {what}.': 'Mientras paper.irl estaba en segundo plano: {what}.',
+  'Drawing in where you went while Paper.irl was in the background.': 'Dibujando por donde fuiste mientras Paper.irl estaba en segundo plano.',
+  'While Paper.irl was in the background: {what}.': 'Mientras Paper.irl estaba en segundo plano: {what}.',
   'Drawing in the rest.': 'Dibujando el resto.',
   'Back online. Drawing the path you took while offline.': 'Volvió la conexión. Dibujando el recorrido que hiciste sin ella.',
-  'Drawing stopped: you hadn’t moved for an hour while paper.irl was in the background.':
-    'El dibujo se detuvo: llevabas una hora sin moverte con paper.irl en segundo plano.',
+  'Drawing stopped: you hadn’t moved for an hour while Paper.irl was in the background.':
+    'El dibujo se detuvo: llevabas una hora sin moverte con Paper.irl en segundo plano.',
   'Drawing stopped after 10 hours in the background.': 'El dibujo se detuvo tras 10 horas en segundo plano.',
-  'Drawing stopped while paper.irl was in the background.': 'El dibujo se detuvo mientras paper.irl estaba en segundo plano.',
-  'Drawing stopped: paper.irl can no longer use your location.': 'El dibujo se detuvo: paper.irl ya no puede usar tu ubicación.',
+  'Drawing stopped while Paper.irl was in the background.': 'El dibujo se detuvo mientras Paper.irl estaba en segundo plano.',
+  'Drawing stopped: Paper.irl can no longer use your location.': 'El dibujo se detuvo: Paper.irl ya no puede usar tu ubicación.',
 
   // The phone's notification when that happens (trip.ts).
   'Drawing stopped': 'El dibujo se detuvo',
-  'You haven’t moved for an hour. Open paper.irl to start again.': 'Llevas una hora sin moverte. Abre paper.irl para volver a dibujar.',
-  'It was on for 10 hours. Open paper.irl to start again.': 'Llevaba 10 horas activo. Abre paper.irl para volver a dibujar.',
-  'There was no signal for too long. Open paper.irl to start again.': 'No hubo señal durante demasiado tiempo. Abre paper.irl para volver a dibujar.',
-  'paper.irl can’t use your location any more. Open it to see how to allow it again.':
-    'paper.irl ya no puede usar tu ubicación. Ábrela para ver cómo permitirlo de nuevo.',
-  'paper.irl was closed. Open it to keep drawing.': 'paper.irl se cerró. Ábrela para seguir dibujando.',
+  'You haven’t moved for an hour. Open Paper.irl to start again.': 'Llevas una hora sin moverte. Abre Paper.irl para volver a dibujar.',
+  'It was on for 10 hours. Open Paper.irl to start again.': 'Llevaba 10 horas activo. Abre Paper.irl para volver a dibujar.',
+  'There was no signal for too long. Open Paper.irl to start again.': 'No hubo señal durante demasiado tiempo. Abre Paper.irl para volver a dibujar.',
+  'Paper.irl can’t use your location any more. Open it to see how to allow it again.':
+    'Paper.irl ya no puede usar tu ubicación. Ábrela para ver cómo permitirlo de nuevo.',
+  'Paper.irl was closed. Open it to keep drawing.': 'Paper.irl se cerró. Ábrela para seguir dibujando.',
 
   // Tapping the map.
   'Team {team} (your team)': 'Equipo {team} (tu equipo)',
@@ -211,16 +211,16 @@ export const ES = {
   'Location is on. Tap Start drawing to draw where you go.': 'La ubicación está activada. Toca Dibujar para dibujar por donde vayas.',
   'Reconnecting… try again in a moment.': 'Reconectando… Inténtalo de nuevo en un momento.',
   'No answer from the server. Try again.': 'El servidor no responde. Inténtalo de nuevo.',
-  'Can’t reach paper.irl. Check your internet connection and try again.':
-    'No se puede conectar con paper.irl. Revisa tu conexión a internet e inténtalo de nuevo.',
+  'Can’t reach Paper.irl. Check your internet connection and try again.':
+    'No se puede conectar con Paper.irl. Revisa tu conexión a internet e inténtalo de nuevo.',
   'Request failed ({status})': 'La solicitud falló ({status})',
-  'Connecting to the paper.irl server…': 'Conectando con el servidor de paper.irl…',
+  'Connecting to the Paper.irl server…': 'Conectando con el servidor de Paper.irl…',
   'Check that you’re online. Trying again…': 'Revisa tu conexión. Reintentando…',
-  'This version of paper.irl is out of date.': 'Esta versión de paper.irl ya es antigua.',
+  'This version of Paper.irl is out of date.': 'Esta versión de Paper.irl ya es antigua.',
   'Update it from the App Store to keep playing. Your account and everything you’ve drawn stay as they are.':
     'Actualízala en el App Store para seguir jugando. Tu cuenta y todo lo que dibujaste quedan igual.',
   'Open the App Store': 'Abrir el App Store',
-  'The map can’t be shown right now. Close paper.irl and open it again.': 'No se puede mostrar el mapa en este momento. Cierra paper.irl y vuelve a abrirla.',
+  'The map can’t be shown right now. Close Paper.irl and open it again.': 'No se puede mostrar el mapa en este momento. Cierra Paper.irl y vuelve a abrirla.',
   'This browser can’t show the map. Try another one, or a newer version of it.':
     'Este navegador no puede mostrar el mapa. Prueba con otro, o con una versión más nueva.',
   'Something went wrong. Your pixels are safe.': 'Algo salió mal. Tus píxeles están a salvo.',
@@ -229,25 +229,25 @@ export const ES = {
   // Location help.
   'Turn on location': 'Activa la ubicación',
   'Can’t find your location': 'No encontramos tu ubicación',
-  'paper.irl draws where you go, so it needs your location while it is open. It is only used to color the map: nobody can see which pixels are yours.':
-    'paper.irl dibuja por donde vas, así que necesita tu ubicación mientras está abierta. Solo se usa para colorear el mapa: nadie puede ver qué píxeles son tuyos.',
+  'Paper.irl draws where you go, so it needs your location while it is open. It is only used to color the map: nobody can see which pixels are yours.':
+    'Paper.irl dibuja por donde vas, así que necesita tu ubicación mientras está abierta. Solo se usa para colorear el mapa: nadie puede ver qué píxeles son tuyos.',
   'Your device couldn’t tell where you are. Location may be off for the whole device, or the signal is weak (it is quicker outdoors).':
     'Tu dispositivo no pudo saber dónde estás. Puede que la ubicación esté desactivada en todo el dispositivo, o que la señal sea débil (al aire libre es más rápido).',
   'Open the <b>{settings}</b> app, then <b>Privacy & Security</b> → <b>Location Services</b>, and make sure it is on.':
     'Abre la app <b>{settings}</b>, luego <b>Privacidad y seguridad</b> → <b>Localización</b>, y comprueba que esté activada.',
-  'Then <open>open paper.irl’s settings</open> → <b>Location</b>: choose <b>{whileUsing}</b>, and turn on <b>{precise}</b> (the map needs to know which street you are on).':
-    'Después <open>abre los ajustes de paper.irl</open> → <b>Ubicación</b>: elige <b>{whileUsing}</b> y activa <b>{precise}</b> (el mapa necesita saber en qué calle estás).',
+  'Then <open>open Paper.irl’s settings</open> → <b>Location</b>: choose <b>{whileUsing}</b>, and turn on <b>{precise}</b> (the map needs to know which street you are on).':
+    'Después <open>abre los ajustes de Paper.irl</open> → <b>Ubicación</b>: elige <b>{whileUsing}</b> y activa <b>{precise}</b> (el mapa necesita saber en qué calle estás).',
   'Come back here and tap <b>Try again</b>.': 'Vuelve aquí y toca <b>Reintentar</b>.',
   'Your location is too rough': 'Tu ubicación es muy imprecisa',
-  'Your iPhone only tells paper.irl roughly where you are. The map can’t know which street you’re on, so nothing is drawn.':
-    'Tu iPhone solo le dice a paper.irl más o menos dónde estás. El mapa no puede saber en qué calle, así que no se dibuja nada.',
-  '<open>Open paper.irl’s settings</open> → <b>Location</b>, and turn on <b>{precise}</b>.':
-    '<open>Abre los ajustes de paper.irl</open> → <b>Ubicación</b> y activa <b>{precise}</b>.',
+  'Your iPhone only tells Paper.irl roughly where you are. The map can’t know which street you’re on, so nothing is drawn.':
+    'Tu iPhone solo le dice a Paper.irl más o menos dónde estás. El mapa no puede saber en qué calle, así que no se dibuja nada.',
+  '<open>Open Paper.irl’s settings</open> → <b>Location</b>, and turn on <b>{precise}</b>.':
+    '<open>Abre los ajustes de Paper.irl</open> → <b>Ubicación</b> y activa <b>{precise}</b>.',
   'Is it on already? Then go outside: your iPhone finds you better there.': '¿Ya está activada? Entonces sal al aire libre: ahí tu iPhone te ubica mejor.',
   'Still too rough. Check the steps above, then try again.': 'Sigue siendo demasiado imprecisa. Revisa los pasos de arriba e inténtalo de nuevo.',
   'Looking for you…': 'Buscándote…',
-  'Still off. Check the steps above, then try again. Closing paper.irl and opening it again can help too.':
-    'Sigue sin funcionar. Revisa los pasos de arriba e inténtalo de nuevo. También puede ayudar cerrar paper.irl y volver a abrirla.',
+  'Still off. Check the steps above, then try again. Closing Paper.irl and opening it again can help too.':
+    'Sigue sin funcionar. Revisa los pasos de arriba e inténtalo de nuevo. También puede ayudar cerrar Paper.irl y volver a abrirla.',
 
   // The leaderboards.
   'Who holds the most pixels': 'Quién tiene más píxeles',
@@ -289,7 +289,7 @@ export const ES = {
   'No pixels here yet. Be the first.': 'Aquí todavía no hay píxeles. ¿Empiezas tú?',
   'Nobody has drawn here {when}. Be the first.': 'Nadie ha dibujado aquí {when}. ¿Empiezas tú?',
   'Blocked player': 'Cuenta bloqueada',
-  '{n} {n|player|players} on paper.irl': '{n} {n|jugador|jugadores} en paper.irl',
+  '{n} {n|player|players} on Paper.irl': '{n} {n|jugador|jugadores} en Paper.irl',
   '{n} {n|player|players} drew {when}': '{n} {n|jugador dibujó|jugadores dibujaron} {when}',
   '{n} {n|player|players} drew here': '{n} {n|jugador dibujó|jugadores dibujaron} aquí',
   '{n} {n|player|players} drew here {when}': '{n} {n|jugador dibujó|jugadores dibujaron} aquí {when}',
@@ -363,11 +363,11 @@ export const ES = {
   'You’re on {name}’s team now!': '¡Ya estás en el equipo de {name}!',
   'You’re on your friend’s team now!': '¡Ya estás en el equipo de quien te invitó!',
   '{name} joined your team!': '¡{name} entró en tu equipo!',
-  'Join my team on paper.irl': 'Entra en mi equipo en paper.irl',
-  'Join my team on paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.':
-    '¡Entra en mi equipo en paper.irl, el juego donde coloreas el mundo real moviéndote por él! Empieza con mi enlace y los dos ganamos {xp} XP.',
-  'Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.':
-    '¡Entra en mi equipo en paper.irl, el juego donde coloreas el mundo real moviéndote por él! Al empezar, toca “¿Alguien te invitó?” y escribe mi nombre de usuario ({name}): los dos ganamos {xp} XP.',
+  'Join my team on Paper.irl': 'Entra en mi equipo en Paper.irl',
+  'Join my team on Paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.':
+    '¡Entra en mi equipo en Paper.irl, el juego donde coloreas el mundo real moviéndote por él! Empieza con mi enlace y los dos ganamos {xp} XP.',
+  'Join my team on Paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.':
+    '¡Entra en mi equipo en Paper.irl, el juego donde coloreas el mundo real moviéndote por él! Al empezar, toca “¿Alguien te invitó?” y escribe mi nombre de usuario ({name}): los dos ganamos {xp} XP.',
 
   // Your account.
   'Change username': 'Cambiar nombre de usuario',
@@ -450,12 +450,12 @@ export const ES = {
   'Your streak is about to end': 'Tu racha está por terminar',
   'A reminder in the evening if you haven’t drawn that day.': 'Un recordatorio al final del día si todavía no has dibujado.',
   'Drawing stops by itself': 'El dibujo se detiene solo',
-  'If you haven’t moved for an hour with your phone locked, for example, or paper.irl was closed while you were drawing.':
-    'Por ejemplo, si llevas una hora sin moverte con el teléfono bloqueado, o si paper.irl se cerró mientras dibujabas.',
+  'If you haven’t moved for an hour with your phone locked, for example, or Paper.irl was closed while you were drawing.':
+    'Por ejemplo, si llevas una hora sin moverte con el teléfono bloqueado, o si Paper.irl se cerró mientras dibujabas.',
   'A new account is made': 'Alguien crea una cuenta',
   'With their username, right away, day or night. Only you have this switch.': 'Con su nombre de usuario, al momento, de día o de noche. Solo tú tienes este interruptor.',
-  'Your iPhone doesn’t let paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.':
-    'Tu iPhone no deja que paper.irl envíe notificaciones. <open>Abre sus ajustes</open>, toca <b>Notificaciones</b> y permítelas.',
+  'Your iPhone doesn’t let Paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.':
+    'Tu iPhone no deja que Paper.irl envíe notificaciones. <open>Abre sus ajustes</open>, toca <b>Notificaciones</b> y permítelas.',
   'Couldn’t change your notifications. Check your connection and try again.': 'No se pudieron cambiar tus notificaciones. Revisa tu conexión e inténtalo de nuevo.',
   'Send a test notification': 'Enviar una notificación de prueba',
   'Lock your phone now: the test comes in about 5 seconds.': 'Bloquea el teléfono ahora: la prueba llega en unos 5 segundos.',
@@ -534,7 +534,7 @@ export const ES = {
     'Tu navegador bloqueó la ventana de Apple. Permite las ventanas emergentes de este sitio e inténtalo de nuevo.',
 
   // How to play.
-  'Welcome to paper.irl': 'Te damos la bienvenida a paper.irl',
+  'Welcome to Paper.irl': 'Te damos la bienvenida a Paper.irl',
   'You’re on Team {team}': 'Estás en el equipo {team}',
   '{friend} invited you, so you’re on the same team.': 'Te invitó {friend}, así que están en el mismo equipo.',
   '{team} is racing {others} to color the real world, one pixel at a time. Here’s how to play: it takes about 30 seconds.':
@@ -577,10 +577,10 @@ export const ES = {
   'You’re watching the live map': 'Este es el mapa en vivo',
   'Four teams are coloring in the real world. Zoom in on a glowing spot to see what’s been drawn, and get the app to draw too.':
     'Cuatro equipos están coloreando el mundo real. Acércate a un punto brillante para ver lo que hay dibujado, y descarga la app para dibujar también.',
-  'Get paper.irl on your iPhone': 'Descarga paper.irl en tu iPhone',
+  'Get Paper.irl on your iPhone': 'Descarga Paper.irl en tu iPhone',
   'Point your iPhone’s camera at this code to open it in the App Store. It’s free.':
     'Apunta la cámara de tu iPhone a este código para abrirla en el App Store. Es gratis.',
   'A code to scan, for the App Store': 'Un código para escanear que lleva al App Store',
   'See it on the App Store': 'Ver en el App Store',
-  'You play by going places, so paper.irl is an app for iPhone only for now.': 'Se juega yendo de un lugar a otro, así que por ahora paper.irl es solo una app para iPhone.',
+  'You play by going places, so Paper.irl is an app for iPhone only for now.': 'Se juega yendo de un lugar a otro, así que por ahora Paper.irl es solo una app para iPhone.',
 } as const satisfies Catalog;

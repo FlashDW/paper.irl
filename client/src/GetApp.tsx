@@ -41,14 +41,14 @@ export function GetApp({ storeUrl, onClose }: { storeUrl: string; onClose: () =>
         </button>
         <Logo size={44} />
         <h2 className="modal-title" id="get-app-title">
-          {t('Get paper.irl on your iPhone')}
+          {t('Get Paper.irl on your iPhone')}
         </h2>
         <p className="lead">{t('Point your iPhone’s camera at this code to open it in the App Store. It’s free.')}</p>
         <img src="/get-the-app.svg" alt={t('A code to scan, for the App Store')} width={196} height={196} />
         <a className="link" href={everyStore(storeUrl)} target="_blank" rel="noopener">
           {t('See it on the App Store')}
         </a>
-        <p className="small muted">{t('You play by going places, so paper.irl is an app for iPhone only for now.')}</p>
+        <p className="small muted">{t('You play by going places, so Paper.irl is an app for iPhone only for now.')}</p>
       </div>
     </div>
   );

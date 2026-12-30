@@ -22,7 +22,7 @@ const news = (more: Partial<News> = {}): News => ({
   id: 'version-9',
   to: 'everyone',
   until: '2027-01-10',
-  subject: 'paper.irl 9 is out',
+  subject: 'Paper.irl 9 is out',
   preview: 'Bigger & faster.',
   title: 'What’s new in 9',
   intro: 'a new version is on the App Store.',
@@ -33,7 +33,7 @@ const news = (more: Partial<News> = {}): News => ({
     ],
     'See you outside!',
   ],
-  button: { text: 'Update paper.irl', url: 'https://apps.apple.com/app/id1' },
+  button: { text: 'Update Paper.irl', url: 'https://apps.apple.com/app/id1' },
   ...more,
 });
 /** The addresses of the pictures in an email. */
@@ -94,7 +94,7 @@ test('everyone with a confirmed email gets the news, once', async () => {
   assert.deepEqual(logs, ['[news] version-9: sending it to 2 players', '[news] version-9: done, sent to 2 players']);
 
   const stop = visible(sam.text).match(/https:\/\/example\.com\/stop-emails\/[\w-]{32}$/)![0];
-  assert.equal(sam.subject, 'paper.irl 9 is out');
+  assert.equal(sam.subject, 'Paper.irl 9 is out');
   assert.equal(
     visible(sam.text),
     `What’s new in 9
@@ -106,11 +106,11 @@ Hi sam.park, a new version is on the App Store.
 
 See you outside!
 
-Update paper.irl: https://apps.apple.com/app/id1
+Update Paper.irl: https://apps.apple.com/app/id1
 
-— paper.irl
+— Paper.irl
 
-You get news about paper.irl because this address is on your account, sam.park.
+You get news about Paper.irl because this address is on your account, sam.park.
 Stop these emails: ${stop}`,
   );
   assert.ok(sam.html.includes('href="https://apps.apple.com/app/id1"') && sam.html.includes(`href="${stop}"`));
@@ -143,9 +143,9 @@ test('the email looks like the app, and says everything without its pictures too
   const words = (html: string) => html.replace(/^[^]*<body[^>]*>/, '').replace(/<!--[^]*?-->|(?:&#847;&zwnj;&nbsp;)+/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.equal(
     words(full),
-    'Bigger &#38; faster. paper.irl M What’s new in 9 Hi maple_fox, a new version is on the App Store. ' +
-      'Draw &#60;faster&#62; Twice as fast. Bigger loops As big as you like. See you outside! Update paper.irl It may be there already. ' +
-      'The first one. You get news about paper.irl because this address is on your account, maple_fox. Stop these emails',
+    'Bigger &#38; faster. Paper.irl M What’s new in 9 Hi maple_fox, a new version is on the App Store. ' +
+      'Draw &#60;faster&#62; Twice as fast. Bigger loops As big as you like. See you outside! Update Paper.irl It may be there already. ' +
+      'The first one. You get news about Paper.irl because this address is on your account, maple_fox. Stop these emails',
   );
   // Their own square is the color of their team, as in the app.
   assert.match(full, /background:#e53935;[^"]*color:#fff">M</);
@@ -292,7 +292,7 @@ test('the link in the email stops it, only when its button is used', async () =>
       body: JSON.stringify({ username, password: 'secret123', email: `${username}@example.com` }),
     });
     assert.equal(r.status, 200);
-    assert.deepEqual(mails.map((m) => m.subject), ['Confirm your email for paper.irl']);
+    assert.deepEqual(mails.map((m) => m.subject), ['Confirm your email for Paper.irl']);
     return mails[0];
   };
   const app = createApp(opts);
@@ -345,7 +345,7 @@ test('the link in the email stops it, only when its button is used', async () =>
     // Other emails still come.
     const forgot = await fetch(`${url}/api/password/forgot`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"login":"Ann"}' });
     assert.equal(forgot.status, 200);
-    assert.equal(mails.at(-1)!.subject, 'Reset your paper.irl password');
+    assert.equal(mails.at(-1)!.subject, 'Reset your Paper.irl password');
 
     // A link that isn't anyone's.
     for (const init of [{}, { method: 'POST' }]) {
@@ -381,12 +381,12 @@ test('Resend gets the email’s own headers and its key, and says why it takes n
   let asked: RequestInit = {};
   let answer = new Response('{"id":"1"}');
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => ((asked = init), answer));
-  const send = resendMailer('re_key', 'paper.irl <hello@example.com>');
+  const send = resendMailer('re_key', 'Paper.irl <hello@example.com>');
   const mail = { to: 'ann@example.com', subject: 'Hi', text: 'Hi', html: '<p>Hi</p>' };
   await send({ ...mail, headers: { 'List-Unsubscribe': '<https://example.com/x>' }, key: 'news/1' });
   assert.equal((asked.headers as Record<string, string>)['idempotency-key'], 'news/1');
   assert.deepEqual(JSON.parse(asked.body as string), {
-    from: 'paper.irl <hello@example.com>',
+    from: 'Paper.irl <hello@example.com>',
     ...mail,
     to: ['ann@example.com'],
     headers: { 'List-Unsubscribe': '<https://example.com/x>' },

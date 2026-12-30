@@ -26,7 +26,7 @@ export function TeamScreen({ team, children }: { team: Team; children: ReactNode
         <div className="tour-badge" aria-hidden>
           {colorBlind ? <TeamShape team={team} big /> : <span />}
         </div>
-        <p className="tour-kicker">{t('Welcome to paper.irl')}</p>
+        <p className="tour-kicker">{t('Welcome to Paper.irl')}</p>
         <h1 id="tour-title">{t('You’re on Team {team}', { team: t(TEAM_NAMES[team]) })}</h1>
         {children}
       </div>

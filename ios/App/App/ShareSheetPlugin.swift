@@ -17,7 +17,7 @@ public class ShareSheetPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Shares `image` (a PNG, in base64) or `text`, which the sheet calls `title`. Once they are done with
     /// the sheet, it answers whether it was `shared` (sent, copied or saved).
     @objc func share(_ call: CAPPluginCall) {
-        let title = call.getString("title") ?? "paper.irl"
+        let title = call.getString("title") ?? "Paper.irl"
         let picture = call.getString("image").flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
         let content: Any
         if let picture {

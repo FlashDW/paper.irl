@@ -7,7 +7,7 @@ const DB_FILE = 'paperirl.db';
 
 /**
  * Where the database was kept in the project folder: on Windows before it moved out of it, and
- * elsewhere until the game was renamed from Colorland to paper.irl.
+ * elsewhere until the game was renamed from Colorland to Paper.irl.
  */
 export const LEGACY_DB_PATH = join('data', 'colorland.db');
 

@@ -26,14 +26,14 @@ const inviteLink = (username: string, config: ServerConfig | null) =>
 export const inviteText = (username: string, config: ServerConfig | null) =>
   `${
     config?.site
-      ? t('Join my team on paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.', { xp: FRIEND_XP })
-      : t('Join my team on paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })
+      ? t('Join my team on Paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.', { xp: FRIEND_XP })
+      : t('Join my team on Paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })
   }\n` +
   inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
 export const invite = (username: string, config: ServerConfig | null) =>
-  share({ title: t('Join my team on paper.irl'), text: inviteText(username, config) });
+  share({ title: t('Join my team on Paper.irl'), text: inviteText(username, config) });
 
 /** The card that offers it after drawing: until they have sent an invitation from it, or closed it. */
 const OFFER_KEY = 'paperirl.invite';

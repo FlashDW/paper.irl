@@ -154,7 +154,7 @@ export function newsMail(news: News, to: Reader, site: string, stop: string): Ma
   };
   const name = unlinked(to.username);
   const hello = t('Hi {name}, {news}', { name, news: n.intro });
-  const small = `${n.note ? `${n.note} ` : ''}${t('You get news about paper.irl because this address is on your account, {name}.', { name })}`;
+  const small = `${n.note ? `${n.note} ` : ''}${t('You get news about Paper.irl because this address is on your account, {name}.', { name })}`;
   const link = { text: t('Stop these emails'), url: inLang(stop, lang) };
   return {
     to: to.email,
@@ -165,7 +165,7 @@ export function newsMail(news: News, to: Reader, site: string, stop: string): Ma
       ...n.body.map((part) => (typeof part === 'string' ? part : part.map((c) => `• ${c.title}: ${c.text}`).join('\n'))),
       n.button && `${n.button.text}: ${n.button.url}`,
       n.after,
-      '— paper.irl',
+      '— Paper.irl',
       `${small}\n${link.text}: ${link.url}`,
     ]
       .filter(Boolean)

@@ -59,7 +59,7 @@ export function invitePage({ from, teams, ...site }: Site & { from: PlayerStats;
 ${pageHead({
   ...site,
   title: t('{name} wants you on Team {team}', { name: from.username, team }),
-  about: t('Join {name} on paper.irl, the game where you color in the real world by moving around it. You both get {xp} XP.', { name: from.username, xp: FRIEND_XP }),
+  about: t('Join {name} on Paper.irl, the game where you color in the real world by moving around it. You both get {xp} XP.', { name: from.username, xp: FRIEND_XP }),
   path,
   picture: `/invite-${from.team}`,
   pictureAlt: t('Join me on Team {team}: a map with a loop filling in with its color.', { team }),

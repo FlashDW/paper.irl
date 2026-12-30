@@ -145,7 +145,7 @@ export function Onboarding({
         </button>
         <div className="brand big">
           <Logo size={28} />
-          <span>paper.irl</span>
+          <span>Paper.irl</span>
         </div>
 
         {(view === 'create' || view === 'login') && (

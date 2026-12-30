@@ -46,11 +46,11 @@ export const NEWS: readonly News[] = [
     id: 'version-1.3',
     to: 'everyone',
     until: '2027-01-10',
-    subject: 'paper.irl 1.3 is out',
+    subject: 'Paper.irl 1.3 is out',
     preview: 'Change your username, see everyone’s level, and invite friends with a page of your own.',
     picture: { file: '1.3.jpg', shows: 'A map where “1.3” has just been drawn in the teams’ colors.' },
     title: 'What’s new in 1.3',
-    intro: 'there’s a new version of paper.irl on the App Store.',
+    intro: 'there’s a new version of Paper.irl on the App Store.',
     body: [
       [
         { square: 'name', title: 'Change your username', text: 'In your profile, up to twice a day.' },
@@ -60,7 +60,7 @@ export const NEWS: readonly News[] = [
         { square: 'friends', title: 'Your own invite page', text: 'Invite friends with a page in your team’s color.' },
       ],
     ],
-    button: { text: 'Update paper.irl', url: 'https://apps.apple.com/app/paper-irl/id6850892519' },
+    button: { text: 'Update Paper.irl', url: 'https://apps.apple.com/app/paper-irl/id6850892519' },
     after: 'Your iPhone may have updated it already.',
     note: 'This is the first email like this.',
   },

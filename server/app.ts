@@ -123,7 +123,7 @@ export interface AppOptions {
   prepareBorders?: { everyMs: number; firstAfterMs?: number; pauseMs?: number };
   /**
    * The built game, for web browsers: to play, or with `viewOnly` just the live map to look at (see
-   * site.ts). Without it, the address says that paper.irl is an iPhone app (pages.ts).
+   * site.ts). Without it, the address says that Paper.irl is an iPhone app (pages.ts).
    */
   staticDir?: string;
   viewOnly?: boolean;
@@ -1348,7 +1348,7 @@ export function createApp(opts: AppOptions) {
     const other =
       store.playerByLogin(id.provider, id.subject) ?? (id.email && store.unsaved(player.id) ? store.playerByEmail(id.email) : undefined);
     if (other && other.id !== player.id) {
-      const error = say(req)('That {provider} account already opens another paper.irl account.', { provider: id.provider === 'google' ? 'Google' : 'Apple' });
+      const error = say(req)('That {provider} account already opens another Paper.irl account.', { provider: id.provider === 'google' ? 'Google' : 'Apple' });
       return res.status(409).json({ error, opens: { username: other.username, team: other.team } satisfies OtherAccount });
     }
     store.addLogin(id.provider, id.subject, player.id);
@@ -1778,7 +1778,7 @@ export function createApp(opts: AppOptions) {
     app.use(express.static(dir, { index: false, maxAge: 0 }));
     app.get(/^\/(?!api\/|tiles\/|socket\.io\/).*/, (_req, res) => {
       const html = builtPage();
-      if (!html) return res.status(503).type('text').send('paper.irl has not been built yet. Run: npm run build');
+      if (!html) return res.status(503).type('text').send('Paper.irl has not been built yet. Run: npm run build');
       sendPage(res, html);
     });
   } else {

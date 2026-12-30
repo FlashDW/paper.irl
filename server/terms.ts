@@ -20,8 +20,8 @@ export function termsPage({ contact, ...site }: Site & { contact?: string }): st
 function terms(contact?: string): Article {
   return {
     title: 'Terms of use',
-    about: 'The rules of paper.irl: staying safe, playing fair, and being kind.',
-    body: `<p>paper.irl is a game played outdoors: you color the map for your team by walking, running or
+    about: 'The rules of Paper.irl: staying safe, playing fair, and being kind.',
+    body: `<p>Paper.irl is a game played outdoors: you color the map for your team by walking, running or
 riding with the game open. By playing you agree to these rules. If you don't, please don't play.</p>
 
 <h2>Stay safe</h2>
@@ -59,10 +59,10 @@ profile. Accounts may be removed if the game closes down. What the game keeps ab
 <a href="/privacy">privacy policy</a>.</p>
 
 <h2>The game</h2>
-<p>paper.irl is free, and provided as it is, without any promise that it will always be available,
+<p>Paper.irl is free, and provided as it is, without any promise that it will always be available,
 free of mistakes, or that what you've drawn will stay on the map: other players can take it, and
 the map may be cleared, for example after testing. To the extent the law allows, the people who
-run paper.irl are not liable for any loss or harm from using it.</p>
+run Paper.irl are not liable for any loss or harm from using it.</p>
 
 <h2>Contact</h2>
 <p>Questions, or something to report that the game doesn't cover? ${contact ? `Email ${contact}` : 'Contact the person who runs this game'}.</p>

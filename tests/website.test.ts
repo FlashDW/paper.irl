@@ -101,13 +101,13 @@ test('the address is the game as something to look at', async () => {
 
 test('links to it show what it is', async () => {
   const { title, canonical, meta } = about((await page('/')).text);
-  assert.equal(title, 'paper.irl: color in the real world');
+  assert.equal(title, 'Paper.irl: color in the real world');
   assert.equal(meta('og:title'), title);
   assert.match(meta('description')!, /^Four teams are coloring in the real world\./);
   assert.equal(meta('og:description'), meta('description'));
   assert.equal(canonical, 'https://paperirl.test/');
   assert.equal(meta('og:url'), canonical);
-  assert.equal(meta('og:site_name'), 'paper.irl');
+  assert.equal(meta('og:site_name'), 'Paper.irl');
   assert.equal(meta('twitter:card'), 'summary_large_image');
   assert.equal(meta('apple-itunes-app'), undefined, 'the map keeps the whole screen');
   assert.equal(meta('robots'), undefined);
@@ -115,7 +115,7 @@ test('links to it show what it is', async () => {
   // The other pages have their own, and the same picture.
   for (const [path, name] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of use'], ['/support', 'Help']]) {
     const p = about((await page(path)).text);
-    assert.equal(p.title, `${name} · paper.irl`);
+    assert.equal(p.title, `${name} · Paper.irl`);
     assert.equal(p.canonical, `https://paperirl.test${path}`);
     assert.equal(p.meta('og:image'), meta('og:image'));
     assert.notEqual(p.meta('description'), meta('description'));
@@ -207,7 +207,7 @@ test('links to share: the App Store everywhere, and names at the end of a link',
     for (const text of [joinLink(at, name), `Join my team! ${joinLink(at, name)}`, `${joinLink(at, name)}?x=1`, `${joinLink(at, name)}\n`]) assert.equal(inviterIn(text), name, text);
     assert.equal(inviterIn(name), name);
   }
-  assert.equal(inviterIn('Join my team on paper.irl, the game'), 'Join my team on paper.ir', 'cut where the field ends');
+  assert.equal(inviterIn('Join my team on Paper.irl, the game'), 'Join my team on Paper.ir', 'cut where the field ends');
   assert.equal(inviterIn(`${at}/join/%E0%A4%A`), '%E0%A4%A');
   // What the app was opened with, or pasted: only an invitation counts.
   assert.equal(invitationIn(joinLink(at, 'sam.')), 'sam.');
@@ -254,7 +254,7 @@ test('the app is told where invitations lead, and gets a code for the App Store'
   await elsewhere({ publicUrl: undefined, appStoreUrl: undefined }, async (from) => {
     assert.equal(((await (await fetch(`${from}/api/config`)).json()) as any).site, null);
     const { meta, canonical, title } = about((await page('/', from)).text);
-    assert.equal(title, 'paper.irl: color in the real world');
+    assert.equal(title, 'Paper.irl: color in the real world');
     assert.deepEqual([canonical, meta('og:url'), meta('og:image'), meta('apple-itunes-app')], [undefined, undefined, undefined, undefined]);
     assert.equal((await page('/get-the-app.svg', from)).status, 404);
     await fetch(`${from}/api/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"username":"Solo","password":"secret123"}' });
@@ -278,14 +278,14 @@ test('the privacy policy, terms and help: with a way home, and how to get in tou
   assert.match((await page('/privacy')).text, /<h2>The website<\/h2>/);
 });
 
-test('without the live map, the address says paper.irl is an iPhone app', async () => {
+test('without the live map, the address says Paper.irl is an iPhone app', async () => {
   await elsewhere({ staticDir: undefined }, async (from) => {
     const home = await page('/', from);
     assert.equal(home.status, 200);
-    assert.match(home.text, /paper\.irl is an iPhone app/);
+    assert.match(home.text, /Paper\.irl is an iPhone app/);
     assert.match(home.text, /href="https:\/\/apps\.apple\.com\/app\/paper-irl\/id6850892519">Get it on the App Store/);
     assert.doesNotMatch(home.text, /<script|id="root"/);
-    assert.equal(about(home.text).meta('og:title'), 'paper.irl: color in the real world');
+    assert.equal(about(home.text).meta('og:title'), 'Paper.irl: color in the real world');
     for (const path of ['/index.html', '/assets/index-abc.js', '/play']) assert.equal((await page(path, from)).status, 404, path);
     assert.equal((await page('/api/config', from)).status, 200, 'the app plays on');
   });
@@ -293,7 +293,7 @@ test('without the live map, the address says paper.irl is an iPhone app', async 
     assert.match((await page('/', from)).text, /href="https:\/\/apps\.apple\.com\/app\/id123\?a=1&#38;b=&#34;2">Get it on the App Store/);
   });
   // The same while it isn't built.
-  await elsewhere({ staticDir: join(dir, 'not-built') }, async (from) => assert.match((await page('/', from)).text, /paper\.irl is an iPhone app/));
+  await elsewhere({ staticDir: join(dir, 'not-built') }, async (from) => assert.match((await page('/', from)).text, /Paper\.irl is an iPhone app/));
 });
 
 test("the owner's password reset link opens a page that saves the new password, and logs in nobody there", async () => {
@@ -348,7 +348,7 @@ test('what browsers get: the live map on the live server, the game itself in dev
 
 test('the built game is where the website changes it', () => {
   assert.match(INDEX, /<head>/);
-  assert.match(INDEX, /<!--site-->[^]*<title>paper\.irl<\/title>[^]*<!--\/site-->/);
+  assert.match(INDEX, /<!--site-->[^]*<title>Paper\.irl<\/title>[^]*<!--\/site-->/);
   assert.match(INDEX, /<noscript>[^]*<\/noscript>/);
   assert.ok(existsSync(new URL('../site/preview.jpg', import.meta.url)));
 });

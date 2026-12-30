@@ -14,7 +14,7 @@ import { inLang, type Words } from './lang.js';
 /** Its icons, and the pictures links to it show (made by scripts/link-pictures.mjs), each at its own name: /favicon.ico. */
 export const SITE_FILES = fileURLToPath(new URL('../site/', import.meta.url));
 /** Goes up when the pictures change, so apps that show links don't go on using the old ones. */
-export const PICTURES_VERSION = 1;
+export const PICTURES_VERSION = 2;
 
 /** What every page is told. */
 export interface Site {
@@ -43,7 +43,7 @@ export interface PageInfo extends Site {
   banner?: boolean;
 }
 
-export const siteTitle = (t: Words) => t('paper.irl: color in the real world');
+export const siteTitle = (t: Words) => t('Paper.irl: color in the real world');
 const game = (t: Words) => t('Four teams are coloring in the real world. Walk, run, or ride to draw your color, and close a loop to fill it in.');
 export const siteAbout = (t: Words) => `${game(t)} ${t('See the live map, and get the iPhone app to play.')}`;
 /** The same, where there is no map to see. */
@@ -78,7 +78,7 @@ export function pageHead(p: PageInfo): string {
     meta('name', 'description', p.about),
     p.unlisted ? meta('name', 'robots', 'noindex') : '',
     ...(url && !p.unlisted ? [`<link rel="canonical" href="${url}">`, ...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${at(l)}">`)] : []),
-    meta('property', 'og:site_name', 'paper.irl'),
+    meta('property', 'og:site_name', 'Paper.irl'),
     meta('property', 'og:type', 'website'),
     meta('property', 'og:title', p.title),
     meta('property', 'og:description', p.about),
@@ -115,7 +115,7 @@ export function viewPage(html: string, site: Site): string {
   const about = siteAbout(t);
   const store = site.appStoreUrl ? `<p><a href="${esc(everyStore(site.appStoreUrl))}">${t('Get it on the App Store')}</a></p>` : '';
   const words = `<noscript><div style="max-width:28em;margin:12vh auto;padding:0 24px;line-height:1.5">
-<h1>paper.irl</h1>
+<h1>Paper.irl</h1>
 <p>${about}</p>
 ${store}
 <p>${t('The map needs JavaScript.')} ${pageLinks(site, '/')}</p>

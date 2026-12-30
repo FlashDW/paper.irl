@@ -229,24 +229,24 @@ export function afterRecorded(held: Fix[], last: Fix | null, r: Recorded): { hel
 
 /** What to tell the player when recording stopped by itself. */
 export const STOPPED_TEXT: Record<StopReason, PlainKey> = {
-  still: 'Drawing stopped: you hadn’t moved for an hour while paper.irl was in the background.',
+  still: 'Drawing stopped: you hadn’t moved for an hour while Paper.irl was in the background.',
   time: 'Drawing stopped after 10 hours in the background.',
-  full: 'Drawing stopped while paper.irl was in the background.',
-  denied: 'Drawing stopped: paper.irl can no longer use your location.',
+  full: 'Drawing stopped while Paper.irl was in the background.',
+  denied: 'Drawing stopped: Paper.irl can no longer use your location.',
 };
 
 /**
- * The phone's notification when that happens, for each reason, and for paper.irl having been closed
+ * The phone's notification when that happens, for each reason, and for Paper.irl having been closed
  * while drawing (by the player, or by the iPhone). The app shows it: see backgroundTrip.ts.
  */
 export const STOPPED_NOTICE: { title: PlainKey; texts: Record<StopReason | 'closed', PlainKey> } = {
   title: 'Drawing stopped',
   texts: {
-    still: 'You haven’t moved for an hour. Open paper.irl to start again.',
-    time: 'It was on for 10 hours. Open paper.irl to start again.',
-    full: 'There was no signal for too long. Open paper.irl to start again.',
-    denied: 'paper.irl can’t use your location any more. Open it to see how to allow it again.',
-    closed: 'paper.irl was closed. Open it to keep drawing.',
+    still: 'You haven’t moved for an hour. Open Paper.irl to start again.',
+    time: 'It was on for 10 hours. Open Paper.irl to start again.',
+    full: 'There was no signal for too long. Open Paper.irl to start again.',
+    denied: 'Paper.irl can’t use your location any more. Open it to see how to allow it again.',
+    closed: 'Paper.irl was closed. Open it to keep drawing.',
   },
 };
 

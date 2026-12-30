@@ -200,7 +200,7 @@ export function LeaderboardPanel({
     : scope === 'world'
       ? when
         ? t('{n} {n|player|players} drew {when}', { n, when })
-        : t('{n} {n|player|players} on paper.irl', { n })
+        : t('{n} {n|player|players} on Paper.irl', { n })
       : when
         ? t('{n} {n|player|players} drew here {when}', { n, when })
         : t('{n} {n|player|players} drew here', { n });
@@ -574,7 +574,7 @@ const NOTICE_TEXT: Record<NoticeKind, { when: PlainKey; what: PlainKey }> = {
   },
   stopped: {
     when: 'Drawing stops by itself',
-    what: 'If you haven’t moved for an hour with your phone locked, for example, or paper.irl was closed while you were drawing.',
+    what: 'If you haven’t moved for an hour with your phone locked, for example, or Paper.irl was closed while you were drawing.',
   },
   joined: {
     when: 'A new account is made',
@@ -625,7 +625,7 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
       {error && <p className="small error" role="alert">{error}</p>}
       {alerts.kinds.some((k) => alerts.state(k) === 'blocked') && (
         <p className="small notice" role="status">
-          {rich('Your iPhone doesn’t let paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
+          {rich('Your iPhone doesn’t let Paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
             open: (words) => <a className="link inline" href="app-settings:">{words}</a>,
           })}
         </p>

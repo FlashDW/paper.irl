@@ -2,7 +2,7 @@ import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
 
 /**
  * Disconnecting players from Apple. Apple asks apps with Sign in with Apple to end the connection
- * themselves when a player deletes their account (or stops using Apple to log in), so paper.irl no
+ * themselves when a player deletes their account (or stops using Apple to log in), so Paper.irl no
  * longer shows as connected in their Apple Account. For that, the iPhone app sends the one-time code
  * Apple gives with a sign-in, the server trades it for a token (`exchange`), keeps that with the
  * account, and hands it back to Apple when the time comes (`revoke`).

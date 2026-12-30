@@ -418,8 +418,8 @@ function StepContent({
               </span>
               <span>
                 {canDrawInBackground
-                  ? rich('<b>Put your phone away</b> if you like: paper.irl keeps drawing with the screen locked, until you tap Stop.')
-                  : rich('<b>Keep paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
+                  ? rich('<b>Put your phone away</b> if you like: Paper.irl keeps drawing with the screen locked, until you tap Stop.')
+                  : rich('<b>Keep Paper.irl open</b> with the screen on. Drawing pauses if you switch apps or lock your phone.')}
               </span>
             </li>
             <li>

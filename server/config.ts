@@ -12,7 +12,7 @@ const isProd = env.NODE_ENV === 'production';
  * What a web browser gets at the server's address (WEBSITE):
  * - 'view': the live map, to look at. Playing takes the iPhone app. What the live server does.
  * - 'on': the game, to play in the browser. In development, to try changes out.
- * - 'off': no map, just a page that says paper.irl is an iPhone app.
+ * - 'off': no map, just a page that says Paper.irl is an iPhone app.
  */
 export type Website = 'view' | 'on' | 'off';
 export function websiteFrom(setting: string | undefined, live: boolean): Website {
@@ -89,7 +89,7 @@ export const config = {
   publicUrl: env.PUBLIC_URL?.trim().replace(/\/+$/, '') || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : undefined),
   /**
    * Email (confirming addresses, password resets) through Resend: its API key and the sender, e.g.
-   * "paper.irl <hello@yourdomain.com>" (a domain verified in Resend).
+   * "Paper.irl <hello@yourdomain.com>" (a domain verified in Resend).
    */
   resendApiKey: env.RESEND_API_KEY?.trim() || undefined,
   mailFrom: env.MAIL_FROM?.trim() || undefined,

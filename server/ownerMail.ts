@@ -214,7 +214,7 @@ const DREW_SHOWN = 5;
 
 const REASON: Record<ReportReason, string> = { name: 'an offensive username', cheating: 'cheating', other: '' };
 const HOW_TO =
-  'To look into it, open paper.irl on your phone. Your profile lists the reports: there you can rename or remove a player, or dismiss a report when there’s nothing to do.';
+  'To look into it, open Paper.irl on your phone. Your profile lists the reports: there you can rename or remove a player, or dismiss a report when there’s nothing to do.';
 
 /** Players were reported (the oldest report first). */
 export function reportsMail(reports: ReportRow[], zone?: string, site?: string): Written {
@@ -222,13 +222,13 @@ export function reportsMail(reports: ReportRow[], zone?: string, site?: string):
   const shown = reports.slice(0, REPORTS_SHOWN);
   const more = reports.length > shown.length ? `And ${count(reports.length - shown.length, 'more report')}.` : '';
   const by = (r: ReportRow) => `Reported by ${unlinked(r.reporter)}, ${dateTime(r.at, zone)}`;
-  const subject = reports.length === 1 ? `${reports[0].player} was reported on paper.irl${why(reports[0])}` : `${reports.length} new reports on paper.irl`;
+  const subject = reports.length === 1 ? `${reports[0].player} was reported on Paper.irl${why(reports[0])}` : `${reports.length} new reports on Paper.irl`;
   return {
     subject,
     text:
       shown
         .map((r) => `${unlinked(r.player)} (${team(r.team)}) was reported${why(r)}.\n${r.note ? `“${unlinked(r.note)}”\n` : ''}${by(r)}`)
-        .join('\n\n') + `\n\n${more ? `${more}\n\n` : ''}${HOW_TO}\n\n— paper.irl`,
+        .join('\n\n') + `\n\n${more ? `${more}\n\n` : ''}${HOW_TO}\n\n— Paper.irl`,
     html: mailPage({
       site,
       subject,
@@ -285,7 +285,7 @@ export function weekMail(w: Week): Written {
   const reports = w.reported
     ? `There are reports about ${count(w.reported, 'player')} to look at: your profile in the app lists them.`
     : '';
-  const why = 'You get this on Mondays because your account looks after paper.irl.';
+  const why = 'You get this on Mondays because your account looks after Paper.irl.';
   const tile = (n: number, what: string, note: string) => `<td width="33%" style="padding:0 12px 0 0;vertical-align:top">
 <div style="font-size:13px;color:${INK_2};white-space:nowrap">${what}</div>
 <div style="font-size:26px;font-weight:700;line-height:1.3">${n.toLocaleString('en-US')}</div>
@@ -295,7 +295,7 @@ export function weekMail(w: Week): Written {
   const mostSteps = Math.max(1, ...steps.map((k) => w.steps[k]));
   const stepsNote = steps.includes('opened') ? 'The first line counts phones with version 1.5 of the app or newer.' : '';
   const before = w.before === null ? '' : `${w.before.toLocaleString('en-US')} the week before`;
-  const subject = `paper.irl ${w.to - w.from < 9 * DAY ? 'this week' : `since ${from}`}: ${joined}, ${drawn}`;
+  const subject = `Paper.irl ${w.to - w.from < 9 * DAY ? 'this week' : `since ${from}`}: ${joined}, ${drawn}`;
   const title = `${from} to ${date(w.to, w.zone)}`;
   return {
     subject,
@@ -312,7 +312,7 @@ export function weekMail(w: Week): Written {
       `Pixels each team holds now\n${TEAMS.map((t) => `${TEAM_NAMES[t]}: ${w.teams[t].toLocaleString('en-US')}`).join('\n')}`,
       reports,
       why,
-      '— paper.irl',
+      '— Paper.irl',
     ]
       .filter(Boolean)
       .join('\n\n'),

@@ -98,7 +98,7 @@ test('the week is summed up on Monday morning, where the owner is', async () => 
   assert.equal(at, '2027-01-04T14:00', '9 AM in New York');
   assert.equal(more.length, 0, 'once');
   assert.equal(mail.to, 'owner@example.com');
-  assert.equal(mail.subject, 'paper.irl this week: 3 new players, 4,700 pixels drawn');
+  assert.equal(mail.subject, 'Paper.irl this week: 3 new players, 4,700 pixels drawn');
   assert.equal(
     plain(mail),
     `Dec 28 to Jan 4
@@ -128,9 +128,9 @@ Blue: 0
 Green: 2
 Yellow: 0
 
-You get this on Mondays because your account looks after paper.irl.
+You get this on Mondays because your account looks after Paper.irl.
 
-— paper.irl`,
+— Paper.irl`,
   );
   const html = seen(mail);
   for (const said of ['Joined 3 4 in all', 'Drew 3 of 4 players', 'Pixels drawn 4,700', '1 Ann (Green) 3,400', 'Red 1 Blue 0 Green 2 Yellow 0']) assert.ok(html.includes(said), `${said}: ${html}`);
@@ -141,13 +141,13 @@ You get this on Mondays because your account looks after paper.irl.
   const [next, ...others] = await g.run(7 * DAY);
   assert.equal(next.at, '2027-01-11T14:00');
   assert.equal(others.length, 0);
-  assert.equal(next.mail.subject, 'paper.irl this week: no new players, 50 pixels drawn');
+  assert.equal(next.mail.subject, 'Paper.irl this week: no new players, 50 pixels drawn');
   assert.match(next.mail.text, /Pixels drawn: 50 \(4,700 the week before\)/);
   assert.ok(seen(next.mail).includes('4,700 the week before'));
   assert.doesNotMatch(next.mail.text, /Who joined/);
   // Also when nothing happens at all.
   const [quiet] = await g.run(7 * DAY);
-  assert.equal(quiet.mail.subject, 'paper.irl this week: no new players, nothing drawn');
+  assert.equal(quiet.mail.subject, 'Paper.irl this week: no new players, nothing drawn');
   assert.doesNotMatch(quiet.mail.text, /Who (joined|drew the most)/);
 });
 
@@ -170,7 +170,7 @@ test('a first week of a few hours waits for the next Monday, and a trip on a Mon
   g.draw(g.join('Ann'), 10);
   const sent = await g.run(15 * DAY);
   assert.deepEqual(sent.map((m) => m.at), ['2027-01-11T14:00', '2027-01-18T14:00']);
-  assert.equal(sent[0].mail.subject, 'paper.irl this week: 1 new player, 10 pixels drawn');
+  assert.equal(sent[0].mail.subject, 'Paper.irl this week: 1 new player, 10 pixels drawn');
   // To Los Angeles, right after the summary: 9 AM comes again.
   g.owner.zone = 'America/Los_Angeles';
   assert.deepEqual((await g.run(8 * DAY)).map((m) => m.at), ['2027-01-25T17:00']);
@@ -202,15 +202,15 @@ test('nothing is lost when the server is off, email fails, or it starts again', 
   g.failing = false;
   g.now += 10 * 60_000;
   const [late] = await g.tick();
-  assert.equal(late.subject, 'paper.irl this week: 1 new player, 70 pixels drawn', 'it comes late, but it comes');
+  assert.equal(late.subject, 'Paper.irl this week: 1 new player, 70 pixels drawn', 'it comes late, but it comes');
   assert.match(late.text, /^Dec 28 to Jan 5/);
   g.start();
   assert.deepEqual(await g.tick(), [], 'a restart repeats nothing');
   g.draw(ann, 5);
-  assert.deepEqual((await g.run(6 * DAY)).map((m) => [m.at, m.mail.subject]), [['2027-01-11T14:11', 'paper.irl this week: no new players, 5 pixels drawn']]);
+  assert.deepEqual((await g.run(6 * DAY)).map((m) => [m.at, m.mail.subject]), [['2027-01-11T14:11', 'Paper.irl this week: no new players, 5 pixels drawn']]);
   // After weeks off, it says since when.
   g.now += 20 * DAY;
-  assert.equal((await g.tick())[0].subject, 'paper.irl since Jan 11: no new players, nothing drawn');
+  assert.equal((await g.tick())[0].subject, 'Paper.irl since Jan 11: no new players, nothing drawn');
 });
 
 test('an account deleted during the week, and an email on its way, upset nothing', async () => {
@@ -236,8 +236,8 @@ test('an account deleted during the week, and an email on its way, upset nothing
   const [mail, ...more] = await g.tick();
   await again;
   assert.deepEqual([more.length, g.mails.length], [0, 0]);
-  assert.equal(mail.subject, 'paper.irl this week: no new players, 40 pixels drawn');
-  assert.deepEqual((await g.run(7 * DAY)).map((m) => m.mail.subject), ['paper.irl this week: no new players, 7 pixels drawn']);
+  assert.equal(mail.subject, 'Paper.irl this week: no new players, 40 pixels drawn');
+  assert.deepEqual((await g.run(7 * DAY)).map((m) => m.mail.subject), ['Paper.irl this week: no new players, 7 pixels drawn']);
 });
 
 test('a report is told right away, with who, why and by whom', async () => {
@@ -251,17 +251,17 @@ test('a report is told right away, with who, why and by whom', async () => {
   g.report(bad, sam, 'cheating', 'Draws <b>everywhere</b>\nsee evil.example/x');
   const [mail, ...more] = await g.tick();
   assert.equal(more.length, 0);
-  assert.equal(mail.subject, 'B4d_name was reported on paper.irl for cheating');
+  assert.equal(mail.subject, 'B4d_name was reported on Paper.irl for cheating');
   assert.match(plain(mail), /^B4d_name \(Team Red\) was reported for cheating\.\n“Draws <b>everywhere<\/b> see evil\.example\/x”\nReported by sam\.park, Dec 28, 2:00 PM EST\n/);
   assert.ok(seen(mail).includes('“Draws <b>everywhere</b> see evil.example/x”'), 'what players type is text');
   assert.doesNotMatch(mail.html + mail.text, /evil\.example\/x/, 'and nothing in it can be tapped');
   assert.ok(seen(mail).includes('Reported by sam.park, Dec 28, 2:00 PM EST'));
-  assert.ok(seen(mail).includes('open paper.irl on your phone'));
+  assert.ok(seen(mail).includes('open Paper.irl on your phone'));
   assert.deepEqual(await g.tick(), [], 'once');
   // Reported again by the same player: told again.
   g.now += HOUR;
   g.report(bad, sam, 'other');
-  assert.equal((await g.tick())[0].subject, 'B4d_name was reported on paper.irl');
+  assert.equal((await g.tick())[0].subject, 'B4d_name was reported on Paper.irl');
   // The summary says there is something to look at, until there isn't.
   const [week] = await g.run(7 * DAY);
   assert.match(week.mail.text, /There are reports about 1 player to look at/);
@@ -284,7 +284,7 @@ test('many reports come in few emails, and one that fails comes later', async ()
   }
   g.now += 6 * HOUR;
   const [three] = await minute();
-  assert.equal(three.subject, '3 new reports on paper.irl');
+  assert.equal(three.subject, '3 new reports on Paper.irl');
   assert.deepEqual([...plain(three).matchAll(/Reported by (\w+)/g)].map((m) => m[1]), ['friend2', 'friend3', 'friend4']);
   g.failing = true;
   const { warn } = console;
@@ -297,7 +297,7 @@ test('many reports come in few emails, and one that fails comes later', async ()
   assert.deepEqual(await minute(), []);
   g.now += 10 * 60_000;
   const [all] = await minute();
-  assert.equal(all.subject, '30 new reports on paper.irl');
+  assert.equal(all.subject, '30 new reports on Paper.irl');
   assert.match(plain(all), /Reported by friend19[^]*And 10 more reports\./);
   assert.doesNotMatch(plain(all), /friend20/);
   assert.deepEqual(await minute(), []);
@@ -401,13 +401,13 @@ test('they go to the confirmed email of whoever looks after the game, or else to
     assert.equal(app.ownerMailTo(), 'contact');
     assert.equal((await post('/api/report', { username: 'Bad', reason: 'name' }, ann.token)).status, 200);
     await app.sendOwnerMail();
-    assert.deepEqual(mails.splice(0).map((m) => [m.to, m.subject]), [['hello@example.com', 'Bad was reported on paper.irl for an offensive username']]);
+    assert.deepEqual(mails.splice(0).map((m) => [m.to, m.subject]), [['hello@example.com', 'Bad was reported on Paper.irl for an offensive username']]);
     // An address counts once it's confirmed.
     app.store.setEmail(app.store.playerByName('Boss')!.id, 'boss@example.com');
     assert.equal(app.ownerMailTo(), 'account');
     assert.equal((await post('/api/report', { username: 'Bad', reason: 'other', note: 'Rude' }, boss.token)).status, 200);
     await app.sendOwnerMail();
-    assert.deepEqual(mails.splice(0).map((m) => [m.to, m.subject]), [['boss@example.com', 'Bad was reported on paper.irl']]);
+    assert.deepEqual(mails.splice(0).map((m) => [m.to, m.subject]), [['boss@example.com', 'Bad was reported on Paper.irl']]);
     assert.match(await (await fetch(`${url}/privacy`)).text(), /who also gets an email about it/);
     // They still go there once the owner has another username.
     assert.equal((await post('/api/account/username', { username: 'Chief' }, boss.token)).status, 200);

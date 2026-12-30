@@ -176,7 +176,7 @@ test('a Google account with a player already: it says whose, and signing in brin
   const refused = await request('/api/signin/google/link', otter.token, { token: gToken('g-maya') });
   assert.equal(refused.status, 409);
   assert.deepEqual(refused.body.opens, { username: 'maya', team: 'red' });
-  assert.match(refused.body.error, /already opens another paper\.irl account/);
+  assert.match(refused.body.error, /already opens another Paper\.irl account/);
   assert.equal((await mine(otter.token)).owned, 26, 'nothing has changed');
   // The same for a new Google account with the email she has confirmed: it would open hers.
   assert.deepEqual((await request('/api/signin/google/link', otter.token, { token: gToken('g-other', 'maya@example.com') })).body.opens, { username: 'maya', team: 'red' });

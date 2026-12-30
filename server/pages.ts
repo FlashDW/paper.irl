@@ -1,7 +1,7 @@
 /**
  * The website's small pages: behind the links in emails, to set a new password or confirm an address;
  * where there is nothing at an address; and, without the live map (WEBSITE=off, see config.ts), a home
- * page that says paper.irl is an iPhone app. Also what its longer ones look like (articlePage).
+ * page that says Paper.irl is an iPhone app. Also what its longer ones look like (articlePage).
  */
 import { everyStore } from '../shared/links.js';
 import { esc } from './html.js';
@@ -9,7 +9,7 @@ import { dayText, inLang, type Words } from './lang.js';
 import { gameAbout, pageAt, pageHead, pageLinks, siteTitle, type PageInfo, type Site } from './site.js';
 
 /** The logo and the game's name. */
-export const BRAND = `<svg width="28" height="28" viewBox="0 0 3 3" shape-rendering="crispEdges" aria-hidden="true"><rect width="3" height="3" fill="#fff"/><rect width="1" height="1" fill="#e53935"/><rect x="1" y="1" width="1" height="1" fill="#141414"/><rect x="2" y="2" width="1" height="1" fill="#1e6fe5"/><rect x="2" width="1" height="1" fill="#f2c200"/><rect y="2" width="1" height="1" fill="#2e9d48"/></svg>paper.irl`;
+export const BRAND = `<svg width="28" height="28" viewBox="0 0 3 3" shape-rendering="crispEdges" aria-hidden="true"><rect width="3" height="3" fill="#fff"/><rect width="1" height="1" fill="#e53935"/><rect x="1" y="1" width="1" height="1" fill="#141414"/><rect x="2" y="2" width="1" height="1" fill="#1e6fe5"/><rect x="2" width="1" height="1" fill="#f2c200"/><rect y="2" width="1" height="1" fill="#2e9d48"/></svg>Paper.irl`;
 
 const STYLE = `
   :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #141414; }
@@ -28,7 +28,7 @@ export const articlePage = (site: Site, path: string, { title, about, body }: Ar
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${pageHead({ ...site, title: `${title} · paper.irl`, about, path })}
+${pageHead({ ...site, title: `${title} · Paper.irl`, about, path })}
 <style>${STYLE}
   main { max-width: 680px; margin: 0 auto; padding: 28px 20px 64px; line-height: 1.6; font-size: 16px; }
   .brand { font-size: 18px; gap: 10px; }
@@ -95,7 +95,7 @@ export const homePage = (site: Site): string => {
   const { t } = site;
   return page(
     { ...site, title: siteTitle(t), about: gameAbout(t), path: '/' },
-    `<h1>${t('paper.irl is an iPhone app')}</h1>
+    `<h1>${t('Paper.irl is an iPhone app')}</h1>
 <p>${t('The whole world is the map: move around to color it for your team, and close loops to fill them in.')}</p>
 ${storeButton(site)}
 <p>${t('Already have an account? Log in to the app with it: everything is still there.')}</p>`,
@@ -106,10 +106,10 @@ ${storeButton(site)}
 export const nothingHerePage = (site: Site): string => {
   const { t } = site;
   return page(
-    { ...site, title: `${t('Nothing here')} · paper.irl`, about: gameAbout(t), unlisted: true },
+    { ...site, title: `${t('Nothing here')} · Paper.irl`, about: gameAbout(t), unlisted: true },
     `<h1>${t('There’s nothing at this address')}</h1>
 <p>${t('Check the link for a typing mistake.')}</p>
-<a class="button" href="${pageAt(site, '/')}">${t('Go to paper.irl')}</a>`,
+<a class="button" href="${pageAt(site, '/')}">${t('Go to Paper.irl')}</a>`,
   );
 };
 
@@ -117,7 +117,7 @@ export const nothingHerePage = (site: Site): string => {
 export const noInvitePage = (site: Site): string => {
   const { t } = site;
   return page(
-    { ...site, title: t('Play paper.irl'), about: gameAbout(t), unlisted: true },
+    { ...site, title: t('Play Paper.irl'), about: gameAbout(t), unlisted: true },
     `<h1>${t('This invitation doesn’t work any more')}</h1>
 <p>${t('Whoever sent it may have a new username by now: ask them for a new link. You can also start playing, and join their team before you draw your first pixel.')}</p>
 ${storeButton(site)}`,
@@ -143,7 +143,7 @@ function send(path, body) {
         return j;
       });
     },
-    function () { throw new Error(${quoted(t("Couldn't reach paper.irl. Check your connection and try again."))}); }
+    function () { throw new Error(${quoted(t("Couldn't reach Paper.irl. Check your connection and try again."))}); }
   );
 }
 function fail(e) { $('error').textContent = e.message; $('error').hidden = false; }
@@ -154,7 +154,7 @@ ${then}
 export const resetPage = (site: Site): string => {
   const { t } = site;
   return page(
-    { ...site, title: `${t('Set a new password')} · paper.irl`, about: t('Set a new password for your paper.irl account.'), unlisted: true },
+    { ...site, title: `${t('Set a new password')} · Paper.irl`, about: t('Set a new password for your Paper.irl account.'), unlisted: true },
     `<form id="form">
 <h1>${t('Set a new password')}</h1>
 <p>${t('Then log in to the app with it. You’ll be logged out on your devices until you do.')}</p>
@@ -165,7 +165,7 @@ export const resetPage = (site: Site): string => {
 </form>
 <div id="done" hidden>
 <h1>${t('Your new password is saved')}</h1>
-<p>${t('Open the paper.irl app and log in as {name}.', { name: '<strong id="name"></strong>' })}</p>
+<p>${t('Open the Paper.irl app and log in as {name}.', { name: '<strong id="name"></strong>' })}</p>
 </div>
 <noscript><p>${t('This page needs JavaScript to save your new password.')}</p></noscript>
 ${script(
@@ -189,9 +189,9 @@ ${script(
 export const confirmPage = (site: Site): string => {
   const { t } = site;
   return page(
-    { ...site, title: `${t('Confirm your email')} · paper.irl`, about: t('Confirm the email of your paper.irl account.'), unlisted: true },
+    { ...site, title: `${t('Confirm your email')} · Paper.irl`, about: t('Confirm the email of your Paper.irl account.'), unlisted: true },
     `<h1 id="title">${t('Confirming your email…')}</h1>
-<p id="done" hidden>${t('You can now log in to the paper.irl app with {email}, and use it to reset your password if you forget it.', { email: '<strong id="email"></strong>' })}</p>
+<p id="done" hidden>${t('You can now log in to the Paper.irl app with {email}, and use it to reset your password if you forget it.', { email: '<strong id="email"></strong>' })}</p>
 <p class="error" id="error" role="alert" hidden></p>
 <noscript><p>${t('This page needs JavaScript to confirm your email.')}</p></noscript>
 ${script(
@@ -218,15 +218,15 @@ export const stopNewsPage = ({ contact, ...site }: Site & { contact?: string }, 
   const ask = (action: string, button: string) => `<form method="post" action="?${[action, lang].filter(Boolean).join('&amp;')}">${button}</form>`;
   const stop = t('Stop these emails');
   return page(
-    { ...site, title: `${t('News by email')} · paper.irl`, about: t('Stop emails with news about paper.irl.'), unlisted: true },
+    { ...site, title: `${t('News by email')} · Paper.irl`, about: t('Stop emails with news about Paper.irl.'), unlisted: true },
     stopped === null
       ? `<h1>${t('This link doesn’t work')}</h1>
 <p>${
           contact
-            ? t('Part of it may be missing, or the account it was for is gone. To stop emails with news about paper.irl, use the link in the newest one, or email {contact}.', {
+            ? t('Part of it may be missing, or the account it was for is gone. To stop emails with news about Paper.irl, use the link in the newest one, or email {contact}.', {
                 contact: `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`,
               })
-            : t('Part of it may be missing, or the account it was for is gone. To stop emails with news about paper.irl, use the link in the newest one.')
+            : t('Part of it may be missing, or the account it was for is gone. To stop emails with news about Paper.irl, use the link in the newest one.')
         }</p>`
       : stopped
         ? `<h1>${t('You won’t get news by email any more')}</h1>
@@ -234,10 +234,10 @@ export const stopNewsPage = ({ contact, ...site }: Site & { contact?: string }, 
 ${ask('again', `<button class="plain">${t('Get news again')}</button>`)}`
         : again
           ? `<h1>${t('You’ll get news by email again')}</h1>
-<p>${t('Such as when there is a new version of paper.irl.')}</p>
+<p>${t('Such as when there is a new version of Paper.irl.')}</p>
 ${ask('', `<button class="plain">${stop}</button>`)}`
           : `<h1>${t('Stop news by email?')}</h1>
-<p>${t('You won’t hear about new versions of paper.irl and other news any more.')} ${others}</p>
+<p>${t('You won’t hear about new versions of Paper.irl and other news any more.')} ${others}</p>
 ${ask('', `<button>${stop}</button>`)}`,
   );
 };
