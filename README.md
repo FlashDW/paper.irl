@@ -269,7 +269,7 @@ Railway, then the DNS records it shows, at the registrar. Railway sets up HTTPS 
 
 ### Sign-in: email, Google, Apple
 
-The game's privacy policy is at `/privacy` (linked from the sign-up screen and the profile; Google
+The game's privacy policy is at `/privacy` (linked from the app's first screen and the profile; Google
 asks for it). Add `CONTACT_EMAIL` in Railway with the address players should write to about their
 data; it is shown on that page. If what the game stores changes, update `server/privacy.ts` to match.
 

@@ -9,7 +9,7 @@ import { canShare, SERVER, share } from './native';
 
 /**
  * Playing with friends: an invitation is a text with the player's username, which the friend enters
- * when they sign up, and a link to the player's own page on the game's website (server/invite.ts).
+ * when they start, and a link to the player's own page on the game's website (server/invite.ts).
  * The friend joins the player's team, and once they have drawn INVITE_PIXELS pixels, both get FRIEND_XP.
  */
 
