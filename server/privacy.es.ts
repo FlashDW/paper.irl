@@ -30,6 +30,9 @@ comparte con fines de publicidad.</p>
   <li>Desde la versión 1.6 de la app, puedes enviarle a otro jugador una solicitud de amistad. Esa persona ve
     que es tuya, con tu nombre de usuario, tu equipo y tu nivel, y si la acepta, los dos lo ven. Desde entonces
     apareces en la clasificación de amigos de cada persona que agregaste. Nadie más ve quiénes son tus amigos.</li>
+  <li>Si activas <strong>Amigos de tus contactos</strong> (desde la versión 1.6), los jugadores que también lo
+    activaron y tienen tu correo en sus contactos ven tu nombre de usuario, tu equipo y tu nivel, y pueden saber
+    que son tuyos. Mientras no lo actives, y en cuanto lo desactives, nadie puede encontrarte por tu correo.</li>
 </ul>
 <p>Cualquiera puede ver el mapa, la cámara rápida, las clasificaciones y los perfiles de los jugadores, con
 cuenta o sin ella: en la app y en el sitio web.</p>
@@ -101,6 +104,8 @@ plano.</p>
   <li><strong>Tus amigos en el juego:</strong> a quién le enviaste una solicitud, quién te envió una, cuál fue la
     respuesta y cuándo. Desde la versión 1.6, también a qué jugadores bloqueaste, para que no te puedan enviar
     solicitudes. A ellos no se les avisa.</li>
+  <li><strong>Si activaste Amigos de tus contactos,</strong> y desde cuándo. No se guarda nada de tus
+    contactos.</li>
   <li><strong>Reportes:</strong> si reportas a un jugador, a quién reportaste, por qué, tu nota y cuándo, para
     que lo lea quien administra el juego${ownerMail ? ', que también recibe un correo sobre eso' : ''}. Al
     jugador que reportas no se le dice quién lo envió. El juego borra los reportes cuando ya se han atendido,
@@ -134,6 +139,17 @@ la persona que elijas: el juego no se entera de quién fue.</p>
 no tengas que escribir el nombre de usuario. La app puede saber que copiaste un enlace, pero no cuál. Solo lo
 lee si tocas “¿Alguien te invitó?”, tu iPhone puede preguntarte antes, y solo lo usa si es una invitación:
 nada más de lo que hayas copiado se guarda ni se envía a ningún lado.</p>
+
+<h2>Tus contactos</h2>
+<p>La app solo mira los contactos de tu iPhone si activas Amigos de tus contactos, y tu iPhone te pregunta
+antes. Desde entonces, cuando abres Amigos, la app crea un código a partir de cada dirección de correo de
+tus contactos y envía los códigos al servidor del juego. La dirección no se puede leer a partir de su código,
+pero la misma dirección siempre da el mismo código, así que el servidor puede saber cuáles son de jugadores que
+también activaron esta opción. Responde con esos jugadores y olvida los códigos: no se guardan, no se usan para
+nada más ni se le dan a nadie. Los nombres, los números de teléfono y todo lo demás de tus contactos se queda en
+tu iPhone, y nadie de tus contactos recibe un mensaje. Puedes desactivarlo en Amigos en cualquier momento. (Si
+solo quitas el permiso en los ajustes de tu iPhone, la app deja de buscar, pero pueden encontrarte hasta que lo
+desactives ahí.)</p>
 
 <h2>En tu dispositivo</h2>
 <p>La app guarda en tu teléfono tu código de inicio de sesión, algunos ajustes, los jugadores que bloqueaste y

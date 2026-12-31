@@ -259,6 +259,17 @@ export interface Friends {
   asking: LeaderboardEntry[];
   /** Who you have asked, without a yes so far, the latest first. (If they say no, you aren't told.) */
   asked: LeaderboardEntry[];
+  /** You look for friends in your contacts, and others who do can find you in theirs. */
+  contacts: boolean;
+}
+/**
+ * Answer to POST /api/friends/contacts: the players in your contacts who can be found and aren't your
+ * friends yet, each with the code (shared/contacts.ts) of the address they were found by. `on`: whether you
+ * look for them at all.
+ */
+export interface FromContacts {
+  on: boolean;
+  found: { code: string; player: LeaderboardEntry }[];
 }
 /** Answer to asking someone (POST /api/friends): friends now, or already, if they had asked you. */
 export interface FriendAsked {

@@ -26,6 +26,7 @@
 		C0102AD02F0000000000B012 /* KeptLoginPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */; };
 		C0102AD02F0000000000B014 /* ReminderPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B015 /* ReminderPlugin.swift */; };
 		C0102AD02F0000000000B016 /* InvitationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B017 /* InvitationPlugin.swift */; };
+		C0102AD02F0000000000B01A /* ContactFriendsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */; };
 		C0102AD02F0000000000A001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */; };
 		C0102AD02F0000000000B00F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B010 /* InfoPlist.strings */; };
 		C0102AD02F0000000000B018 /* DrawingOnLockScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B019 /* DrawingOnLockScreen.swift */; };
@@ -84,6 +85,7 @@
 		C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeptLoginPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B015 /* ReminderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B017 /* InvitationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationPlugin.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactFriendsPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000A003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0102AD02F0000000000B011 /* es */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -151,6 +153,7 @@
 				C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */,
 				C0102AD02F0000000000B015 /* ReminderPlugin.swift */,
 				C0102AD02F0000000000B017 /* InvitationPlugin.swift */,
+				C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -306,6 +309,7 @@
 				C0102AD02F0000000000B012 /* KeptLoginPlugin.swift in Sources */,
 				C0102AD02F0000000000B014 /* ReminderPlugin.swift in Sources */,
 				C0102AD02F0000000000B016 /* InvitationPlugin.swift in Sources */,
+				C0102AD02F0000000000B01A /* ContactFriendsPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

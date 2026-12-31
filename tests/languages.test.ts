@@ -60,7 +60,7 @@ test('what iOS itself asks the player is in Spanish too', () => {
   const ios = (file: string) => readFileSync(join(root, 'ios/App', file), 'utf8');
   const plist = ios('App/Info.plist');
   const asks = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)].map((m) => [m[1], m[2]]);
-  assert.equal(asks.length, 3);
+  assert.equal(asks.length, 4);
   const es = new Map([...ios('App/es.lproj/InfoPlist.strings').matchAll(/^"(\w+)" = "([^"]+)";$/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual([...es.keys()].sort(), asks.map(([key]) => key).sort());
   for (const [key, english] of asks) {
