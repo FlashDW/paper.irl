@@ -134,8 +134,11 @@ Zoomed out, the map is a globe you can spin (places at their true size), which f
 usual flat map as you zoom in to a city, and a heat map shows where people have been drawing.
 
 Leaderboards rank the pixels each player holds right now, for your **neighbourhood**, **city**,
-**country** and the **world**, over the past **day**, **week**, **month** or **year** (pixels you
-still hold that you drew in that time) or **all time**, with each team's total above. The world's
+**country** and the **world**: the ones drawn this **day**, **week**, **month** or **year**, or of **all
+time**, with each team's total above. A day begins at midnight, a week on Monday, a month on the 1st and a
+year on January 1, by the time zone of the phone or browser that asks (`periodStart` in `server/zones.ts`).
+Up to version 1.5, the app doesn't say its time zone and calls it "the past day", so it still gets the past 24
+hours, 7, 30 or 365 days. The world's
 leaderboard also lists players with no pixels, at 0, while there is room in its 50 places (an area's
 can't: without pixels, they aren't anywhere on the map). Neighbourhoods are real boundaries from
 OpenStreetMap; where a place has no neighbourhoods, its town, borough or township is used, and where
@@ -543,7 +546,8 @@ listed in `.env.example`.
     per block; a walked trail about 5 bytes a pixel.
   - `held`: running counts of the pixels each player holds per place tile (about 1 km) and hour they
     drew them, which is all the city, country and world leaderboards need (pixels still held that were
-    drawn since the period began). Counts older than 400 days are merged into one row per player and
+    drawn since the period began; where midnight isn't on the hour in UTC, as in India, since the start
+    of the hour it is in). Counts older than 400 days are merged into one row per player and
     tile once a day.
   - `strokes`: the time-lapse history, per player and 256×256 chunk: trails as steps from one
     cell to the next with the time between (merged over up to 10 minutes or 2,000 cells), and filled
