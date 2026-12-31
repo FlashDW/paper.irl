@@ -492,8 +492,10 @@ listed in `.env.example`.
   (`ios/App/App/DrawingOnLockScreen.swift`) is the page's own, plus what those answers say was drawn
   since; big loops, which fill in later, are in it once the page is back. The shape a trip draws is
   kept with it (`shared/drawing.ts`: at most 128 by 128 blocks, which double in width as it grows, so
-  16 KB whatever its size), in memory only, and for an hour after Stop: `GET /api/drawing?trip=…`
-  gives it to the player who drew it, for the picture they can share, without saying where it is. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
+  16 KB whatever its size), and for an hour after Stop: `GET /api/drawing?trip=…`
+  gives it to the player who drew it, for the picture they can share, without saying where it is. It is
+  saved as it grows (the table `trips`), as the app leaves the picture out if a piece is missing, and
+  every update of the live server restarts it: without that, whoever was drawing then got no picture. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
   development; simulated locations also for the accounts in `LOCATION_TESTERS`. Locations are kept in memory per connection (and a trip's last point for up to a day, so it can carry on) and never sent to other players;
   changes go out per 256×256 chunk, only to chunks someone is looking at (`runs`: runs of cells of
   one team, `shared/runs.ts`), with their team only, never who drew them.

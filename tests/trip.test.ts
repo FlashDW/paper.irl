@@ -4,12 +4,14 @@ import {
   HELD_MAX,
   TRAIL_MAX,
   addSteps,
+  addWalks,
   afterRecorded,
   extendTrail,
   holdFix,
   holdFixes,
   isTripOf,
   lateFixes,
+  lessWalk,
   parseRecorded,
   parseTrip,
   LOCK_SCREEN,
@@ -227,4 +229,11 @@ test('the trail highlight follows the moves, starts a new stretch after a gap an
   for (let i = 0; i < TRAIL_MAX + 10; i++) long = extendTrail(long, { path: [i, 0] });
   assert.equal(long[0].length / 2, TRAIL_MAX);
   assert.deepEqual(long[0].slice(0, 2), [10, 0]);
+});
+
+test('a trip that could not be carried on yet counts once when it is tried again', () => {
+  const saved = { painted: 60, meters: 900, loops: 2 }, since = { painted: 4, meters: 30, loops: 0 };
+  const tried = lessWalk(addWalks(saved, since), saved);
+  assert.deepEqual(tried, since);
+  assert.deepEqual(addWalks(saved, tried), { painted: 64, meters: 930, loops: 2 });
 });

@@ -114,8 +114,16 @@ export const MAP_RESET = 2;
 /** What a map reset erases. */
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
 
+/** A trip as it is saved (see 'trips'): the app's id for it, when it last drew or ended, how far it went (m), and its shape. */
+export interface SavedTrip {
+  trip: number;
+  at: number;
+  meters: number;
+  shape: Uint8Array;
+}
+
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -345,6 +353,20 @@ const SCHEMA = `
     player_id  INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
     token      TEXT NOT NULL UNIQUE,
     stopped_at INTEGER
+  );
+  -- The trip each player is drawing (over: 0) and the last one that is over (1), so that a restart of the
+  -- server doesn't lose a piece of the picture they can share after: the app's id for it, when it last
+  -- drew or ended, how far it went (m), and its shape (see shared/drawing.ts). Forgotten an hour after
+  -- its end, or a day after it last drew. (It goes with the player by itself, so that an earlier version
+  -- of the server can delete one.)
+  CREATE TABLE IF NOT EXISTS trips (
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    over      INTEGER NOT NULL,
+    trip      REAL NOT NULL,
+    at        INTEGER NOT NULL,
+    meters    INTEGER NOT NULL,
+    shape     BLOB NOT NULL,
+    PRIMARY KEY (player_id, over)
   );
   -- iPhones that get alerts: the address Apple gave the phone ('device'), its time zone (for none at
   -- night) and language, what it wants them about ('kinds': see shared/alerts.ts, separated by spaces),
@@ -626,6 +648,10 @@ export class Store {
       newsLink: p('SELECT token FROM news_links WHERE player_id = ?'),
       newsStopped: p('SELECT stopped_at FROM news_links WHERE token = ?'),
       stopNews: p('UPDATE news_links SET stopped_at = ? WHERE token = ?'),
+      saveTrip: p('INSERT OR REPLACE INTO trips (player_id, over, trip, at, meters, shape) VALUES (?, ?, ?, ?, ?, ?)'),
+      endTrip: p('UPDATE OR REPLACE trips SET over = 1, at = ? WHERE player_id = ? AND over = 0'),
+      trips: p('SELECT over, trip, at, meters, shape FROM trips WHERE player_id = ?'),
+      dropOldTrips: p('DELETE FROM trips WHERE at < CASE over WHEN 0 THEN ? ELSE ? END'),
       deleteAllSessions: p('DELETE FROM sessions WHERE player_id = ?'),
       owned: p('SELECT owned FROM ownership WHERE player_id = ?'),
       rank: p('SELECT COUNT(*) + 1 AS r FROM ownership WHERE owned > ?'),
@@ -1649,6 +1675,24 @@ export class Store {
       throw e;
     }
     return out;
+  }
+
+  /** Saves how far a player's trip has got: the one they are drawing, or (`over`) their last one. */
+  saveTrip(playerId: number, over: boolean, t: SavedTrip) {
+    this.q.saveTrip.run(playerId, over ? 1 : 0, t.trip, Math.round(t.at), t.meters, t.shape);
+  }
+  /** The trip a player was drawing is over, as it was last saved: it is their last one now. */
+  endTrip(playerId: number, at: number) {
+    this.q.endTrip.run(Math.round(at), playerId);
+  }
+  /** What is saved of a player's trips. */
+  savedTrips(playerId: number): (SavedTrip & { over: boolean })[] {
+    const rows = this.q.trips.all(playerId) as unknown as (SavedTrip & { over: number })[];
+    return rows.map((r) => ({ ...r, over: r.over === 1 }));
+  }
+  /** Forgets the trips that last drew before `drew`, and the ones that were over before `ended`. */
+  dropOldTrips(drew: number, ended: number) {
+    this.q.dropOldTrips.run(Math.round(drew), Math.round(ended));
   }
 
   /**

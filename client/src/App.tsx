@@ -70,6 +70,7 @@ import {
   holdFix,
   isTripOf,
   lateFixes,
+  lessWalk,
   loadTrip,
   RESUME_MAX_MS,
   saveTrip,
@@ -1401,7 +1402,11 @@ export function App() {
       if (err || !r.ok) {
         setDrawing(false);
         live.current.drawing = false;
-        if (resume) setResumable(resume);
+        if (resume) {
+          // (Its walk is added again with the next try. Counted twice, it would be longer than the server's.)
+          setWalk((w) => lessWalk(w, resume.walk));
+          setResumable(resume);
+        }
         return say(err ? t('No answer from the server. Try again.') : r.ok ? '' : r.error, 'error');
       }
       if (!live.current.drawing) return; // (stopped meanwhile)

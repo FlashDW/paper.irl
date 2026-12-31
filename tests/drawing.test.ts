@@ -88,6 +88,28 @@ test('the biggest loop there could be takes no time to speak of', () => {
   assert.ok(s.rows().every((r) => /^o+$/.test(r)));
 });
 
+test('a saved shape goes on where it was', () => {
+  for (const side of [2, 40, 300, 5000]) {
+    const path = around(1_000_000, 700_000, side);
+    const half = path.length >> 1;
+    const [whole, before] = [new DrawingShape(), new DrawingShape()];
+    whole.addTrail(path);
+    whole.addInside(inside(1_000_000, 700_000, side));
+    before.addTrail(path.slice(0, half));
+    const saved = before.save();
+    assert.ok(saved.length < 4200, `${saved.length} bytes`);
+    // (As the database gives it back: somewhere in a bigger piece of memory.)
+    const inMemory = new Uint8Array(saved.length + 3);
+    inMemory.set(saved, 3);
+    const after = DrawingShape.saved(inMemory.subarray(3))!;
+    assert.deepEqual(after.rows(), before.rows());
+    after.addTrail(path.slice(half));
+    after.addInside(inside(1_000_000, 700_000, side));
+    assert.deepEqual(after.rows(), whole.rows(), String(side));
+  }
+  assert.equal(DrawingShape.saved(new Uint8Array(10)), null, 'not a shape');
+});
+
 test('the server keeps the shape of a trip, for the player who drew it', async () => {
   let now = Date.now();
   const dbPath = join(mkdtempSync(join(tmpdir(), 'paperirl-drawing-')), 'drawing.db');
@@ -184,22 +206,60 @@ test('the server keeps the shape of a trip, for the player who drew it', async (
     app.forgetTrips();
     assert.equal((await drawing(5, ben)).status, 404);
 
-    // The server restarts on the way: it knows of less than the device, which can tell by the distance.
+    // The server restarts on the way: nothing is missing, and the drawing goes on.
+    const restart = async () => {
+      await app.close();
+      app = start();
+      url = `http://localhost:${await app.listen()}`;
+    };
     meters = 0;
     await b.emitWithAck('draw', { on: true, trip: 6 });
     await go(b, [60, 60], [64, 60]);
     assert.equal((await drawing(6, ben)).body.meters, meters);
     b.disconnect();
-    await app.close();
-    app = start();
-    url = `http://localhost:${await app.listen()}`;
+    await restart();
+    assert.deepEqual((await drawing(6, ben)).body, { rows: ['#####'], meters }, 'before the app is back, too');
+    assert.equal((await drawing(6, ann)).status, 404, 'only for them');
     const b2 = await online(ben);
     await b2.emitWithAck('draw', { on: true, trip: 6 });
-    assert.equal((await drawing(6, ben)).status, 404);
     await go(b2, [64, 60], [64, 62]);
-    const rest = (await drawing(6, ben)).body;
-    assert.deepEqual(rest.rows, ['#', '#', '#']);
-    assert.ok(rest.meters! > 20 && rest.meters! < meters);
+    assert.deepEqual((await drawing(6, ben)).body, { rows: ['#####', '....#', '....#'], meters });
+
+    // The new server is up before the old one has stopped: what the old one still draws counts too.
+    const old = app;
+    app = start();
+    url = `http://localhost:${await app.listen()}`;
+    await go(b2, [62, 62]);
+    b2.disconnect();
+    await old.close();
+    const b3 = await online(ben);
+    await b3.emitWithAck('draw', { on: true, trip: 6 });
+    await go(b3, [62, 62], [60, 62]);
+    const wide = { rows: ['#####', '....#', '#####'], meters };
+    assert.deepEqual((await drawing(6, ben)).body, wide);
+
+    // After Stop, too: for an hour from then.
+    await b3.emitWithAck('draw', { on: false });
+    b3.disconnect();
+    await restart();
+    assert.deepEqual((await drawing(6, ben)).body, wide);
+    // (With the phone locked, the app goes on by itself.)
+    await restart();
+    const more = await fetch(url + TRIP_UPLOAD_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${ben}` },
+      body: JSON.stringify({ trip: 6, fixes: [{ ...fix(60, 62), age: 0 }, { ...fix(60, 63), age: 0 }] }),
+    });
+    assert.equal(more.status, 200);
+    assert.deepEqual((await drawing(6, ben)).body.rows, [...wide.rows, '#....']);
+    // Then nothing of it is left.
+    const saved = () => app.store.savedTrips(app.store.playerByName('Ben')!.id).length;
+    assert.ok(saved());
+    now += 25 * 60 * 60_000;
+    app.forgetTrips();
+    assert.equal(saved(), 0);
+    await restart();
+    assert.equal((await drawing(6, ben)).status, 404);
   } finally {
     for (const s of sockets) s.disconnect();
     await app.close();

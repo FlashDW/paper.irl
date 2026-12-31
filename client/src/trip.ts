@@ -33,6 +33,9 @@ export type Walk = { painted: number; meters: number; loops: number };
 
 export const addWalks = (a: Walk, b: Walk): Walk => ({ painted: a.painted + b.painted, meters: a.meters + b.meters, loops: a.loops + b.loops });
 
+/** What is left of a walk without that part of it. */
+export const lessWalk = (a: Walk, b: Walk): Walk => ({ painted: a.painted - b.painted, meters: a.meters - b.meters, loops: a.loops - b.loops });
+
 /**
  * A walk with what these steps drew added: pixels, metres, and loops that took something. (Big ones,
  * filled in the background, count once they are done: see 'loopFilled'.)

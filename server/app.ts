@@ -354,13 +354,60 @@ export function createApp(opts: AppOptions) {
    * The trip each player is drawing (by player id), kept across connections for as long as fixes
    * can come late: a phone coming back from the background (the iPhone app records the walk
    * meanwhile) or out of a dead zone reconnects, and its line goes on from the last point (see 'draw').
+   * How far it got is also saved as it goes (see saveTrips), for when the server restarts on the way.
    */
   const trips = new Map<number, KeptTrip>();
   /** Each player's last trip, once it is over (the latest last): see GET /api/drawing. */
   const finished = new Map<number, KeptTrip>();
+  /**
+   * Saves the trips that drew something since the last time: their shape, but not the player's last
+   * point, nor the loops. (Once for all the fixes of an upload.)
+   */
+  const unsaved = new Set<number>();
+  /** (If that fails, the game goes on: the trip is still in memory.) */
+  const orSaySo = (save: () => void) => {
+    try {
+      save();
+    } catch (e) {
+      console.error(`[trip] not saved: ${(e as Error)?.stack ?? e}`);
+    }
+  };
+  let saveTimer: NodeJS.Immediate | null = null;
+  const saveTrips = () => {
+    if (saveTimer) clearImmediate(saveTimer);
+    saveTimer = null;
+    for (const id of unsaved) {
+      const t = trips.get(id);
+      if (t && !t.shape.empty) orSaySo(() => store.saveTrip(id, false, { ...t, shape: t.shape.save() }));
+    }
+    unsaved.clear();
+  };
+  const saveSoon = (playerId: number) => {
+    unsaved.add(playerId);
+    saveTimer ??= setImmediate(saveTrips);
+  };
+  /**
+   * A player's trips, from what was saved if the server has restarted since. (Looked up when they are
+   * asked for, not on starting: the server before this one may still have been drawing then.)
+   */
+  const recall = (playerId: number) => {
+    if (trips.has(playerId) || finished.has(playerId)) return;
+    const now = clock();
+    for (const { over, trip, at, meters, shape: data } of store.savedTrips(playerId)) {
+      const shape = now - at <= (over ? FINISHED_KEPT_MS : LATE_FIX_MAX_MS) && DrawingShape.saved(data);
+      if (shape) (over ? finished : trips).set(playerId, { trip, last: null, at, shape, meters, loops: [] });
+    }
+  };
+  /** A player's trip by the app's id for it: the one they are drawing, or their last one. */
+  const tripNamed = (playerId: number, trip: number) => {
+    recall(playerId);
+    return [trips.get(playerId), finished.get(playerId)].find((t) => t?.trip === trip);
+  };
   const finish = (playerId: number, trip: KeptTrip) => {
+    if (unsaved.has(playerId)) saveTrips();
     trips.delete(playerId);
     trip.at = clock();
+    orSaySo(() => store.endTrip(playerId, trip.at));
     finished.delete(playerId);
     finished.set(playerId, trip);
     if (finished.size > FINISHED_KEPT) finished.delete(finished.keys().next().value!);
@@ -371,6 +418,7 @@ export function createApp(opts: AppOptions) {
     for (const [id, t] of trips) if (now - t.at > LATE_FIX_MAX_MS) trips.delete(id);
     for (const [id, ph] of phones) if (now - ph.at > LATE_FIX_MAX_MS) phones.delete(id);
     for (const [id, t] of finished) if (now - t.at > FINISHED_KEPT_MS) finished.delete(id);
+    orSaySo(() => store.dropOldTrips(now - LATE_FIX_MAX_MS, now - FINISHED_KEPT_MS));
   };
   const forgetTimer = setInterval(forgetTrips, 60_000).unref();
 
@@ -1484,8 +1532,7 @@ export function createApp(opts: AppOptions) {
   app.get('/api/drawing', (req, res) => {
     const player = playerOf(req);
     if (!player) return unknown(res);
-    const trip = Number(req.query.trip);
-    const kept = [trips.get(player.id), finished.get(player.id)].find((t) => t?.trip === trip);
+    const kept = tripNamed(player.id, Number(req.query.trip));
     const rows = kept?.shape.rows() ?? [];
     if (!kept || !rows.length) return res.status(404).json({ error: 'That drawing isn’t kept any more.' });
     res.json({ rows, meters: kept.meters } satisfies Drawing);
@@ -1494,8 +1541,7 @@ export function createApp(opts: AppOptions) {
   app.get('/api/loops', (req, res) => {
     const player = playerOf(req);
     if (!player) return unknown(res);
-    const trip = Number(req.query.trip), after = Number(req.query.after) || 0;
-    const kept = [trips.get(player.id), finished.get(player.id)].find((t) => t?.trip === trip);
+    const kept = tripNamed(player.id, Number(req.query.trip)), after = Number(req.query.after) || 0;
     res.json({ loops: kept?.loops.filter((l) => l.id > after) ?? [] } satisfies TripLoops);
   });
 
@@ -2227,10 +2273,15 @@ export function createApp(opts: AppOptions) {
    * what the team had there: they fill in, as always.
    */
   const moveInto = (from: Player, into: Player) => {
+    for (const { id } of [from, into]) recall(id);
     const pixels = store.mergePlayer(from.id, into);
     for (const job of fills) if (job.playerId === from.id) Object.assign(job, { playerId: into.id, team: into.team });
     const last = trips.get(from.id) ?? finished.get(from.id);
-    if (last) finished.set(into.id, { ...last, at: clock(), loops: last.loops.map((l) => ({ ...l, team: into.team })) }); // (still there to share)
+    if (last) {
+      const moved = { ...last, at: clock(), loops: last.loops.map((l) => ({ ...l, team: into.team })) };
+      finished.set(into.id, moved); // (still there to share)
+      if (!moved.shape.empty) orSaySo(() => store.saveTrip(into.id, true, { ...moved, shape: moved.shape.save() }));
+    }
     for (const kept of [trips, finished, phones, zones]) kept.delete(from.id);
     showPixels(pixels.map(({ x, y }) => ({ pixel: { x, y, team: into.team, t: Date.now() } })));
     const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
@@ -2311,6 +2362,7 @@ export function createApp(opts: AppOptions) {
       drawing = msg?.on === true;
       trail = null;
       const trip = typeof msg?.trip === 'number' && Number.isFinite(msg.trip) && msg.trip > 0 ? msg.trip : 0;
+      recall(player.id);
       const kept = trips.get(player.id);
       const now = clock();
       if (drawing && trip && kept?.trip === trip && now - kept.at <= LATE_FIX_MAX_MS) {
@@ -2382,6 +2434,7 @@ export function createApp(opts: AppOptions) {
         kept.shape.addTrail(walked.filter(onGrid));
         for (const { spans } of loops.shapes) kept.shape.addInside(spans);
         kept.meters += Math.round(meters);
+        saveSoon(player.id);
       }
       const inside = fillSmall(player, loops);
       const filled = inside.length;
@@ -2494,6 +2547,7 @@ export function createApp(opts: AppOptions) {
       return reply(429, { ok: false, error: 'Too many uploads.' });
     }
     tripUploads.record(key, now);
+    recall(player.id);
     const kept = trips.get(player.id);
     if (kept && kept.trip !== trip && now - kept.at <= LATE_FIX_MAX_MS) return reply(409, { ok: false, error: 'That trip is over.' });
     let phone = phones.get(player.id);
@@ -2587,6 +2641,7 @@ export function createApp(opts: AppOptions) {
     close: () =>
       new Promise<void>((res) => {
         closing = true;
+        saveTrips();
         newsMail?.close();
         // Big loops still filling in are finished first (they would be lost), for up to 10 s.
         if (fillTimer) clearImmediate(fillTimer);
@@ -2597,6 +2652,7 @@ export function createApp(opts: AppOptions) {
         for (const t of [lbTimer, overviewTimer, ...backfillTimers, ...prepareTimers, ...compactTimers, alertTimer, ownerMailTimer, newsTimer, forgetTimer]) if (t) clearTimeout(t);
         io.close();
         http.close(() => {
+          saveTrips(); // (what came in meanwhile)
           store.close();
           res();
         });
