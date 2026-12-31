@@ -178,7 +178,7 @@ function Row({ player, onOpen, children }: { player: LeaderboardEntry; onOpen: (
         <span className="friend-name">{player.username}</span>
         <LevelTag level={player.level} />
       </button>
-      {children}
+      {children && <span className="friend-does">{children}</span>}
     </li>
   );
 }

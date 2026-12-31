@@ -45,13 +45,20 @@ medianoche, según la hora del lugar donde estés. En tu <a href="#settings">con
 en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
-<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Esa persona
+<p>Desde la versión 1.6, puedes tener amigos en el juego. Toca <strong>Amigos</strong> en tu perfil y escribe un
+nombre de usuario, o toca a alguien en una clasificación y luego <strong>Agregar a amigos</strong>. Esa persona
+encuentra tu solicitud en Amigos, y cuando la acepta, la pestaña <strong>Amigos</strong> de la clasificación les
+muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Para quitar a alguien de tus amigos, abre su
+perfil. No se le avisa.</p>
+<p>Para traer a alguien nuevo al juego, toca <strong>Invitar</strong> en Amigos (antes de la versión 1.6,
+directamente en tu perfil) y envíale un enlace.${page} Esa persona
 descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu
 nombre de usuario aparece solo (puede que su iPhone pregunte si la app puede pegar: es tu invitación), y si ya
 tiene la app, tu enlace la abre. Si no, escribe tu nombre de usuario. Desde la versión 1.6, después elige tu
 equipo u otro (el más pequeño de los otros tres); antes, entra en tu equipo. En los dos casos, cuando haya
-dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
-perfil mientras no empiece a dibujar.</p>
+dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP, y desde el principio cada uno está entre los amigos
+del otro. Si se le olvidó, todavía puede hacerlo en su perfil (desde la versión 1.6, en Amigos) mientras no empiece a
+dibujar.</p>
 
 <h2>Compartir lo que dibujaste</h2>
 <p>Después de tocar <strong>Detener</strong>, una tarjeta muestra lo que dibujaste. Toca
@@ -106,7 +113,8 @@ en tu <a href="#settings">configuración</a>, en Pantalla. En el sitio web, usa 
 
 <h2>Si alguien ofende</h2>
 <p>Toca su nombre en una clasificación para abrir su perfil. Ahí puedes <strong>reportar</strong> la cuenta (los
-reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre.</p>
+reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre. Desde la versión 1.6, quien bloqueaste
+tampoco te puede enviar solicitudes de amistad.</p>
 
 <h2>Contacto</h2>
 <p>${

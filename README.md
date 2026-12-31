@@ -93,7 +93,16 @@ to keep it going and the longest you've had, and there are achievements for 3, 7
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
 
-**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message and a
+**Friends** (from version 1.6 of the app). **Friends** in your profile has the requests you got and sent, all
+your friends, and a box to ask someone by username; **Add friend** is on every other player's profile too
+(`client/src/FriendList.tsx`). Once they accept, you're friends, also if they had asked you meanwhile. The
+**Friends** tab of the leaderboard then ranks you and your friends, wherever each of you plays, also at 0
+pixels. A number on your profile button says how many requests wait, and a notification tells of a new one, or
+of a yes. Saying no is quiet: the other one goes on seeing the request as sent, and asking again brings no news.
+Blocking someone ends the friendship and keeps their requests away. Only you see who your friends are.
+On the server: `/api/friends` (`server/app.ts`), and the `friends` table.
+
+**Inviting someone new.** **Invite**, at the bottom of **Friends**, opens the iPhone's share sheet with a message and a
 link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
 says who wants them on which team, and leads to the App Store. Its button there also copies the link: on the
 app's first screen, **Invited by a friend?** pastes it (iOS asks first), and your username is filled in. With
@@ -101,8 +110,9 @@ the app already installed, the link opens it, with your username filled in as we
 older ones take the username typed in, or the link pasted.) It can still be done in their profile as long as
 they haven't drawn. Then they pick (`client/src/TeamChoice.tsx`): your team, whatever its size, or a different one,
 which is the smallest of the other three (or the one they're on, if they have started already). Older versions
-don't ask, and put them on your team. Either way, once they've drawn 100 pixels you both get 100 XP. Your
-profile lists the friends who joined; nobody else sees that.
+don't ask, and put them on your team. Either way, once they've drawn 100 pixels you both get 100 XP, and you
+are friends from the start. (Those who had joined by an invitation before there were friends became friends
+when the server first started with them.)
 
 **Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
 loops, and your place in the neighborhood you ended in ("You're #2 in your neighborhood"; where none is
@@ -276,7 +286,8 @@ of it is kept longer than that. (The App Store requires deleting an account in t
 names). The terms of use are at `/terms`, next to the privacy policy. Plainly offensive usernames,
 and ones passing for the game's staff (`admin`, `paperirl_team`…), can't be picked (the short list
 is in `server/names.ts`). On another player's profile, anyone can **Block** them (their name then
-shows as "Blocked player" on that device; they aren't told) and players who are logged in can
+shows as "Blocked player" on that device, and from version 1.6 the server keeps their friend requests away;
+they aren't told) and players who are logged in can
 **Report…** them (an offensive username, cheating, or something else, with a note).
 
 Whoever looks after the game sees the reports at the bottom of their own profile (with
@@ -363,15 +374,17 @@ Communication → Configure**, the **(+)** at Email Sources, and enter `paperirl
 (the second is where Resend sends them from). (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
-**Notifications** on players' iPhones, when another team takes their land and when their streak is about
-to end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
+**Notifications** on players' iPhones, when another team takes their land, when their streak is about
+to end and for friend requests: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
 [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
 settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
-alerts are on (`app.alerts`). (The third kind, when drawing stops by itself, is made on the phone and
+alerts are on (`app.alerts`). The ones for friend requests are on without a tap once the iPhone lets the app
+send notifications at all (from version 1.6), with a switch to turn them off; they come at once, but wait for
+the morning between 22:00 and 8:00. (One more kind, when drawing stops by itself, is made on the phone and
 needs nothing here.) Whoever looks after the game has a switch of their own for new accounts: a
 notification with the username as soon as someone makes one, at any hour. After 10 in an hour, the
 next ones come together in one.
@@ -493,7 +506,8 @@ listed in `.env.example`.
   Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), `streaks` (the first and last of
-  each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), the caches of neighbourhood,
+  each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), `friends` (who asked whom to be friends, the
+  answer, and who blocked whom), the caches of neighbourhood,
   city and country lookups, and the map itself in three compact tables, all updated in the same
   transaction as each change:
   - `blocks`: the map in blocks of 64×64 cells (`server/blocks.ts`). Each block is one row holding

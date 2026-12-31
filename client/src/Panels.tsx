@@ -272,7 +272,7 @@ export function LeaderboardPanel({
       )}
       {board && scope !== 'friends' && <TeamScore teams={board.teams} />}
       {viewOnly && <ColorHelp />}
-      {(board || state === 'loading' || !viewOnly) && (
+      {(board || state === 'loading' || !viewOnly) && !alone && (
         <p className="muted small">
           {period === 'all'
             ? t('Pixels each player holds right now: ones they drew that no other team has drawn over since.')

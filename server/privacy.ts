@@ -46,8 +46,11 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
   <li>Other players never see your dot or your name on the map. While you draw, the pixels you pass
     turn your team's color on everyone's map as you go, so someone looking at that place sees them
     change, but not who changed them.</li>
-  <li>If you say that a friend invited you, that friend sees that you joined, and you both see when you
-    get the XP for it. Nobody else sees who invited whom.</li>
+  <li>If you say that a friend invited you, that friend sees that you joined, you are each other's friends
+    in the game, and you both see when you get the XP for it. Nobody else sees who invited whom.</li>
+  <li>From version 1.6 of the app, you can ask another player to be your friend. They see that it's you,
+    with your username, team and level, and if they say yes, you both see that. Your friends then have you on
+    their friends leaderboard. Nobody else sees who your friends are.</li>
 </ul>
 <p>The map, the time-lapse, the leaderboards and players' profiles can be seen by anyone, with or without
 an account: in the app, and on the website.</p>
@@ -109,6 +112,8 @@ the app doesn't use your location in the background.</p>
     distance, loops closed and the days you played, and when your streak began and last went on. Your
     days begin and end by your phone's time zone, which the server keeps only in memory${alerts ? ' (unless you turn on alerts)' : ''}.</li>
   <li><strong>Who invited you, if you say so,</strong> when, and whether you've both had the XP for it.</li>
+  <li><strong>Your friends in the game:</strong> who you asked, who asked you, what the answer was, and when.
+    From version 1.6, also which players you've blocked, so that they can't ask you. They aren't told.</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
     for whoever looks after the game to read${ownerMail ? ', who also gets an email about it' : ''}. The player you report
     isn't told who sent it. The game deletes reports once they have been dealt with, or with either account.</li>${
@@ -118,7 +123,8 @@ the app doesn't use your location in the background.</p>
     notifications, which alerts you want, and your language and time zone, so that they come in the
     right one and at the right time of day.
     With the alert for your land on, also how many of your pixels other teams took since the last one,
-    when, and the spot on the map where they took the most, so the app can show it to you. Turning
+    when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
+    the ones about friend requests are on once you let the app send notifications, until you turn them off. Turning
     alerts off or logging out deletes your iPhone's address, language and time zone.</li>`
       : ''
   }
@@ -164,7 +170,7 @@ anyone for them. The app sets no tracking cookies.</p>
 ${
     alerts
       ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
-    "Red took 312 of your pixels"), never where that was. When you start playing, whoever looks after
+    "Red took 312 of your pixels", or who wants to be your friend), never where that was. When you start playing, whoever looks after
     the game may get one too, with your username and team in it.</li>
 `
       : ''
@@ -188,7 +194,7 @@ can remove your email and disconnect Google or Apple at any time in your profile
 <p>You can delete your account yourself in the app, from your profile ("Delete account"). That erases
 it straight away: your username (and earlier ones), password, email, Google and Apple sign-ins (if you signed in with
 Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
-achievements, counts, streak and invitations are deleted, your pixels come off the map (pixels other players have drawn
+achievements, counts, streak, friends and invitations are deleted, your pixels come off the map (pixels other players have drawn
 over since are theirs), and your trips leave the time-lapse. The game's backup copies of its data
 are replaced as they age: what was deleted is gone from them within 30 days. To ask about your data,
 ${reach}.</p>

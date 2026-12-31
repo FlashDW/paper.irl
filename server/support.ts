@@ -77,13 +77,18 @@ where you are. In your <a href="#settings">settings</a>, you can turn on a remin
 end.</p>
 
 <h2>Playing with friends</h2>
-<p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} They get the app
+<p>From version 1.6, you can have friends in the game. Tap <strong>Friends</strong> in your profile and enter
+someone's username, or tap a player on a leaderboard and then <strong>Add friend</strong>. They find your request
+under Friends, and once they accept it, the <strong>Friends</strong> tab of the leaderboard shows both of you who's
+ahead, wherever you each play. To remove a friend, open their profile. They aren't told.</p>
+<p>To bring someone new to the game, tap <strong>Invite</strong> under Friends (before version 1.6, right in your
+profile) and send them a link.${page} They get the app
 with the button there, open it and tap “Invited by a friend?”. From version 1.5, your username fills
 itself in (their iPhone may ask whether the app may paste: that's your invitation), and if they have the
 app already, your link opens it. Otherwise they enter your username. From version 1.6, they then pick your
 team or a different one (the smallest of the other three); before, they join your team. Either way, once
-they've drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in
-their profile until they start drawing.</p>
+they've drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP, and you're friends in the game from the start.
+If they forgot, they can still do it in their profile (from version 1.6, under Friends) until they start drawing.</p>
 
 <h2>Sharing what you drew</h2>
 <p>After you tap <strong>Stop</strong>, a card shows what you drew. Tap <strong>Share</strong> to send a
@@ -140,7 +145,7 @@ can pick another one under Display in your <a href="#settings">settings</a>. On 
 <h2>Someone is being offensive</h2>
 <p>Tap their name on a leaderboard to open their profile. There you can <strong>Report</strong>
 them (reports are looked at, usually within a day) or <strong>Block</strong> them, which hides their
-name from you.</p>
+name from you. From version 1.6, someone you've blocked can't send you friend requests either.</p>
 
 <h2>Contact</h2>
 <p>${

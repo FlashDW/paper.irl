@@ -305,7 +305,7 @@ these but the promotional text can only be changed together with a new version.
 
   WHAT'S IN THE GAME
   • One live map, shared by everyone in the world
-  • Leaderboards for your neighborhood, city, country, and the world
+  • Leaderboards for your neighborhood, city, country, the world, and your friends
   • Streaks for drawing day after day
   • Invite friends to play with you or against you: you both earn XP
   • Pictures of your drawings to share
@@ -355,6 +355,8 @@ for tracking**:
   sign-in and password reset). Before the first email with news goes out to players (*Emailing all
   players* in the README), tick **Developer's Advertising or Marketing** for it as well: Apple counts
   emails you send to your players there. You can change these answers at any time, without a new version.
+- Contacts → **Contacts**, from version 1.6 (who a player's friends in the game are: Apple counts a "social
+  graph" as contacts. The app never looks at the iPhone's own contacts.)
 - Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
@@ -464,6 +466,9 @@ tracking**.
   ```
   New in 1.6:
   - Settings have a screen of their own: tap the button at the top right (your initial and pixel count) to open your profile, then the gear. Notifications, color-blind mode, the language, the ways to log in, logging out, "Delete account..." and the links to the privacy policy, terms and help moved there from the profile.
+  - Friends: on another player's profile (tap a name on the leaderboard), "Add friend" sends a request, which that player can accept or decline. "Friends" in the profile has the requests, the friends and a box to ask by username, and the leaderboard has a Friends tab. Players can't write to each other. Blocking a player also ends a friendship and keeps their requests away.
+  - A notification tells of a friend request. It only comes with notifications allowed, and has a switch in Settings.
+  - The app doesn't ask for the iPhone's contacts. App Privacy now lists Contacts because of the friends list in the game.
   ```
 
 - **What's New in This Version** (players see it; for 1.5):
@@ -513,7 +518,7 @@ while a new version is being prepared, and goes out with it:
 
   QUÉ TRAE EL JUEGO
   • Un solo mapa en vivo, el mismo para todo el mundo
-  • Clasificaciones de tu barrio, tu ciudad, tu país y el mundo
+  • Clasificaciones de tu barrio, tu ciudad, tu país, el mundo y tus amigos
   • Rachas por dibujar día tras día
   • Invita a tus amigos a jugar contigo o contra ti: los dos ganan XP
   • Imágenes de tus dibujos para compartir
