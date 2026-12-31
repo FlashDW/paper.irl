@@ -331,16 +331,15 @@ jobs:
           }
           if menu Lock; then
             sleep 4
-            xcrun simctl io booted screenshot "$out/locked.png" > /dev/null || true
-            menu Home || true
+            menu Home || true # (it wakes the screen)
             sleep 4
             xcrun simctl io booted screenshot "$out/lock-screen.png" > /dev/null || true
           fi
           kill "$launcher" 2> /dev/null || true
-          for shot in dynamic-island locked lock-screen; do
-            if [ -f "$out/$shot.png" ] && sips -Z 1200 "$out/$shot.png" --out "$RUNNER_TEMP/small.png" > /dev/null; then
-              echo "::group::Screenshot $shot, small (PNG as base64)"
-              base64 -i "$RUNNER_TEMP/small.png"
+          for shot in dynamic-island lock-screen; do
+            if [ -f "$out/$shot.png" ] && sips -Z 1200 -s format jpeg "$out/$shot.png" --out "$RUNNER_TEMP/small.jpg" > /dev/null; then
+              echo "::group::Screenshot $shot, small (JPEG as base64)"
+              base64 -i "$RUNNER_TEMP/small.jpg"
               echo
               echo "::endgroup::"
             fi
