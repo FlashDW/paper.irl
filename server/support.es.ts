@@ -50,8 +50,9 @@ en que tu racha esté por terminar. Desde la versión 1.6, toca a un jugador en 
 <p>Desde la versión 1.6, puedes tener amigos en el juego. Toca <strong>Amigos</strong> en tu perfil y escribe un
 nombre de usuario, o toca a alguien en una clasificación y luego <strong>Agregar a amigos</strong>. Esa persona
 encuentra tu solicitud en Amigos, y cuando la acepta, la pestaña <strong>Amigos</strong> de la clasificación les
-muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Para quitar a alguien de tus amigos, abre su
-perfil. No se le avisa.</p>
+muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Si alguien de tus amigos, desde otro equipo,
+te quita píxeles, la notificación dice quién fue. Para quitar a alguien de tus amigos, abre su perfil. No se le
+avisa.</p>
 <p>Para traer a alguien nuevo al juego, toca <strong>Invitar</strong> en Amigos (antes de la versión 1.6,
 directamente en tu perfil) y envíale un enlace.${page} Esa persona
 descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu

@@ -22,7 +22,7 @@ import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OPENED, OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
 import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
-import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
+import { ALERT_KINDS, OWNER_ALERTS, type LandAlert } from '../shared/alerts.js';
 import { isLang, type Lang } from '../shared/i18n.js';
 import type { Pusher } from './push.js';
 import { checkPassword, hashPassword, hashToken, ipKey, newToken, PASSWORD_MIN, Throttle, validPassword, verifyPassword } from './auth.js';
@@ -1023,7 +1023,8 @@ export function createApp(opts: AppOptions) {
   app.get('/api/alerts/last', (req, res) => {
     const player = playerOf(req);
     if (!player) return unknown(res);
-    res.json({ alert: store.lastAlert(player.id) });
+    const alert = store.lastAlert(player.id);
+    res.json({ alert: alert && ({ ...alert, friends: store.friendsNamed(player.id, alert.friends) } satisfies LandAlert) });
   });
   /** One to this phone in a few seconds, to see that they work: for whoever looks after or tests the game. */
   app.post('/api/alerts/test', async (req, res) => {

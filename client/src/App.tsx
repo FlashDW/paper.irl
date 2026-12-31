@@ -1137,7 +1137,7 @@ export function App() {
       setFollow(false);
       const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
       cm.current?.flyTo(lng, lat);
-      setLandCard({ text: takenText(alert.taken, t), at: alert.at });
+      setLandCard({ text: takenText(alert.taken, t, alert.friends), at: alert.at });
     } catch (e) {
       flewHome.current = flew;
       say((e as Error).message, 'error');

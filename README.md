@@ -390,7 +390,9 @@ to end and for friend requests: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the s
 settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
-and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
+and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). A friend who took some is named
+("maple_fox took 312 of your pixels", or "maple_fox and Red took…" if others did too), and that alert waits
+until an hour after they last took some: it leads to the place, and nobody is to be followed with it. Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
 alerts are on (`app.alerts`). The ones for friend requests are on without a tap once the iPhone lets the app
 send notifications at all (from version 1.6), with a switch to turn them off; they come at once, but wait for

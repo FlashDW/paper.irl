@@ -110,13 +110,20 @@ the app doesn't use your location in the background.</p>
   <li><strong>What you draw:</strong> the pixels you color, with your account and the time, and how
     many pixels you hold in each area of about 1 km by the hour you colored them. This is how your
     pixels are counted for the leaderboards and the time-lapse; it means the game's records include
-    the trails you drew while drawing was on. They are never shown to anyone with your name.</li>
+    the trails you drew while drawing was on. They aren't shown to anyone with your name${alerts ? `, except when
+    you take pixels from a friend (see Your friends in the game)` : ''}.</li>
   <li><strong>Your progress:</strong> counts for levels and achievements, such as pixels colored,
     distance, loops closed and the days you played, and when your streak began and last went on. Your
     days begin and end by your phone's time zone, which the server keeps only in memory${alerts ? ' (unless you turn on alerts)' : ''}.</li>
   <li><strong>Who invited you, if you say so,</strong> when, and whether you've both had the XP for it.</li>
   <li><strong>Your friends in the game:</strong> who you asked, who asked you, what the answer was, and when.
-    From version 1.6, also which players you've blocked, so that they can't ask you. They aren't told.</li>
+    From version 1.6, also which players you've blocked, so that they can't ask you. They aren't told.${
+      alerts
+        ? ` If you take
+    pixels from a friend who has the alert for their land on, that alert says your username, how many pixels, and
+    where on the map it was. It comes an hour or more after you last took some from them.`
+        : ''
+    }</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
     for whoever looks after the game to read${ownerMail ? ', who also gets an email about it' : ''}. The player you report
     isn't told who sent it. The game deletes reports once they have been dealt with, or with either account.</li>${
@@ -125,8 +132,8 @@ the app doesn't use your location in the background.</p>
   <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
     notifications, which alerts you want, and your language and time zone, so that they come in the
     right one and at the right time of day.
-    With the alert for your land on, also how many of your pixels other teams took since the last one,
-    when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
+    With the alert for your land on, also how many of your pixels other teams took since the last one, how many of
+    those each of your friends took, when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
     the ones about friend requests are on once you let the app send notifications, until you turn them off. Turning
     alerts off or logging out deletes your iPhone's address, language and time zone.</li>`
       : ''
@@ -173,7 +180,7 @@ anyone for them. The app sets no tracking cookies.</p>
 ${
     alerts
       ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
-    "Red took 312 of your pixels", or who wants to be your friend), never where that was. When you start playing, whoever looks after
+    "Red took 312 of your pixels", with a friend's username if it was one, or who wants to be your friend), never where that was. When you start playing, whoever looks after
     the game may get one too, with your username and team in it.</li>
 `
       : ''

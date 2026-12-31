@@ -18,16 +18,31 @@ export interface LandAlert {
   at: number;
   /** How many pixels each team took. */
   taken: Partial<Record<Team, number>>;
+  /** The player's friends who took some of those, each with the team it was for. */
+  friends: { username: string; team: Team; n: number }[];
   /** A cell in the middle of the biggest piece taken at once: where the map goes to show it. */
   x: number;
   y: number;
 }
 
-/** "Red took 312 of your pixels", or "Red and Blue took…": the team that took most first. */
-export function takenText(taken: LandAlert['taken'], t: Translate<SharedKey>): string {
-  const who = TEAMS.filter((team) => taken[team]).sort((a, b) => taken[b]! - taken[a]!);
-  const teams = listText(who.map((team) => t(TEAM_NAMES[team])), t) || t('Another team');
-  return t('{teams} {k|took|took} {n} of your pixels', { teams, k: who.length || 1, n: who.reduce((sum, team) => sum + taken[team]!, 0) });
+/** This many friends are named in one alert: with more, the rest count for their team. */
+const FRIENDS_NAMED = 3;
+/**
+ * "Red took 312 of your pixels", or "Red and Blue took…": the team that took most first. Friends go by
+ * their username, before the teams of whoever else took some: "maple_fox and Red took…".
+ */
+export function takenText(taken: LandAlert['taken'], t: Translate<SharedKey>, friends: LandAlert['friends'] = []): string {
+  const others = { ...taken };
+  const names = new Set<string>(); // (someone who changed teams in between is there twice)
+  for (const f of [...friends].sort((a, b) => b.n - a.n)) {
+    if (names.size === FRIENDS_NAMED && !names.has(f.username)) continue;
+    names.add(f.username);
+    others[f.team] = (others[f.team] ?? 0) - f.n;
+  }
+  const teams = TEAMS.filter((team) => others[team]! > 0).sort((a, b) => others[b]! - others[a]!);
+  const who = [...names, ...teams.map((team) => t(TEAM_NAMES[team]))];
+  const n = Object.values(taken).reduce((sum, some) => sum + some, 0);
+  return t('{teams} {k|took|took} {n} of your pixels', { teams: listText(who, t) || t('Another team'), k: who.length || 1, n });
 }
 
 /** "Red", "Red and Blue", "Red, Blue and Green". */

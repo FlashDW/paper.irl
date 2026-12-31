@@ -112,7 +112,7 @@ const SCHEMA_VERSION = 5;
  */
 export const MAP_RESET = 2;
 /** What a map reset erases. */
-const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
+const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'friend_losses', 'alerts', 'week_start'];
 
 /** A trip as it is saved (see 'trips'): the app's id for it, when it last drew or ended, how far it went (m), and its shape. */
 export interface SavedTrip {
@@ -123,7 +123,7 @@ export interface SavedTrip {
 }
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -396,13 +396,25 @@ const SCHEMA = `
     piece     INTEGER NOT NULL,
     PRIMARY KEY (player_id, team)
   ) WITHOUT ROWID;
-  -- The last alert each player got (taken: pixels by team, as JSON), for the app to show where it was.
+  -- How many of those a friend of theirs took, and when last, to say so by name. (These rows go with
+  -- either player by themselves, so that an earlier version of the server can delete one.)
+  CREATE TABLE IF NOT EXISTS friend_losses (
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    friend_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    team      TEXT NOT NULL,
+    n         INTEGER NOT NULL,
+    last_at   INTEGER NOT NULL,
+    PRIMARY KEY (player_id, friend_id, team)
+  ) WITHOUT ROWID;
+  -- The last alert each player got (taken: pixels by team, friends: those that friends took, both as
+  -- JSON), for the app to show where it was.
   CREATE TABLE IF NOT EXISTS alerts (
     player_id INTEGER PRIMARY KEY REFERENCES players(id),
     at        INTEGER NOT NULL,
     taken     TEXT NOT NULL,
     x         INTEGER NOT NULL,
-    y         INTEGER NOT NULL
+    y         INTEGER NOT NULL,
+    friends   TEXT NOT NULL DEFAULT '[]'
   );
 `;
 
@@ -487,7 +499,7 @@ export interface Friendship {
 }
 
 /** Pixels a team took from a player since their last alert (see the losses table). */
-interface Loss {
+export interface Loss {
   team: Team;
   n: number;
   since: number;
@@ -496,6 +508,17 @@ interface Loss {
   y: number;
   piece: number;
 }
+
+/** Those of them that a friend took: the friend's id, for which team, how many, and when last (see friend_losses). */
+export interface FriendLoss {
+  id: number;
+  team: Team;
+  n: number;
+  last_at: number;
+}
+
+/** An alert as it is saved: friends by their id, as they may change their username or be friends no more. */
+export type SavedAlert = Omit<LandAlert, 'friends'> & { friends: Omit<FriendLoss, 'last_at'>[] };
 
 /** A piece of the history, as in the table `strokes`. */
 export interface StrokeRow {
@@ -687,9 +710,13 @@ export class Store {
       losers: p('SELECT DISTINCT player_id FROM losses'),
       losses: p('SELECT team, n, since, last_at, x, y, piece FROM losses WHERE player_id = ?'),
       clearLosses: p('DELETE FROM losses WHERE player_id = ?'),
-      saveAlert: p('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y) VALUES (?, ?, ?, ?, ?)'),
+      addFriendLoss: p(`INSERT INTO friend_losses (player_id, friend_id, team, n, last_at) VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT (player_id, friend_id, team) DO UPDATE SET n = n + excluded.n, last_at = max(last_at, excluded.last_at)`),
+      friendLosses: p('SELECT friend_id AS id, team, n, last_at FROM friend_losses WHERE player_id = ?'),
+      clearFriendLosses: p('DELETE FROM friend_losses WHERE player_id = ?'),
+      saveAlert: p('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y, friends) VALUES (?, ?, ?, ?, ?, ?)'),
       dropAlert: p('DELETE FROM alerts WHERE player_id = ?'),
-      lastAlert: p('SELECT at, taken, x, y FROM alerts WHERE player_id = ?'),
+      lastAlert: p('SELECT at, taken, friends, x, y FROM alerts WHERE player_id = ?'),
       addOwned: p(`INSERT INTO ownership (player_id, owned) VALUES (?, ?)
                    ON CONFLICT (player_id) DO UPDATE SET owned = owned + excluded.owned`),
       // (Losing pixels: only players who hold some, and still have an account.)
@@ -848,7 +875,7 @@ export class Store {
       if (noStreaks) this.db.exec(STREAKS_FROM_DAYS);
       if (noFriends) this.db.exec(FRIENDS_FROM_INVITES);
       // (Added since these tables were made, which an earlier version of the server doesn't mind.)
-      for (const [table, column, otherwise] of [['push_devices', 'kinds', 'land'], ['push_devices', 'lang', 'en'], ['emails', 'lang', 'en']]) {
+      for (const [table, column, otherwise] of [['push_devices', 'kinds', 'land'], ['push_devices', 'lang', 'en'], ['emails', 'lang', 'en'], ['alerts', 'friends', '[]']]) {
         const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
         if (!columns.some((c) => c.name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT '${otherwise}'`);
       }
@@ -1078,6 +1105,10 @@ export class Store {
   // ---------- friends (see the friends table) ----------
   private friendship(by: number, to: number): Friendship | undefined {
     return this.q.friendship.get(by, to) as Friendship | undefined;
+  }
+
+  areFriends(a: number, b: number): boolean {
+    return this.friendship(a, b)?.state === 'friends' || this.friendship(b, a)?.state === 'friends';
   }
 
   /**
@@ -1535,18 +1566,35 @@ export class Store {
     return this.q.losses.all(playerId) as unknown as Loss[];
   }
 
-  clearLosses(playerId: number) {
-    this.q.clearLosses.run(playerId);
+  /** Counts the pixels that a friend took among a player's losses, to name them. */
+  addFriendLoss(playerId: number, by: FriendLoss) {
+    this.q.addFriendLoss.run(playerId, by.id, by.team, by.n, by.last_at);
   }
 
-  saveAlert(playerId: number, alert: LandAlert | null) {
-    if (alert) this.q.saveAlert.run(playerId, alert.at, JSON.stringify(alert.taken), alert.x, alert.y);
+  /** What friends took from a player since their last alert (only who still is one). */
+  friendLosses(playerId: number): FriendLoss[] {
+    const all = this.q.friendLosses.all(playerId) as unknown as FriendLoss[];
+    return all.filter((f) => this.areFriends(playerId, f.id));
+  }
+
+  clearLosses(playerId: number) {
+    this.q.clearLosses.run(playerId);
+    this.q.clearFriendLosses.run(playerId);
+  }
+
+  saveAlert(playerId: number, alert: SavedAlert | null) {
+    if (alert) this.q.saveAlert.run(playerId, alert.at, JSON.stringify(alert.taken), alert.x, alert.y, JSON.stringify(alert.friends));
     else this.q.dropAlert.run(playerId);
   }
 
-  lastAlert(playerId: number): LandAlert | null {
-    const r = this.q.lastAlert.get(playerId) as (Omit<LandAlert, 'taken'> & { taken: string }) | undefined;
-    return r ? { at: r.at, taken: JSON.parse(r.taken), x: r.x, y: r.y } : null;
+  lastAlert(playerId: number): SavedAlert | null {
+    const r = this.q.lastAlert.get(playerId) as (Omit<SavedAlert, 'taken' | 'friends'> & { taken: string; friends: string }) | undefined;
+    return r ? { at: r.at, taken: JSON.parse(r.taken), friends: JSON.parse(r.friends), x: r.x, y: r.y } : null;
+  }
+
+  /** The friends in an alert by the username they have now. Who isn't one any more only counts for their team. */
+  friendsNamed(playerId: number, friends: SavedAlert['friends']): LandAlert['friends'] {
+    return friends.flatMap(({ id, team, n }) => (this.areFriends(playerId, id) ? [{ username: this.playerById(id)!.username, team, n }] : []));
   }
 
   // ---------- stats & leaderboards ----------

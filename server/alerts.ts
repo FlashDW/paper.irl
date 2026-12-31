@@ -1,7 +1,7 @@
-import { friendAskText, friendYesText, joinedText, streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
+import { friendAskText, friendYesText, joinedText, streakEndText, takenText } from '../shared/alerts.js';
 import type { Team } from '../shared/protocol.js';
 import { Throttle } from './auth.js';
-import type { Friendship, Painted, Store } from './db.js';
+import type { FriendLoss, Friendship, Loss, Painted, SavedAlert, Store } from './db.js';
 import { WORDS, type Words } from './lang.js';
 import type { Pusher } from './push.js';
 import { timeIn } from './zones.js';
@@ -11,7 +11,8 @@ import { timeIn } from './zones.js';
  * turned it on:
  * - when another team takes their land (LandAlerts). Losses are added up (kept in the database, so a
  *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
- *   too often, and never at night where the player's phone is;
+ *   too often, and never at night where the player's phone is. Friends who took some are named, but
+ *   only a while after they were there;
  * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day;
  * - when someone asks to be their friend, or says yes to that (FriendAlerts): at once, but not at night;
  * - for whoever looks after the game, when someone makes an account (JoinAlerts): at once, at any hour.
@@ -23,6 +24,11 @@ export interface AlertTimings {
   quietMs: number;
   /** …but no longer than this since they started. */
   longestMs: number;
+  /**
+   * An alert that names a friend waits until they have taken nothing for this long: it says where, too,
+   * and nobody is to be followed with it.
+   */
+  friendMs: number;
   /** At least this long between two alerts to the same player. */
   gapMs: number;
   /** The hours of the day (on the player's phone) alerts may come: from, and until before. */
@@ -42,6 +48,7 @@ export const ALERT_TIMINGS: AlertTimings = {
   minPixels: 10,
   quietMs: 5 * 60_000,
   longestMs: 30 * 60_000,
+  friendMs: 3600_000,
   gapMs: 3 * 3600_000,
   day: [8, 22],
   retryMs: 10 * 60_000,
@@ -79,6 +86,7 @@ export class LandAlerts {
       if (!this.store.hasPushDevice(id)) continue;
       const middle = list[list.length >> 1].pixel;
       this.store.addLoss(id, team, list.length, middle, this.now(), this.timings.quietMs);
+      if (this.store.areFriends(id, byPlayer)) this.store.addFriendLoss(id, { id: byPlayer, team, n: list.length, last_at: this.now() });
     }
   }
 
@@ -99,25 +107,28 @@ export class LandAlerts {
       const last = Math.max(...losses.map((l) => l.last_at));
       const since = Math.min(...losses.filter((l) => l.last_at > last - t.quietMs).map((l) => l.since));
       if (now - last < t.quietMs && now - since < t.longestMs) continue;
+      const friends = this.store.friendLosses(id);
+      if (friends.some((f) => now - f.last_at < t.friendMs)) continue;
       const before = this.store.lastAlert(id);
       if (before && now - before.at < t.gapMs) continue;
       const { hour } = timeIn(devices[0].zone, now);
       if (hour < t.day[0] || hour >= t.day[1]) continue;
-      due.push(this.send(id, devices, losses, before));
+      due.push(this.send(id, devices, losses, friends, before));
     }
     await Promise.all(due);
   }
 
-  private async send(id: number, devices: ReturnType<Store['pushDevices']>, losses: ReturnType<Store['losses']>, before: LandAlert | null) {
+  private async send(id: number, devices: ReturnType<Store['pushDevices']>, losses: Loss[], friends: FriendLoss[], before: SavedAlert | null) {
     this.sending.add(id);
     try {
       const biggest = losses.reduce((a, b) => (b.piece > a.piece ? b : a));
-      const taken: LandAlert['taken'] = {};
+      const taken: SavedAlert['taken'] = {};
       for (const l of losses) taken[l.team] = l.n;
       // Counted as told before Apple answers, so pixels taken meanwhile go toward the next one.
-      this.store.saveAlert(id, { at: this.now(), taken, x: biggest.x, y: biggest.y });
+      this.store.saveAlert(id, { at: this.now(), taken, friends: friends.map(({ id, team, n }) => ({ id, team, n })), x: biggest.x, y: biggest.y });
       this.store.clearLosses(id);
-      const note = (t: Words) => ({ title: takenText(taken, t), body: t('Tap to see where, and go take them back.'), kind: 'land' });
+      const named = this.store.friendsNamed(id, friends);
+      const note = (t: Words) => ({ title: takenText(taken, t, named), body: t('Tap to see where, and go take them back.'), kind: 'land' });
       const results = await Promise.all(devices.map((d) => this.deliver(d.device, note(WORDS[d.lang]))));
       this.retryAt.delete(id);
       if (results.includes('sent') || !results.includes('later')) return;
@@ -125,6 +136,7 @@ export class LandAlerts {
       if (!this.store.playerById(id)) return;
       this.store.saveAlert(id, before);
       for (const l of losses) this.store.addLoss(id, l.team, l.n, l, l.last_at, 0, l);
+      for (const f of friends) if (this.store.areFriends(id, f.id)) this.store.addFriendLoss(id, f);
       this.retryAt.set(id, this.now() + this.timings.retryMs);
     } finally {
       this.sending.delete(id);

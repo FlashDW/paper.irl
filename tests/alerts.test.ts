@@ -30,6 +30,21 @@ test('the wording: who took how much, the most first', () => {
   assert.equal(takenText({ red: 3, blue: 2, yellow: 5 }, WORDS.en), 'Yellow, Red and Blue took 10 of your pixels');
 });
 
+test('the wording with friends: they go by their username, before the teams of whoever else took some', () => {
+  const by = (username: string, team: Team, n: number) => ({ username, team, n });
+  const fox = by('maple_fox', 'red', 200);
+  assert.equal(takenText({ red: 200 }, WORDS.en, [fox]), 'maple_fox took 200 of your pixels');
+  assert.equal(takenText({ red: 200 }, WORDS.es, [fox]), 'maple_fox te quitó 200 píxeles');
+  assert.equal(takenText({ red: 312 }, WORDS.en, [fox]), 'maple_fox and Red took 312 of your pixels', 'someone else on Red too');
+  assert.equal(takenText({ red: 200, blue: 900 }, WORDS.es, [fox]), 'maple_fox y Azul te quitaron 1,100 píxeles');
+  assert.equal(takenText({ red: 200, blue: 300 }, WORDS.en, [fox, by('nova', 'blue', 300)]), 'nova and maple_fox took 500 of your pixels');
+  // Many: the ones who took the most are named, and the others count for their team.
+  const many = [fox, by('nova', 'red', 5), by('ines', 'blue', 30), by('theo_r', 'blue', 20)];
+  assert.equal(takenText({ red: 205, blue: 50 }, WORDS.en, many), 'maple_fox, ines, theo_r and Red took 255 of your pixels');
+  // Someone who changed teams in between is one friend.
+  assert.equal(takenText({ red: 200, blue: 7 }, WORDS.en, [fox, by('maple_fox', 'blue', 7)]), 'maple_fox took 207 of your pixels');
+});
+
 // ---------- when they are sent ----------
 /** A store with a clock, two players and a stand-in for Apple. */
 function setup(name: string) {
@@ -70,7 +85,7 @@ test('losses are told once, together, when the other team has been quiet for a b
   assert.deepEqual(await s.later(2 * MIN), ['Red took 32 of your pixels']);
   assert.equal(s.sent[0].device, phone(1));
   assert.equal(s.sent[0].note.kind, 'land');
-  assert.deepEqual(s.store.lastAlert(s.alice.id), { at: s.now, taken: { red: 32 }, x: 1040, y: 1 }, 'the middle of the biggest piece');
+  assert.deepEqual(s.store.lastAlert(s.alice.id), { at: s.now, taken: { red: 32 }, friends: [], x: 1040, y: 1 }, 'the middle of the biggest piece');
   assert.deepEqual(await s.later(MIN), [], 'only once');
 
   // At most every few hours; what is taken meanwhile is told then, by team.
@@ -83,6 +98,85 @@ test('losses are told once, together, when the other team has been quiet for a b
   assert.deepEqual(await s.later(4 * HOUR), []);
   assert.deepEqual(s.store.playersWithLosses(), []);
   s.store.close();
+});
+
+test('a friend who takes some is named, an hour after they were there', async () => {
+  const s = setup('friend');
+  const { alice, bob, cleo, store } = s;
+  const last = () => {
+    const alert = store.lastAlert(alice.id)!;
+    return store.friendsNamed(alice.id, alert.friends);
+  };
+  store.askFriend(alice.id, bob.id);
+  s.take(row(1, 200), 'green', alice.id);
+  s.take(row(1, 20), 'red', bob.id);
+  assert.deepEqual(await s.later(6 * MIN), ['Red took 20 of your pixels'], 'only asked: not friends yet');
+
+  store.askFriend(bob.id, alice.id);
+  s.now += 3 * HOUR;
+  s.take(row(1, 20, 1020), 'red', bob.id);
+  assert.deepEqual(await s.later(40 * MIN), [], 'so that nobody can follow them with it');
+  s.take(row(1, 5, 1040), 'red', bob.id);
+  assert.deepEqual(await s.later(59 * MIN), [], 'an hour after the last of it');
+  assert.deepEqual(await s.later(MIN), ['Bob took 25 of your pixels']);
+  assert.deepEqual(last(), [{ username: 'Bob', team: 'red', n: 25 }]);
+  assert.equal(s.sent.at(-1)!.note.player, undefined, 'tapping it shows the land, not their profile');
+
+  // With others: what they took counts for their team. Apple can't be reached the first time.
+  s.now += 3 * HOUR;
+  s.take(row(1, 30, 1050), 'red', bob.id);
+  s.take(row(1, 10, 1080), 'blue', cleo.id);
+  s.says = () => 'later';
+  assert.deepEqual(await s.later(HOUR), ['Bob and Blue took 40 of your pixels']);
+  assert.deepEqual(last(), [{ username: 'Bob', team: 'red', n: 25 }], 'the one before, as this one was not told');
+  s.says = () => 'sent';
+  assert.deepEqual(await s.later(10 * MIN), ['Bob and Blue took 40 of your pixels']);
+  // By their new name, and by none once they aren't friends any more.
+  assert.equal(store.rename(bob.id, 'Bobby'), true);
+  assert.deepEqual(last(), [{ username: 'Bobby', team: 'red', n: 30 }]);
+  s.now = Date.UTC(2027, 0, 6, 15, 0);
+  s.take(row(1, 15, 1100), 'red', bob.id);
+  store.dropFriend(alice.id, bob.id);
+  assert.deepEqual(last(), []);
+  assert.deepEqual(await s.later(6 * MIN), ['Red took 15 of your pixels'], 'and nothing to wait for');
+  assert.deepEqual(store.lastAlert(alice.id)!.friends, []);
+
+  // Deleting their account leaves nothing of them behind.
+  store.askFriend(alice.id, cleo.id);
+  store.askFriend(cleo.id, alice.id);
+  s.take(row(1, 12, 1120), 'blue', cleo.id);
+  assert.deepEqual(store.friendLosses(alice.id).map((f) => [f.id, f.n]), [[cleo.id, 12]]);
+  store.deletePlayer(cleo.id);
+  assert.deepEqual(store.friendLosses(alice.id), []);
+  assert.deepEqual(await s.later(3 * HOUR), ['Blue took 12 of your pixels']);
+  store.close();
+});
+
+test('a database from before friends were named keeps its alerts, and an earlier version of the server still works with this one', () => {
+  const s = setup('older');
+  s.store.askFriend(s.alice.id, s.bob.id);
+  s.store.askFriend(s.bob.id, s.alice.id);
+  s.store.saveAlert(s.alice.id, { at: 5, taken: { red: 32 }, friends: [], x: 1040, y: 1 });
+  s.store.close();
+  const file = join(dir, 'older.db');
+  let db = new DatabaseSync(file);
+  db.exec('DROP TABLE friend_losses; ALTER TABLE alerts DROP COLUMN friends');
+  db.close();
+  let store = new Store(file, 21);
+  assert.deepEqual(store.lastAlert(s.alice.id), { at: 5, taken: { red: 32 }, friends: [], x: 1040, y: 1 });
+  store.addFriendLoss(s.alice.id, { id: s.bob.id, team: 'red', n: 7, last_at: 5 });
+  store.close();
+  // What the version before does: it knows neither the column nor the table.
+  db = new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys = ON');
+  db.prepare('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y) VALUES (?, ?, ?, ?, ?)').run(s.alice.id, 6, '{"blue":11}', 1, 2);
+  for (const table of ['sessions', 'friends']) db.prepare(`DELETE FROM ${table} WHERE player_id = ?`).run(s.bob.id);
+  db.prepare('DELETE FROM players WHERE id = ?').run(s.bob.id);
+  db.close();
+  store = new Store(file, 21);
+  assert.deepEqual(store.lastAlert(s.alice.id), { at: 6, taken: { blue: 11 }, friends: [], x: 1, y: 2 });
+  assert.deepEqual(store.friendLosses(s.alice.id), []);
+  store.close();
 });
 
 test('someone taking land for a long time is told about after half an hour', async () => {
@@ -423,6 +517,21 @@ test('walking through another player’s land alerts their iPhone, and the app i
     assert.equal(alert.y, 700_000);
     assert.ok(alert.x >= 600_010 && alert.x <= 600_030);
     assert.deepEqual((await ask('/api/alerts/last', ben)).body, { alert: null }, 'only told to Ann');
+    assert.deepEqual(alert.friends, []);
+
+    // Once they are friends, Ann reads who it was, in the alert and in the app.
+    await ask('/api/friends', ann, { username: 'Ben' });
+    await ask('/api/friends', ben, { username: 'Ann' });
+    now += 3 * HOUR;
+    await walk(ben, 600_035, 600_045);
+    now += HOUR;
+    await app.sendAlerts();
+    const said = got.filter((g) => g.body.kind === 'land').at(-1)!;
+    assert.equal(said.body.aps.alert.title, 'Ben took 11 of your pixels');
+    const named = (await ask('/api/alerts/last', ann)).body.alert;
+    assert.deepEqual(named.friends, [{ username: 'Ben', team: 'red', n: 11 }]);
+    assert.equal(takenText(named.taken, WORDS.en, named.friends), said.body.aps.alert.title);
+    assert.doesNotMatch(JSON.stringify(said.body), /[67]00000/, 'the place is not sent through Apple');
 
     // Trying them out: only for whoever looks after the game, on their own phone.
     assert.equal((await ask('/api/alerts/test', ann, {})).status, 403);
@@ -436,6 +545,7 @@ test('walking through another player’s land alerts their iPhone, and the app i
     // The privacy policy says so where alerts are on, and only there.
     const policy = async (from: string) => (await fetch(`${from}/privacy`)).text();
     assert.match(await policy(url), /Alerts, if you turn them on/);
+    assert.match(await policy(url), /that alert says your username, how many pixels, and\s+where on the map it was/);
     const without = createApp({ port: 0, dbPath: join(dir, 'without.db'), gridLevel: 21, maxAccuracyMeters: 150, relaxedAccuracyMeters: 5000, maxSpeedMps: 120, devLocationAllowed: false, nearbyRadius: 1024, hoodProvider: null });
     try {
       const other = `http://localhost:${await without.listen()}`;
