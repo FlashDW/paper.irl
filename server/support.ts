@@ -76,7 +76,7 @@ your <a href="#settings">settings</a>. Location allowed <strong>While Using the 
 <p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
 drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
 where you are. In your <a href="#settings">settings</a>, you can turn on a reminder for the evening your streak is about to
-end.</p>
+end. From version 1.6, tap a player on a leaderboard to see theirs.</p>
 
 <h2>Playing with friends</h2>
 <p>From version 1.6, you can have friends in the game. Tap <strong>Friends</strong> in your profile and enter

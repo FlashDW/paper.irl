@@ -491,6 +491,7 @@ tracking**.
   - While the player draws, a Live Activity shows it on the lock screen and in the Dynamic Island: their team, the time, and the pixels, distance and loops so far. It starts with "Start drawing" and ends with "Stop". It shows no places, and doesn't use push notifications.
   - When a loop fills in, the map zooms out to show all of it, then goes back to the player. Loops closed while the phone was locked are shown when the player comes back.
   - A player who was invited picks a team: their friend's, or a different one.
+  - Another player's profile also shows their streak: how many days in a row they have drawn.
   - The app uses location exactly as before.
   ```
 
@@ -502,6 +503,7 @@ tracking**.
   • Close a loop, and the map zooms out to show all of it filling in. Loops you missed play when you come back.
   • Drawing is smoother: the map and your trail glide along with you.
   • Invited by a friend? Join their team, or play against them.
+  • Tap a player to see their streak.
   • The time-lapse works at any zoom, up to the whole globe.
   • Settings have a screen of their own.
   ```
@@ -576,6 +578,7 @@ while a new version is being prepared, and goes out with it:
   • Cierra un circuito y el mapa se aleja para mostrar cómo se rellena entero. Los que te perdiste se ven cuando vuelves.
   • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.
   • ¿Te invitó alguien? Entra en su equipo o juega en su contra.
+  • Toca a un jugador para ver su racha.
   • La cámara rápida funciona con cualquier zoom, hasta el globo entero.
   • La configuración tiene su propia pantalla.
   ```

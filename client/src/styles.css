@@ -220,6 +220,9 @@ button:disabled { cursor: default; }
 .own-name-form .secondary, .report-form .secondary { padding: 0 16px; background: var(--surface); border: 1px solid var(--line); }
 .stat { background: var(--surface-2); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
 .stat-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* (Another player's streak: the flame, the number as big as the others, and "days" small next to it.) */
+.streak-days { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1; min-height: 31px; }
+.streak-days b { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 .stat-label { font-size: 13px; color: var(--ink-2); }
 .stat-rank { font-size: 13px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
 
