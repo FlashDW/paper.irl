@@ -230,8 +230,8 @@ export const isDirectLocal = (addr: string | undefined, headers: Headers) =>
   isLoopback(addr) && !isProxied(headers) && typeof headers.host === 'string' && LOCAL_HOST_RE.test(headers.host);
 const EDIT_REPLAY_LIMIT = 50_000;
 const MAX_REPLAY_CELLS = 4096;
-/** A time-lapse is at most this many squares a side. */
-const MAX_REPLAY_SQUARES = 1024;
+/** A time-lapse is at most this many squares a side. (Room for the whole globe, in squares of a screen pixel or two.) */
+const MAX_REPLAY_SQUARES = 2048;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
 /** A player can change their username this many times a day (in any 24 hours). */

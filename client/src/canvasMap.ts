@@ -232,6 +232,10 @@ const FX_WAIT_BIG_TILES = 20_000;
 
 /** What a time-lapse takes the place of. */
 const LIVE_LAYERS = ['pixels', 'fresh', 'overview', 'heat', 'trail', 'trail-edge', 'tip', 'tip-edge'];
+/** Its own (and its marks: see showMarks). */
+const REPLAY_LAYERS = ['replay-edge', 'replay'];
+/** Its squares have an edge that makes them bigger, less and less up to this zoom. */
+const REPLAY_EDGE_MAX_ZOOM = 12;
 
 /** A pixel you draw grows in for this long (ms). */
 const GROW_MS = 260;
@@ -291,6 +295,8 @@ export class CanvasMap {
   private fx: FillFx | null = null;
   /** The map's labels with names in them (by layer), as its style has them. */
   private labels = new Map<string, ExpressionSpecification>();
+  /** Those of its layers that have a dot for each town, seen from far out. */
+  private townDots: string[] = [];
   private liveFills = new Map<number, LiveFill>();
 
   constructor(
@@ -354,6 +360,7 @@ export class CanvasMap {
     startupMark(style === BLANK_STYLE ? 'map style not reached (blank map)' : 'map style loaded');
     if (this.destroyed) return;
     for (const l of style.layers) {
+      if (l.type === 'symbol' && l['source-layer'] === 'place' && l.layout?.['icon-image']) this.townDots.push(l.id);
       const label = l.type === 'symbol' && l.layout?.['text-field'];
       if (!label || !JSON.stringify(label).includes('name')) continue;
       this.labels.set(l.id, label as ExpressionSpecification);
@@ -625,7 +632,16 @@ export class CanvasMap {
         'line-width': ['case', ['get', 'selected'], 2.5, ['get', 'mine'], 1.8, 1],
       },
     });
-    m.addSource('replay', { type: 'geojson', data: fc(), buffer: 0, tolerance: 0 });
+    m.addSource('replay', { type: 'geojson', data: fc(), buffer: 4, tolerance: 0 });
+    // Far out its squares are a screen pixel or two (see replayView): this makes them just big enough to see.
+    m.addLayer({
+      id: 'replay-edge',
+      type: 'line',
+      source: 'replay',
+      maxzoom: REPLAY_EDGE_MAX_ZOOM,
+      layout: { visibility: 'none' },
+      paint: { 'line-color': teamFill(), 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, REPLAY_EDGE_MAX_ZOOM, 0] },
+    });
     m.addLayer({
       id: 'replay',
       type: 'fill',
@@ -723,6 +739,7 @@ export class CanvasMap {
     const parts = this.parts;
     for (const id of ['pixels', 'fresh', 'replay', 'me-accuracy']) parts.setPaint(id, 'fill-color', teamFill());
     parts.setPaint('areas-fill', 'fill-color', ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111']);
+    parts.setPaint('replay-edge', 'line-color', teamFill());
     parts.setPaint('me-dot', 'circle-color', teamFill());
     if (this.worldTint) parts.setPaint('world-tint', 'fill-color', teamHex(this.worldTint));
     for (const [f, region] of this.replayRegions) region.color = this.fillHex(f);
@@ -1977,13 +1994,11 @@ export class CanvasMap {
 
   /**
    * What a time-lapse of the map as it is now has to show: the pixels in view, and how many of them a
-   * side its squares are to be (a power of two), so that they can be seen: about 2 screen pixels, and
-   * up to twice that far out, where a town is only a few of them.
+   * side its squares are to be (a power of two): as many as on the overview tiles at this zoom, so what
+   * is drawn is as big as on the map, one or two screen pixels at least.
    */
   replayView() {
-    const zoom = this.map.getZoom();
-    const px = Math.max(1.5, Math.min(4.5, 1.5 + (11 - zoom) / 2));
-    const step = 2 ** Math.max(0, Math.ceil(Math.log2((px * 2 ** this.level) / (512 * 2 ** zoom))));
+    const step = 2 ** Math.max(0, this.level - 9 - Math.floor(this.map.getZoom()));
     return { area: this.visibleCells(), step };
   }
 
@@ -2029,7 +2044,9 @@ export class CanvasMap {
     // (What had flooded in by then already has.)
     for (const f of plan.fills) if (f.at + f.ms <= ms) this.replayDrawn.set(f, 0);
     for (const id of LIVE_LAYERS) this.parts.setLayout(id, 'visibility', 'none');
-    this.parts.setLayout('replay', 'visibility', 'visible');
+    for (const id of REPLAY_LAYERS) this.parts.setLayout(id, 'visibility', 'visible');
+    // (Far out, a town's dot would cover all that was drawn there.)
+    for (const id of this.townDots) this.parts.setPaint(id, 'icon-opacity', 0);
     this.showMarks();
     this.drawReplay(plan.countAt(ms));
   }
@@ -2136,7 +2153,8 @@ export class CanvasMap {
     this.replayTimer = 0;
     this.fx?.clear();
     for (const id of LIVE_LAYERS) this.parts.setLayout(id, 'visibility', 'visible');
-    this.parts.setLayout('replay', 'visibility', 'none');
+    for (const id of REPLAY_LAYERS) this.parts.setLayout(id, 'visibility', 'none');
+    for (const id of this.townDots) this.parts.setPaint(id, 'icon-opacity', 1);
     this.parts.setData('replay', fc());
     this.replayPlan = null;
     this.showMarks();

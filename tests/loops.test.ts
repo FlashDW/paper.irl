@@ -247,7 +247,7 @@ test('the time-lapse of any part of the map, in squares: each change of color on
 
   // The whole world: as big as squares have to be, whatever is asked for.
   const world = await lapse({ x: 0, y: 0 }, { x: 2 ** L - 1, y: 2 ** L - 1 }, 1);
-  assert.equal(world.step, 2 ** L / 1024);
+  assert.equal(world.step, 2 ** L / 2048);
   assert.ok(world.edits.length > 0);
   assert.equal(world.edits.at(-1)![2], TEAM_COLORS.red, 'red drew last');
   const one = await lapse({ x: 0, y: 0 }, { x: 2 ** L - 1, y: 2 ** L - 1 }, 2 ** 60);

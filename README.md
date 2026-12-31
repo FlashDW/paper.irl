@@ -542,7 +542,7 @@ listed in `.env.example`.
     cell to the next with the time between (merged over up to 10 minutes or 2,000 cells), and filled
     loops as their rows of cells (first and last cell per row). `/api/edits` marks a loop's pixels,
     and the time-lapse (`shared/replay.ts`) plays each loop as one flood rather than row by row.
-    Zoomed out, the app asks for squares of `step` pixels a side that are big enough to see, and gets
+    Zoomed out, the app asks for squares of `step` pixels a side, as on the overview tiles, and gets
     each change of a square's color (`server/lapse.ts`), in bigger squares still if that's more than
     50,000. All of the history may have to be read for that, so it goes a slice at a time, one time-lapse
     after another, and the game carries on meanwhile. Versions before 1.6 don't say `step`, and are
