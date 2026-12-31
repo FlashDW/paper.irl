@@ -118,10 +118,10 @@ const PERIOD_TABS: { id: Period; label: PlainKey }[] = [
   { id: 'all', label: 'All time' },
 ];
 const PERIOD_TEXT: Record<Exclude<Period, 'all'>, PlainKey> = {
-  day: 'in the past day',
-  week: 'in the past week',
-  month: 'in the past 30 days',
-  year: 'in the past year',
+  day: 'today',
+  week: 'this week',
+  month: 'this month',
+  year: 'this year',
 };
 const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<AreaScope, PlainKey>;
 

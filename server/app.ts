@@ -21,7 +21,7 @@ import { FriendAlerts, JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings }
 import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OPENED, OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
-import { dayBySun, isZone, knownZone, timeIn } from './zones.js';
+import { dayBySun, isZone, knownZone, periodStart, timeIn } from './zones.js';
 import { ALERT_KINDS, OWNER_ALERTS } from '../shared/alerts.js';
 import { isLang, type Lang } from '../shared/i18n.js';
 import type { Pusher } from './push.js';
@@ -1631,25 +1631,40 @@ export function createApp(opts: AppOptions) {
     return rows;
   };
 
-  const sinceOf = (period: Period) => (period === 'all' ? 0 : Date.now() - PERIOD_MS[period]);
+  /** A leaderboard's time frame: the pixels it counts were drawn at or after `since` (0: any time). `key` is for the caches. */
+  interface TimeFrame {
+    period: Period;
+    since: number;
+    key: string;
+  }
+  /**
+   * Today, this week, this month or this year, by the calendar in the time zone the app says it is in
+   * (`zone`). Versions before that don't say, and call it "the past day", so that's what they get.
+   */
+  const timeFrame = (period: Period, zone: unknown): TimeFrame => {
+    if (period === 'all') return { period, since: 0, key: period };
+    if (zone === undefined) return { period, since: clock() - PERIOD_MS[period], key: period };
+    const since = periodStart(period, knownZone(zone), clock());
+    return { period, since, key: `since ${since}` };
+  };
 
   /** Everyone, in a time frame (all time is the plain ownership counters). */
-  function worldPeriodBoard(period: Period, me: string | undefined): Leaderboard {
+  function worldPeriodBoard({ period, since, key }: TimeFrame, me: string | undefined): Leaderboard {
     if (period === 'all') {
       const board = worldBoard();
       const s = me ? store.stats(me) : undefined;
       const you = s ? { rank: s.owned ? s.rank : null, value: s.owned } : undefined;
       return { ...board, you };
     }
-    const rows = cachedRows(`world|${period}`, () => store.boardRows(sinceOf(period)));
+    const rows = cachedRows(`world|${key}`, () => store.boardRows(since));
     return { scope: 'world', period, ...finishBoard(rows, me, true) };
   }
 
   /** You and your friends, wherever you all draw: everyone is on it, also at 0. */
-  function friendsBoard(period: Period, player: Player): Leaderboard {
+  function friendsBoard({ period, since, key }: TimeFrame, player: Player): Leaderboard {
     const all = store.playersWithPixels([player.id, ...store.friendsOf(player.id).friends]);
     if (period === 'all') return { scope: 'friends', period, ...finishBoard(all, player.username) };
-    const drawn = new Map(cachedRows(`world|${period}`, () => store.boardRows(sinceOf(period))).map((r) => [r.id, r.value]));
+    const drawn = new Map(cachedRows(`world|${key}`, () => store.boardRows(since)).map((r) => [r.id, r.value]));
     const rows = all.map((r) => ({ ...r, value: drawn.get(r.id) ?? 0 })).sort((a, b) => b.value - a.value || a.username.localeCompare(b.username));
     return { scope: 'friends', period, ...finishBoard(rows, player.username) };
   }
@@ -1657,9 +1672,9 @@ export function createApp(opts: AppOptions) {
   const countryCode = (key: string) => key.slice('country:'.length);
 
   /** A city or country board, for its area id (0: none found here). */
-  function areaBoard(kind: 'city' | 'country', id: number, period: Period, me: string | undefined): Leaderboard {
+  function areaBoard(kind: 'city' | 'country', id: number, { period, since, key }: TimeFrame, me: string | undefined): Leaderboard {
     const row = store.areaById(id)!;
-    const rows = cachedRows(`${kind}:${id}|${period}`, () => store.boardRows(sinceOf(period), { kind, id }));
+    const rows = cachedRows(`${kind}:${id}|${key}`, () => store.boardRows(since, { kind, id }));
     const shape = kind === 'city' ? store.shape(id) : undefined;
     const bbox = shape?.geometry ? ([shape.west, shape.south, shape.east, shape.north] as [number, number, number, number]) : undefined;
     return {
@@ -1673,15 +1688,15 @@ export function createApp(opts: AppOptions) {
   });
 
   /** The city or country containing cell (x, y), in a time frame. */
-  async function placeBoard(kind: 'city' | 'country', x: number, y: number, period: Period, me: string | undefined, t: Words): Promise<Leaderboard> {
+  async function placeBoard(kind: 'city' | 'country', x: number, y: number, frame: TimeFrame, me: string | undefined, t: Words): Promise<Leaderboard> {
     const place = await places.at(x, y);
     const found = place?.[kind];
     if (!found) {
       const name = t(kind === 'city' ? 'Your city' : 'Your country');
       const status = place ? 'ready' : places.status(x, y);
-      return emptyBoard(kind, period, me, { id: null, name, kind, status });
+      return emptyBoard(kind, frame.period, me, { id: null, name, kind, status });
     }
-    return areaBoard(kind, found.id, period, me);
+    return areaBoard(kind, found.id, frame, me);
   }
 
   /** Pixels per player inside a neighbourhood, drawn at or after `since`. */
@@ -1694,8 +1709,8 @@ export function createApp(opts: AppOptions) {
     });
   }
 
-  function hoodBoardOf(hood: Hood, period: Period, me: string | undefined): Leaderboard {
-    const rows = cachedRows(`hood:${hood.id}|${period}`, () => hoodRows(hood, sinceOf(period)));
+  function hoodBoardOf(hood: Hood, { period, since, key }: TimeFrame, me: string | undefined): Leaderboard {
+    const rows = cachedRows(`hood:${hood.id}|${key}`, () => hoodRows(hood, since));
     return {
       scope: 'hood', period, ...finishBoard(rows, me),
       area: { id: hood.id, name: hood.name, kind: hood.kind, bbox: [hood.west, hood.south, hood.east, hood.north] },
@@ -1703,39 +1718,39 @@ export function createApp(opts: AppOptions) {
   }
 
   /** Leaderboard for the neighbourhood containing cell (x, y), or a fixed radius around it. */
-  async function hoodBoard(x: number, y: number, period: Period, me: string | undefined, t: Words): Promise<Leaderboard> {
+  async function hoodBoard(x: number, y: number, frame: TimeFrame, me: string | undefined, t: Words): Promise<Leaderboard> {
     const [lng, lat] = gridToLngLat(x + 0.5, y + 0.5, L);
     const hood = await hoods.at(lng, lat);
-    if (hood) return hoodBoardOf(hood, period, me);
-    const since = sinceOf(period);
+    if (hood) return hoodBoardOf(hood, frame, me);
     const r = opts.nearbyRadius;
-    const rows = store.tally(x - r, y - r, x + r, y + r, since);
+    const rows = store.tally(x - r, y - r, x + r, y + r, frame.since);
     const km = Math.max(1, Math.round((cellSizeMeters(lat, L) * r) / 1000));
     const area = { id: null, name: t('Within ~{km} km', { km }), kind: 'radius', status: hoods.status(lng, lat) };
-    return { scope: 'hood', period, ...finishBoard(rows, me), area };
+    return { scope: 'hood', period: frame.period, ...finishBoard(rows, me), area };
   }
 
   /** The board of a given area (picked on the map), or null if there is no such area. */
-  function pickedBoard(scope: AreaScope, id: string, period: Period, me: string | undefined): Leaderboard | null {
+  function pickedBoard(scope: AreaScope, id: string, frame: TimeFrame, me: string | undefined): Leaderboard | null {
     if (scope === 'hood') {
       const hood = hoods.byId(id);
-      return hood ? hoodBoardOf(hood, period, me) : null;
+      return hood ? hoodBoardOf(hood, frame, me) : null;
     }
     if (scope === 'city') {
       const row = /^\d{1,12}$/.test(id) ? store.areaById(Number(id)) : undefined;
-      return row?.kind === 'city' ? areaBoard('city', row.id, period, me) : null;
+      return row?.kind === 'city' ? areaBoard('city', row.id, frame, me) : null;
     }
     if (!/^[a-z]{2}$/.test(id)) return null;
     const row = store.areaByKey(`country:${id}`);
-    if (row) return areaBoard('country', row.id, period, me);
+    if (row) return areaBoard('country', row.id, frame, me);
     // Nobody has drawn there yet: an empty board, named from the country borders.
     const name = COUNTRY_NAMES.get(id);
-    return name ? emptyBoard('country', period, me, { id, name, kind: 'country' }) : null;
+    return name ? emptyBoard('country', frame.period, me, { id, name, kind: 'country' }) : null;
   }
 
   /**
-   * GET /api/leaderboard?scope&period&x&y|area — scope hood (alias nearby), city, country, world
-   * (default) or friends (with a sign-in token); period day, week, month, year or all (default). The
+   * GET /api/leaderboard?scope&period&zone&x&y|area — scope hood (alias nearby), city, country, world
+   * (default) or friends (with a sign-in token); period day, week, month, year or all (default), by the
+   * calendar in time zone `zone` (without it: the past 24 hours, 7 days, … — see timeFrame). The
    * others need the asking player's cell, or `area`: an area picked on the map. With a sign-in token, the board
    * includes your own place.
    */
@@ -1745,20 +1760,20 @@ export function createApp(opts: AppOptions) {
     const scope = rawScope as BoardScope;
     const rawPeriod = req.query.period ?? 'all';
     if (!PERIODS.includes(rawPeriod as Period)) return res.status(400).json({ error: 'Bad period' });
-    const period = rawPeriod as Period;
+    const frame = timeFrame(rawPeriod as Period, req.query.zone);
     const player = tokenOf(req) ? playerOf(req) : undefined;
     const me = player?.username;
-    if (scope === 'world') return res.json(worldPeriodBoard(period, me));
-    if (scope === 'friends') return player ? res.json(friendsBoard(period, player)) : unknown(res);
+    if (scope === 'world') return res.json(worldPeriodBoard(frame, me));
+    if (scope === 'friends') return player ? res.json(friendsBoard(frame, player)) : unknown(res);
     if (typeof req.query.area === 'string') {
-      const board = req.query.area.length <= 40 ? pickedBoard(scope, req.query.area, period, me) : null;
+      const board = req.query.area.length <= 40 ? pickedBoard(scope, req.query.area, frame, me) : null;
       return board ? res.json(board) : res.status(404).json({ error: 'No such area' });
     }
     const x = Number(req.query.x);
     const y = Number(req.query.y);
     if (!isCellInt(x) || !isCellInt(y)) return res.status(400).json({ error: 'Bad location' });
     try {
-      res.json(scope === 'hood' ? await hoodBoard(x, y, period, me, say(req)) : await placeBoard(scope, x, y, period, me, say(req)));
+      res.json(scope === 'hood' ? await hoodBoard(x, y, frame, me, say(req)) : await placeBoard(scope, x, y, frame, me, say(req)));
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Could not load this leaderboard.' });
@@ -1794,9 +1809,10 @@ export function createApp(opts: AppOptions) {
   };
 
   /**
-   * GET /api/areas?scope&period&w&s&e&n&have — the neighbourhoods or cities in a map view
+   * GET /api/areas?scope&period&zone&w&s&e&n&have — the neighbourhoods or cities in a map view
    * (lng/lat bounds), with their outlines (except those listed in `have`), and the pixels each
-   * team holds in each area (countries too). Also starts lookups for the view.
+   * team holds in each area (countries too), in a time frame as for the leaderboards. Also starts
+   * lookups for the view.
    */
   app.get('/api/areas', (req, res) => {
     const scope = req.query.scope;
@@ -1808,11 +1824,10 @@ export function createApp(opts: AppOptions) {
     if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) return res.status(400).json({ error: 'Bad view' });
     const west = Math.max(-180, w), east = Math.min(180, e), south = Math.max(-85.06, s), north = Math.min(85.06, n);
     const have = new Set(String(req.query.have ?? '').split(',').filter(Boolean).slice(0, 1000));
-    const since = sinceOf(period as Period);
+    const { since, key } = timeFrame(period as Period, req.query.zone);
     const out: AreaMap = { scope: scope as AreaScope, period: period as Period, areas: [], scores: {} };
-    const tag = String(period);
     if (scope === 'country') {
-      const teams = cached(`${tag}|countries`, () => store.teamsByArea('country', since));
+      const teams = cached(`${key}|countries`, () => store.teamsByArea('country', since));
       for (const [key, t] of teams) out.scores[countryCode(key)] = t;
       return res.json(out);
     }
@@ -1826,14 +1841,14 @@ export function createApp(opts: AppOptions) {
           id: h.id, name: h.name, kind: h.kind, bbox: [h.west, h.south, h.east, h.north],
           ...(!have.has(h.id) && { geometry: outlineOf(h) }),
         });
-        out.scores[h.id] = cached(`${tag}|hood:${h.id}`, () => teamsOf(hoodRows(h, since)));
+        out.scores[h.id] = cached(`${key}|hood:${h.id}`, () => teamsOf(hoodRows(h, since)));
       }
       return res.json(out);
     }
     if (east - west > CITY_VIEW_MAX || north - south > CITY_VIEW_MAX) return res.json({ ...out, zoomIn: true });
     if (east - west <= CITY_SAMPLE_MAX && north - south <= CITY_SAMPLE_MAX) places.sampleView(west, south, east, north);
     out.pending = places.pending > 0;
-    const teams = cached(`${tag}|cities`, () => store.teamsByArea('city', since));
+    const teams = cached(`${key}|cities`, () => store.teamsByArea('city', since));
     for (const c of store.shapesIn(west, south, east, north)) {
       const id = String(c.id);
       out.areas.push({
