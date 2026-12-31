@@ -87,18 +87,14 @@ final class DrawingOnLockScreen {
     }
 
     /// Drawing stopped by itself: the card says `why`, until the player opens the app (or for 4 hours).
-    func stopped(why: String) {
-        finish(why: why, keep: .default)
+    /// `done` runs once iOS has it, on any thread.
+    func stopped(why: String, done: @escaping () -> Void) {
+        finish(why: why, keep: .default, done: done)
     }
 
     /// The app is being closed while drawing: the card says so. `done` runs once iOS has it, on any thread.
     func closing(done: @escaping () -> Void) {
-        finish(why: page?.words.closed ?? "", keep: .after(Date().addingTimeInterval(Self.closedFor)))
-        let end = last
-        Task.detached {
-            await end?.value
-            done()
-        }
+        finish(why: page?.words.closed ?? "", keep: .after(Date().addingTimeInterval(Self.closedFor)), done: done)
     }
 
     /// Drawing is over: the card goes at once.
@@ -147,8 +143,8 @@ final class DrawingOnLockScreen {
         soonTimer = nil
         guard let activity = activity, let now = counted else { return }
         (shown, shownAt) = (now, Date())
-        let content = content(now)
-        next { await activity.update(content) }
+        let latest = content(now)
+        next { await activity.update(latest) }
     }
 
     /// The same if they have changed: at once, or a few seconds after the last time.
@@ -159,13 +155,16 @@ final class DrawingOnLockScreen {
         soonTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in self?.update() }
     }
 
-    private func finish(why: String, keep: ActivityUIDismissalPolicy) {
-        guard var now = counted else { return }
+    private func finish(why: String, keep: ActivityUIDismissalPolicy, done: @escaping () -> Void) {
+        let now = counted
         forget()
-        guard let activity = activity else { return }
+        guard let activity = activity, var now = now else { return done() }
         now.ended = DrawingNow.Ended(at: Date(), why: why)
-        let content = content(now)
-        next { await activity.end(content, dismissalPolicy: keep) }
+        let latest = content(now)
+        next {
+            await activity.end(latest, dismissalPolicy: keep)
+            done()
+        }
     }
 
     private func forget() {

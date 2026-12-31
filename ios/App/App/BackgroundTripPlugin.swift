@@ -368,7 +368,10 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         // (On screen, the page has the location itself, and says what is wrong with it.)
         if UIApplication.shared.applicationState == .background { tellStopped(reason) }
         end()
-        lockScreen.stopped(why: lockScreenReasons[reason] ?? "")
+        // (Without location updates iOS soon stops the app: this gives it the moment that takes.)
+        let time = BackgroundTime()
+        time.start("Paper.irl lock screen")
+        lockScreen.stopped(why: lockScreenReasons[reason] ?? "") { DispatchQueue.main.async { time.finish() } }
         setStopped(reason)
         // What is left goes now (the app soon stops running, without location updates).
         nextUpload = .distantPast
