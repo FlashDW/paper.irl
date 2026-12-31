@@ -3,12 +3,13 @@ import SwiftUI
 
 // Pictures of what the lock screen shows while drawing (ios/App/LockScreen/DrawingCard.swift), made on a
 // Mac without an iPhone: .github/workflows/ios.yml builds it with those files and runs it, with the
-// picture to make as its argument. Each card is as wide as on the smallest iPhone, or on the biggest;
-// one taller than iOS shows (160 points) fails.
+// picture to make as its argument. Each card is as wide as on the smallest iPhone; one taller than iOS
+// shows (160 points) fails.
 
-private let english = DrawingNow.Words(
-    title: "Drawing · Team Green", stopped: "Drawing stopped", closed: "Paper.irl was closed. Open it to keep drawing.",
-    pixels: "Pixels", distance: "Distance", loops: "Loops")
+private func english(_ team: String = "Green") -> DrawingNow.Words {
+    .init(title: "Drawing · Team \(team)", stopped: "Drawing stopped", closed: "Paper.irl was closed. Open it to keep drawing.",
+          pixels: "Pixels", distance: "Distance", loops: "Loops")
+}
 private let spanish = DrawingNow.Words(
     title: "Dibujando · Amarillo", stopped: "El dibujo se detuvo", closed: "Paper.irl se cerró. Ábrela para seguir dibujando.",
     pixels: "Píxeles", distance: "Distancia", loops: "Circuitos")
@@ -25,15 +26,15 @@ private struct Sample {
     var silent = false
 }
 private let samples = [
-    Sample(now: drawing(english, 0x2e9d48)),
+    Sample(now: drawing(english(), 0x2e9d48)),
     Sample(now: drawing(spanish, 0xf2c200, locale: "es-MX", minutes: 754, 1_284_000, 112_440, 128)),
-    Sample(now: drawing(english, 0x2e9d48, ended: "You haven’t moved for an hour. Open Paper.irl to start again.")),
+    Sample(now: drawing(english(), 0x2e9d48, ended: "You haven’t moved for an hour. Open Paper.irl to start again.")),
     Sample(now: drawing(spanish, 0xf2c200, locale: "es-MX", ended: "No hubo señal durante demasiado tiempo. Abre Paper.irl para volver a dibujar.")),
-    Sample(now: drawing(english, 0x2e9d48), silent: true),
-    Sample(now: drawing(english, 0x46bd82, shape: "green")),
+    Sample(now: drawing(english(), 0x2e9d48), silent: true),
+    Sample(now: drawing(english(), 0x46bd82, shape: "green")),
     Sample(now: drawing(spanish, 0xffd633, shape: "yellow", locale: "es-MX")),
-    Sample(now: drawing(english, 0xc92a20, shape: "red")),
-    Sample(now: drawing(english, 0x1450b4, shape: "blue", 0, 0, 0))
+    Sample(now: drawing(english("Red"), 0xc92a20, shape: "red")),
+    Sample(now: drawing(english("Blue"), 0x1450b4, shape: "blue", 0, 0, 0))
 ]
 
 private struct Cards: View {
@@ -60,13 +61,18 @@ struct Check {
     @MainActor static func main() {
         var failed = false
         for (i, sample) in samples.enumerated() {
-            let size = NSHostingView(rootView: card(sample, 304)).fittingSize
-            print("card \(i): \(Int(size.width)) by \(Int(size.height.rounded(.up))) points")
-            if size.height > 160 { failed = true }
+            // (With the usual size of text, and with the biggest the card goes along with: xLarge.)
+            let heights = [1, 19.0 / 17].map { (scale: CGFloat) -> CGFloat in
+                macTextScale = scale
+                return NSHostingView(rootView: card(sample, 304)).fittingSize.height
+            }
+            macTextScale = 1
+            print("card \(i): \(heights.map { "\(Int($0.rounded(.up)))" }.joined(separator: ", with big text ")) points high")
+            if heights.contains(where: { $0 > 160 }) { failed = true }
         }
         let all = HStack(alignment: .top, spacing: 0) {
             Cards(width: 304, scheme: .light)
-            Cards(width: 408, scheme: .dark)
+            Cards(width: 304, scheme: .dark)
         }
         let renderer = ImageRenderer(content: all)
         renderer.scale = 2

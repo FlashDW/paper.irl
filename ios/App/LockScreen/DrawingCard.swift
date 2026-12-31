@@ -20,23 +20,23 @@ struct DrawingCard: View {
             HStack(spacing: 8) {
                 TeamMark(now: now, size: 17)
                 Text(now.isOver(silent) ? now.words.stopped : now.words.title)
-                    .font(.headline)
+                    .font(.card(.headline))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 8)
                 if !silent || now.ended != nil {
-                    Stopwatch(now: now).font(.headline).foregroundStyle(.secondary)
+                    Stopwatch(now: now).font(.card(.headline)).foregroundStyle(.secondary)
                 }
             }
             if let why = now.why(silent) {
                 Text(why)
-                    .font(.subheadline)
+                    .font(.card(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !short || !now.isOver(silent) { Counts(now: now) }
+            if !short || !now.isOver(silent) { Counts(now: now, small: now.isOver(silent)) }
         }
         // (iOS cuts off what is taller than 160 points.)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -48,12 +48,31 @@ extension DrawingNow {
     func why(_ silent: Bool) -> String? { ended?.why ?? (silent ? words.closed : nil) }
 }
 
+extension Font {
+    /// The iPhone's own sizes of text, which go by the player's settings.
+    static func card(_ style: Font.TextStyle, design: Font.Design = .default) -> Font {
+        #if os(macOS)
+        // (For the pictures ios/checks/lockscreen.swift makes: a Mac's own are smaller.)
+        let points: [Font.TextStyle: CGFloat] = [.title2: 22, .headline: 17, .subheadline: 15, .caption: 12]
+        return .system(size: (points[style] ?? 17) * macTextScale, weight: style == .headline ? .semibold : .regular, design: design)
+        #else
+        return .system(style, design: design)
+        #endif
+    }
+}
+#if os(macOS)
+/// How much bigger than usual the text in the pictures is.
+var macTextScale: CGFloat = 1
+#endif
+
 /// The three numbers of the bar in the game: pixels, distance, loops.
 struct Counts: View {
     let now: DrawingNow
+    /// Smaller, to make room for why drawing stopped.
+    let small: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .lastTextBaseline, spacing: 12) {
             count(now.paintedText, now.words.pixels)
             count(now.distanceText, now.words.distance)
             count(now.loopsText, now.words.loops)
@@ -63,15 +82,16 @@ struct Counts: View {
     private func count(_ value: String, _ what: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value)
-                .font(.system(.title2, design: .rounded).weight(.bold))
+                .font(.card(small ? .headline : .title2, design: .rounded).weight(.bold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text(what)
-                .font(.caption)
+                .font(.card(.caption))
                 .foregroundStyle(.secondary)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
