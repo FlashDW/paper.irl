@@ -258,11 +258,14 @@ export interface OtherAccount {
   team: Team;
 }
 
+/** An account with no login at all: no password, and neither Google nor Apple. */
+export const noLogin = (a: Account) => !a.hasPassword && !a.logins.length;
+
 /**
  * Whether nobody could get back into an account without the login on this phone: a player who has started
  * without signing in (the server's Store.unsaved goes by the same).
  */
-export const isUnsaved = (a: Account) => !a.hasPassword && !a.logins.length && !a.email;
+export const isUnsaved = (a: Account) => noLogin(a) && !a.email;
 
 /**
  * Answer to signing in with Google or Apple: signed in, or (the first time) a username to pick:

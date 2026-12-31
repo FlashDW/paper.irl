@@ -35,13 +35,13 @@ parte de arriba de la pantalla). Tu rastro se dibuja sobre la marcha, más o men
 jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras Paper.irl de
 nuevo; al volver a la app, la barra cuenta lo que dibujaste mientras tanto. Se detiene solo tras una hora sin
 moverte o tras 10 horas, y también si cierras Paper.irl en el selector de apps. Desde la versión 1.3, una
-notificación te avisa cuando pasa: tiene su interruptor en tu perfil. Basta con permitir la ubicación
+notificación te avisa cuando pasa: tiene su interruptor en tu <a href="#settings">configuración</a>. Basta con permitir la ubicación
 <strong>Al usar la app</strong>.</p>
 
 <h2>Rachas</h2>
 <p>Dibuja varios días seguidos y la llama que está junto a tu equipo los cuenta. Un día cuenta en cuanto
 dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a
-medianoche, según la hora del lugar donde estés. En tu perfil puedes activar un recordatorio para la noche
+medianoche, según la hora del lugar donde estés. En tu <a href="#settings">configuración</a> puedes activar un recordatorio para la noche
 en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
@@ -58,8 +58,13 @@ perfil mientras no empiece a dibujar.</p>
 y cuánto dibujaste, sin mapa ni nombres de lugares. Aun así, alguien que conozca bien la zona podría reconocer
 la forma, así que piénsalo dos veces antes de publicar una que empiece en la puerta de tu casa.</p>
 
+<h2 id="settings">Configuración</h2>
+<p>Desde la versión 1.6, el engranaje que está arriba en tu perfil abre tu configuración: las notificaciones, el
+modo para daltonismo, el idioma, tus formas de iniciar sesión, cerrar sesión y eliminar tu cuenta. En versiones
+anteriores, todo eso está más abajo en tu perfil.</p>
+
 <h2>Distinguir los colores de los equipos</h2>
-<p>Desde la versión 1.4, hay un <strong>Modo para daltonismo</strong> en tu perfil, en Pantalla. Usa colores más
+<p>Desde la versión 1.4, hay un <strong>Modo para daltonismo</strong> en tu <a href="#settings">configuración</a>, en Pantalla. Usa colores más
 fáciles de distinguir y además le da a cada equipo una figura, en las listas y en el mapa: un triángulo para el
 Rojo, un cuadrado para el Azul, un círculo para el Verde y un rombo para el Amarillo. Está activado desde el
 principio si tu iPhone tiene activada la opción Diferenciar sin color. En el sitio web, el interruptor está al
@@ -67,7 +72,7 @@ final de la clasificación.</p>
 
 <h2>Idioma</h2>
 <p>Desde la versión 1.4, Paper.irl está en inglés y en español. Usa el idioma de tu iPhone, y puedes elegir otro
-en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
+en tu <a href="#settings">configuración</a>, en Pantalla. En el sitio web, usa el de tu navegador.</p>
 
 <h2>Mi ubicación no funciona</h2>
 <ul>
@@ -94,8 +99,8 @@ en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
     todavía puedes iniciar sesión con él, y las invitaciones que enviaste con él siguen funcionando. Si quien
     administra el juego te puso un nombre sencillo porque el tuyo incumplía las
     <a href="/terms">reglas</a>, no puedes cambiarlo tú; escríbenos (abajo).</li>
-  <li><strong>Eliminar tu cuenta:</strong> abre tu perfil y toca “Eliminar cuenta…” al final. Tu cuenta y todo
-    lo que dibujó se eliminan al momento.</li>
+  <li><strong>Eliminar tu cuenta:</strong> abre tu perfil, toca el engranaje de arriba (desde la versión 1.6) y
+    luego “Eliminar cuenta…”, casi al final. Tu cuenta y todo lo que dibujó se eliminan al momento.</li>
 </ul>
 
 <h2>Si alguien ofende</h2>

@@ -9,7 +9,7 @@ import { t, useLang } from './lang';
 import { isApp } from './native';
 
 /**
- * Notifications in the iPhone app, each kind with a switch in your profile. Alerts come from the
+ * Notifications in the iPhone app, each kind with a switch in your settings. Alerts come from the
  * server (server/alerts.ts): when another team takes your land, when your streak is about to end, and
  * for whoever looks after the game, when someone makes an account. Each is off until you turn it on,
  * there or on the card after drawing; the first time, the iPhone then asks too. The one for drawing

@@ -132,14 +132,18 @@ of time wherever players have been or drawn, and after that they are kept and ap
 **time-lapse** button replays how the area on screen was colored: trails pixel by pixel, and each
 filled-in loop as one flood from where it closed.
 
-**Color-blind mode** (your profile, under **Display**) swaps the teams' colors for shades that every
+**Settings** are behind the gear at the top of your profile (`client/src/Settings.tsx`): notifications,
+color-blind mode, the language, your ways to log in, logging out, deleting the account, and the links to the
+privacy policy, the terms and the help. (Before version 1.6 of the app, all of that is in the profile itself.)
+
+**Color-blind mode** (your settings, under **Display**) swaps the teams' colors for shades that every
 kind of color blindness can tell apart, and gives each team a shape: a triangle for Red, a square for
 Blue, a circle for Green and a diamond for Yellow, in the lists and inside the pixels on the map. It's on by
 itself if the iPhone is set to Differentiate Without Color, and it's offered with your team, in the tour,
 and on the website's leaderboard. The choice stays on the phone; the server isn't told.
 
 **Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
-by the iPhone's language (or the one picked for Paper.irl in iOS's settings), and your profile has a choice of its own,
+by the iPhone's language (or the one picked for Paper.irl in iOS's settings), and your settings have a choice of their own,
 under **Display**. The website goes by the browser's language, and a button with a flag on it switches to the other
 one. What only the owner sees (their tools, their emails, the log) is in English.
 
@@ -151,9 +155,9 @@ time, you can pick the username other players see). If that login opens an accou
 offers to take you back to it, and what you've drawn moves over, turning its team's color. **I have an
 account** on the first screen logs in, or makes an account the usual way.
 
-Adding an email (when making the account, or later in your profile) lets you **reset a forgotten password**:
+Adding an email (when making the account, or later in your settings) lets you **reset a forgotten password**:
 "Forgot password?" on the Log in tab emails a link, good for an hour, to set a new one. You can also log in with that
-email instead of your username. Your profile's **Logging in** section shows your email, connects or
+email instead of your username. The **Logging in** part of your settings shows your email, connects or
 disconnects Google and Apple, and sets or changes your password; the last way in can't be removed.
 Signing in with Google or Apple whose email is already confirmed on an account opens that account.
 Each of these needs setting up on the server first (see [Sign-in](#sign-in-email-google-apple)).
@@ -255,11 +259,11 @@ Railway, then the DNS records it shows, at the registrar. Railway sets up HTTPS 
 
 ### Sign-in: email, Google, Apple
 
-The game's privacy policy is at `/privacy` (linked from the app's first screen and the profile; Google
+The game's privacy policy is at `/privacy` (linked from the app's first screen and the settings; Google
 asks for it). Add `CONTACT_EMAIL` in Railway with the address players should write to about their
 data; it is shown on that page. If what the game stores changes, update `server/privacy.ts` to match.
 
-Players delete their own account at the bottom of their profile (**Delete account…**, confirmed
+Players delete their own account in their settings (**Delete account…**, confirmed
 with their password, or their username for accounts without one). It is erased straight away:
 the account, its sign-ins, email, devices, counts and achievements, its pixels on the map (what
 others drew over since stays theirs) and its strokes in the time-lapse. The daily backups age out
@@ -360,7 +364,7 @@ client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.exa
 **Notifications** on players' iPhones, when another team takes their land and when their streak is about
 to end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
 [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
-profile, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
+settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never

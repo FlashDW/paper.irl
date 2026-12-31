@@ -68,12 +68,12 @@ seconds or so, and other players see it as it happens. Where you have no signal,
 do, or when you open Paper.irl again; back in the app, the bar counts what you drew meanwhile. It
 stops by itself after an hour without moving or after 10 hours, and if you swipe Paper.irl away in
 the app switcher. From version 1.3, a notification tells you when it does: there's a switch for it in
-your profile. Location allowed <strong>While Using the App</strong> is all it needs.</p>
+your <a href="#settings">settings</a>. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
 <h2>Streaks</h2>
 <p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
 drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
-where you are. In your profile, you can turn on a reminder for the evening your streak is about to
+where you are. In your <a href="#settings">settings</a>, you can turn on a reminder for the evening your streak is about to
 end.</p>
 
 <h2>Playing with friends</h2>
@@ -90,8 +90,13 @@ picture of it, or save it to your photos. It has the shape, your username and ho
 map or place names. Someone who knows the area well might still recognize the shape, so think twice before
 posting one that starts at your door.</p>
 
+<h2 id="settings">Settings</h2>
+<p>From version 1.6, the gear at the top of your profile opens your settings: notifications, color-blind
+mode, the language, your ways to log in, logging out and deleting your account. In earlier versions, all of
+that is further down in your profile.</p>
+
 <h2>Telling the teams' colors apart</h2>
-<p>From version 1.4, there's a <strong>Color-blind mode</strong> under Display in your profile. It uses
+<p>From version 1.4, there's a <strong>Color-blind mode</strong> under Display in your <a href="#settings">settings</a>. It uses
 colors that are easier to tell apart, and gives each team a shape too, in the lists and on the map:
 a triangle for Red, a square for Blue, a circle for Green and a diamond for Yellow. It's on from the
 start if your iPhone is set to Differentiate Without Color. On the website, the switch is at the bottom
@@ -99,7 +104,7 @@ of the leaderboard.</p>
 
 <h2>Language</h2>
 <p>From version 1.4, Paper.irl comes in English and in Spanish. It goes by your iPhone's language, and you
-can pick another one under Display in your profile. On the website, it goes by your browser's.</p>
+can pick another one under Display in your <a href="#settings">settings</a>. On the website, it goes by your browser's.</p>
 
 <h2>My location isn't working</h2>
 <ul>
@@ -126,7 +131,8 @@ can pick another one under Display in your profile. On the website, it goes by y
     log in with it, and invitations you sent with it still work. If the game's owner gave you a plain
     name because yours broke the
     <a href="/terms">rules</a>, you can't change it yourself; get in touch (below).</li>
-  <li><strong>Delete your account:</strong> open your profile and tap “Delete account…” at the bottom.
+  <li><strong>Delete your account:</strong> open your profile, tap the gear at the top (from version 1.6) and then
+    “Delete account…”, near the bottom.
     Your account and everything it drew are removed right away.</li>
 </ul>
 

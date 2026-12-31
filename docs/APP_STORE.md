@@ -206,7 +206,7 @@ doesn't take it, the app has no Apple button, and the deploy's log says what to 
 
 Then **upload again** (step 7, same version) and update the app in TestFlight. Check: making an
 account with each button, logging out and in again, connecting one to an account you already have
-(profile → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
+(profile → the gear → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
 from your iPhone's **Settings → your name → Sign in with Apple**.
 
 ## 8c. Alerts when land is taken
@@ -231,7 +231,7 @@ stops at the first step below if that one is missing.
 | `APNS_PRIVATE_KEY` | everything in this key's `.p8` file (open with Notepad)    |
 
 The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
-version (step 7), update the app in TestFlight, and try it: profile → **Notifications** → turn a switch
+version (step 7), update the app in TestFlight, and try it: profile → the gear → **Notifications** → turn a switch
 on → **Send a test notification** (only you see that one), then lock your phone. It comes about 5
 seconds later.
 
@@ -409,8 +409,9 @@ tracking**.
   Deleting an account made with Apple also revokes its Sign in with Apple token.
 
   Players can report or block another player from their profile (tap a name on the leaderboard).
-  The account owner reviews reports daily and can rename or remove players. Account deletion is at
-  the bottom of the player's own profile.
+  The account owner reviews reports daily and can rename or remove players. Account deletion is in
+  the settings: the button at the top right opens the profile, and the gear there opens Settings, with
+  "Delete account..." near the bottom.
   ```
 
   For an update, put what is new on top (Apple's rule 2.3.1). For 1.2:
@@ -456,6 +457,13 @@ tracking**.
   - The card after a drawing says the player's place on the neighborhood leaderboard.
   - Deleting the account is at the bottom of the profile as before, also for players who haven't signed in.
   - The app uses location exactly as before.
+  ```
+
+  For 1.6, instead of that:
+
+  ```
+  New in 1.6:
+  - Settings have a screen of their own: tap the button at the top right (your initial and pixel count) to open your profile, then the gear. Notifications, color-blind mode, the language, the ways to log in, logging out, "Delete account..." and the links to the privacy policy, terms and help moved there from the profile.
   ```
 
 - **What's New in This Version** (players see it; for 1.5):

@@ -4,6 +4,7 @@ import { cellSizeMeters, gridToLngLat, lngLatToCell, type Cell } from '../../sha
 import {
   BOARD_SCOPES,
   isUnsaved,
+  noLogin,
   PERIODS,
   TEAMS,
   TEAM_NAMES,
@@ -49,6 +50,7 @@ import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { MeetTeam, StartCard } from './Start';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
+import { SettingsPanel } from './Settings';
 import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
 import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
@@ -83,7 +85,7 @@ import { useColorBlind } from './teamColors';
 import { distanceText, howFar, loopsText, num, pixelsText, placeText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
-type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
+type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'settings' } | { kind: 'location' };
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 /** Achievements just earned, a new level, or a streak that grew. */
 type Celebration = { id: number; title: string; text: string; flame?: boolean };
@@ -254,6 +256,11 @@ export function App() {
   const [startSoon, setStartSoon] = useState(false);
   /** Adding a login to an account that has none (KeepLand.tsx): the card that offers it, or one of its forms. */
   const [keep, setKeep] = useState<null | 'card' | 'login' | 'name'>(null);
+  /** Someone who hasn't signed in wants to, from a panel: the card with the ways to. */
+  const keepAccount = () => {
+    setPanel(null);
+    setKeep('card');
+  };
   /** On the website: the pop-up with where to get the app is open. */
   const [getApp, setGetApp] = useState(false);
   /** The map can't be shown here at all. */
@@ -404,7 +411,7 @@ export function App() {
     try {
       const now = await alerts.turnOn(kind);
       if (now === 'on') say(kind === 'streak' ? t('The reminder is on.') : t('Notifications are on.'), 'ok');
-      else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
+      else setPanel({ kind: 'settings' }); // (which says how to allow them)
       setOffer(null);
     } catch (e) {
       say((e as Error).message, 'error');
@@ -1630,7 +1637,7 @@ export function App() {
   // It stays just like that behind a player opened from the leaderboard: a map that moves then
   // looks as if it shows where that player is.
   const boardMap = useRef(false);
-  boardMap.current = boardOpen || (panel?.kind === 'profile' && boardMap.current);
+  boardMap.current = boardOpen || ((panel?.kind === 'profile' || panel?.kind === 'settings') && boardMap.current);
   const mapForBoard = boardMap.current;
   const worldOpen = mapForBoard && scope === 'world';
   const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderOf(shownBoard.teams) || null : null;
@@ -1817,7 +1824,7 @@ export function App() {
                 <span className={`me-avatar ${me.team}`}>{me.username[0].toUpperCase()}</span>
                 <span className="me-level" title={levelLine(me.level)} aria-label={levelLine(me.level)}>{me.level}</span>
               </span>
-              {me.account && !me.account.hasPassword && !me.account.logins.length && (
+              {me.account && noLogin(me.account) && (
                 <span className="nudge-dot" title={unsaved ? t('Sign in to keep your account') : t('Set a password to play on your other devices')} />
               )}
               <span className="me-name hide-md">{me.username}</span>
@@ -2193,24 +2200,32 @@ export function App() {
           token={token}
           players={world?.players}
           onClose={() => setPanel(null)}
+          config={config}
+          friendNews={friendNews}
+          today={today}
+          onKeep={keepAccount}
+          onRename={changeName}
+          onTutorial={() => me && startTour(me.team)}
+          onSettings={() => setPanel({ kind: 'settings' })}
+          onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
+          say={say}
+        />
+      )}
+      {panel?.kind === 'settings' && me && token && (
+        <SettingsPanel
+          me={me}
+          token={token}
+          config={config}
+          alerts={alerts}
+          onBack={() => setPanel({ kind: 'profile', username: me.username })}
+          onClose={() => setPanel(null)}
+          onAccount={(account) => setMe((m) => m && { ...m, account })}
+          onKeep={keepAccount}
           onSignOut={signOut}
           onDeleted={() => {
             signOut();
             say(t('Your account was deleted.'), 'ok');
           }}
-          config={config}
-          friendNews={friendNews}
-          alerts={alerts}
-          today={today}
-          onAccount={(account) => setMe((m) => m && { ...m, account })}
-          onKeep={() => {
-            setPanel(null);
-            setKeep('card');
-          }}
-          onRename={changeName}
-          onTutorial={() => me && startTour(me.team)}
-          onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
-          say={say}
         />
       )}
 

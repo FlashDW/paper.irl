@@ -44,7 +44,7 @@ export function startLang() {
   show();
 }
 
-/** In the profile: picks a language (null: the phone's again). */
+/** In the settings: picks a language (null: the phone's again). */
 export function chooseLang(l: Lang | null) {
   chosen = l;
   if (l) localStorage.setItem(KEY, l);

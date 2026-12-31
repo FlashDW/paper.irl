@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import { privacyInSpanish } from './privacy.es.js';
 import type { Site } from './site.js';
 
-const UPDATED = '2026-12-30';
+const UPDATED = '2026-12-31';
 
 export interface PrivacyFacts {
   /** A link to the address for questions (missing: there is none). */
@@ -185,7 +185,7 @@ ${
 <h2>Keeping and deleting your data</h2>
 <p>Your account and what you've drawn are kept while your account exists, also if you delete the app. You
 can remove your email and disconnect Google or Apple at any time in your profile, under Logging in.</p>
-<p>You can delete your account yourself, at the bottom of your profile ("Delete account"). That erases
+<p>You can delete your account yourself in the app, from your profile ("Delete account"). That erases
 it straight away: your username (and earlier ones), password, email, Google and Apple sign-ins (if you signed in with
 Apple, Apple is told to disconnect the game from your account), signed-in devices${alerts ? ', alerts' : ''},
 achievements, counts, streak and invitations are deleted, your pixels come off the map (pixels other players have drawn

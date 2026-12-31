@@ -171,7 +171,7 @@ ${
 <h2>Conservar y borrar tus datos</h2>
 <p>Tu cuenta y lo que dibujaste se conservan mientras tu cuenta exista, también si eliminas la app. Puedes
 quitar tu correo y desconectar Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
-<p>Puedes eliminar tu cuenta tú, al final de tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
+<p>Puedes eliminar tu cuenta tú en la app, desde tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
 eliminan tu nombre de usuario (y los anteriores), tu contraseña, tu correo, tus inicios de sesión con Google y
 Apple (si iniciaste sesión con Apple, se le pide que desconecte el juego de tu cuenta), los dispositivos con
 la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cifras, la racha y las invitaciones; tus píxeles desaparecen

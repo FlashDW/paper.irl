@@ -27,6 +27,8 @@ export const ES = {
   // The top bar, and the buttons on the map.
   Leaderboard: 'Clasificación',
   'Your profile': 'Tu perfil',
+  Settings: 'Configuración',
+  'Back to your profile': 'Volver a tu perfil',
   'Log in': 'Iniciar sesión',
   'Sign in': 'Iniciar sesión',
   'Sign in to keep your account': 'Inicia sesión para conservar tu cuenta',
@@ -499,10 +501,10 @@ export const ES = {
   'Check your email': 'Revisa tu correo',
   'If that account has a confirmed email, a link to set a new password is on its way. It works for an hour. Nothing there? Look in your spam folder.':
     'Si esa cuenta tiene un correo confirmado, ya va en camino un enlace para restablecer la contraseña. Funciona durante una hora. ¿No llega? Mira en la carpeta de spam.',
-  'No email on your account? Add one in your profile on a device where you’re still logged in.':
-    '¿Tu cuenta no tiene correo? Agrega uno en tu perfil, en un dispositivo donde tu sesión siga abierta.',
-  'No email on your account? Add one in your profile on a device where you’re still logged in, or sign in with Google or Apple if you connected them.':
-    '¿Tu cuenta no tiene correo? Agrega uno en tu perfil, en un dispositivo donde tu sesión siga abierta, o inicia sesión con Google o Apple si los conectaste.',
+  'No email on your account? Add one in your profile’s settings on a device where you’re still logged in.':
+    '¿Tu cuenta no tiene correo? Agrega uno en la configuración de tu perfil, en un dispositivo donde tu sesión siga abierta.',
+  'No email on your account? Add one in your profile’s settings on a device where you’re still logged in, or sign in with Google or Apple if you connected them.':
+    '¿Tu cuenta no tiene correo? Agrega uno en la configuración de tu perfil, en un dispositivo donde tu sesión siga abierta, o inicia sesión con Google o Apple si los conectaste.',
   'You’re signing in with {provider} for the first time. Other players see this name on the leaderboards, never your email.':
     'Es la primera vez que inicias sesión con {provider}. Los demás jugadores ven este nombre en las clasificaciones, nunca tu correo.',
   'You’re signing in with {provider} for the first time. Other players see this name on the leaderboards, never your account.':

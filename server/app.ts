@@ -1733,7 +1733,7 @@ export function createApp(opts: AppOptions) {
   const siteOf = (req: Request): Site => ({ site: siteUrl(req), appStoreUrl: opts.appStoreUrl, ...pageWords(req) });
   // Its icons, and the pictures links to it show.
   app.use(express.static(SITE_FILES, { index: false, redirect: false, maxAge: '1d' }));
-  // The privacy policy and terms of use (linked from the sign-up screen and the profile).
+  // The privacy policy and terms of use (linked from the sign-up screen and the settings).
   app.get('/privacy', (req, res) => sendPage(res, privacyPage({ ...siteOf(req), contact: opts.contactEmail, alerts: !!push, ownerMail: !!ownerMail, news: !!newsMail })));
   app.get('/terms', (req, res) => sendPage(res, termsPage({ ...siteOf(req), contact: opts.contactEmail })));
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.
