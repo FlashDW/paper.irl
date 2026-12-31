@@ -23,6 +23,9 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
   Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
+- **The drawing on the lock screen** (from version 1.6), one of Apple's Live Activities: the player's team, the
+  time, and the pixels, distance and loops so far, beside the Dynamic Island too. It needs nothing set up
+  (step 8e).
 - **Alerts** when another team takes a player's land (versions after 1.0) and when their streak is
   about to end (after 1.1), once you've set them up (step 8c). Each player turns them on themselves.
 - **Sharing** (versions after 1.1): a picture of what a player drew, and invitations to friends, go
@@ -61,7 +64,7 @@ couple of days.
 - Capabilities: tick **Sign in with Apple** and leave the rest off.
 
 Continue → Register. (This ID can't change once the app is uploaded. To use another one, change
-`appId` in `capacitor.config.json` and both `PRODUCT_BUNDLE_IDENTIFIER` lines in
+`appId` in `capacitor.config.json` and all four `PRODUCT_BUNDLE_IDENTIFIER` lines in
 `ios/App/App.xcodeproj/project.pbxproj` first.)
 
 ## 3. Create the app in App Store Connect
@@ -252,6 +255,22 @@ they install it.
 
 To try it with a TestFlight version: send yourself an invitation link and tap it in Messages. It should
 open the app. (Typing the address in Safari doesn't: that shows the page.)
+
+## 8e. The drawing on the lock screen
+
+From version 1.6. To Apple, what an app shows on the lock screen is a small program of its own inside it,
+with its own ID (`io.github.flashdw.paperirl.LockScreen`) and its own profile. The upload makes both the
+first time, with the key from step 4. If it stops and says it couldn't:
+[Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **+** → **App IDs** → **App** →
+Continue → Description `paper irl lock screen`, Bundle ID **Explicit**,
+`io.github.flashdw.paperirl.LockScreen`, no capabilities → Continue → **Register**, and upload again.
+
+To try it with a TestFlight version: tap Start drawing, lock the phone and look at the lock screen. The first
+time, iOS asks under the card whether to allow it. The numbers go up every 10 seconds or so as you move. Then:
+
+- unlock it and open another app: on an iPhone with a Dynamic Island, your pixels are beside the camera;
+- back in Paper.irl, tap Stop: the card is gone from the lock screen;
+- start again, and swipe Paper.irl away in the app switcher: the card says it was closed.
 
 ## 9. The App Store page
 
@@ -458,7 +477,21 @@ tracking**.
   - The app uses location exactly as before.
   ```
 
-- **What's New in This Version** (players see it; for 1.5):
+  For 1.6, instead of that:
+
+  ```
+  New in 1.6:
+  - While the player draws, a Live Activity shows it on the lock screen and in the Dynamic Island: their team, the time, and the pixels, distance and loops so far. It starts with "Start drawing" and ends with "Stop". It shows no places, and doesn't use push notifications.
+  - The app uses location exactly as before.
+  ```
+
+- **What's New in This Version** (players see it; for 1.6):
+
+  ```
+  • See your drawing on the lock screen: the time, your pixels, the distance and your loops, live while you move.
+  ```
+
+  For 1.5:
 
   ```
   • Start drawing right away: no sign-up first. Sign in when you like, to keep your account for good.
@@ -520,7 +553,13 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version (for 1.5):
+- What's New in This Version (for 1.6):
+
+  ```
+  • Mira tu dibujo en la pantalla bloqueada: el tiempo, tus píxeles, la distancia y tus circuitos, en vivo mientras te mueves.
+  ```
+
+  For 1.5:
 
   ```
   • Empieza a dibujar enseguida, sin crear una cuenta antes. Inicia sesión cuando quieras, para conservar la tuya.
@@ -602,6 +641,16 @@ version).
   come 5 minutes from now, and puts it off every minute: when iOS closes the app without a word, nothing
   does any more. When the player swipes the app away, iOS tells the app first, which sets it to come a
   second later. Opening the app takes it back.
+- **The lock screen while drawing** is a Live Activity (Apple's ActivityKit), in the project's second target,
+  `ios/App/LockScreen/` (a widget extension): `DrawingCard.swift` is what it looks like, `DrawingNow.swift` all it
+  is told, words included, so it needs no texts of its own. That plugin starts, updates and ends it
+  (`ios/App/App/DrawingOnLockScreen.swift`), all on the phone, without push notifications. The page says its count
+  while it is on screen (`showOnLockScreen` in `client/src/backgroundTrip.ts`; the words are `LOCK_SCREEN` in
+  `client/src/trip.ts`); in the background, the plugin adds what its uploads drew. iOS only lets it start
+  while the app is on screen, ends it after 8 hours (a new one starts when the player opens the app), and
+  cuts off anything taller than 160 points. If nothing comes from the app for 5 minutes, iOS has closed it,
+  and the card says so by itself. The run on GitHub makes pictures of the card in every state
+  (`ios/checks/lockscreen.swift`), and starts one with made-up numbers in the simulator.
 - **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App

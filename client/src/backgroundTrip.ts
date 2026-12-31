@@ -1,8 +1,9 @@
 import { registerPlugin } from '@capacitor/core';
-import { TRIP_UPLOAD_PATH } from '../../shared/protocol';
-import { t } from './lang';
+import { TEAM_NAMES, TRIP_UPLOAD_PATH, type Team } from '../../shared/protocol';
+import { locale, t } from './lang';
 import { isApp, SERVER } from './native';
-import { parseRecorded, STOPPED_NOTICE, type Fix, type Recorded } from './trip';
+import { colorBlind, teamColor } from './teamColors';
+import { LOCK_SCREEN, parseRecorded, STOPPED_NOTICE, type Fix, type Recorded, type Walk } from './trip';
 
 /**
  * Drawing with the phone locked, in the iPhone app.
@@ -27,6 +28,18 @@ interface BackgroundTripPlugin {
   take(): Promise<unknown>;
   handOver(o: { trip: number; fixes: AppFix[]; last: AppFix | null }): Promise<void>;
   setNotices(o: { title: string; texts: Record<string, string> }): Promise<void>;
+  showProgress(o: Progress): Promise<void>;
+}
+/** What the lock screen shows (LockScreen/DrawingNow.swift). */
+type Progress = Walk & {
+  trip: number;
+  color: number;
+  /** In color-blind mode: the team whose shape to show. */
+  shape?: Team;
+  locale: string;
+  words: Record<keyof typeof LOCK_SCREEN, string>;
+  /** What it says when drawing stops by itself, by the reason. */
+  reasons: Record<string, string>;
 }
 const plugin = canDrawInBackground ? registerPlugin<BackgroundTripPlugin>('BackgroundTrip') : null;
 
@@ -69,9 +82,30 @@ export function handOver(trip: number, held: Fix[], last: Fix | null) {
  * background, or the app is closed while drawing. (The app makes it: it comes without a signal too.)
  */
 export function noticeWhenStopped(on: boolean) {
-  const { title, texts } = STOPPED_NOTICE;
-  const words = Object.fromEntries(Object.entries(texts).map(([reason, text]) => [reason, t(text)]));
-  plugin?.setNotices(on ? { title: t(title), texts: words } : { title: '', texts: {} }).catch(() => {});
+  plugin?.setNotices(on ? { title: t(STOPPED_NOTICE.title), texts: stoppedTexts() } : { title: '', texts: {} }).catch(() => {});
+}
+const stoppedTexts = () => Object.fromEntries(Object.entries(STOPPED_NOTICE.texts).map(([reason, text]) => [reason, t(text)]));
+
+/**
+ * The lock screen shows trip `trip` while it is being recorded, with what the player has drawn so far
+ * (ios/App/App/DrawingOnLockScreen.swift). In the background, where the page stops, the app counts on
+ * from here with what its uploads draw.
+ */
+export function showOnLockScreen(trip: number, { painted, meters, loops }: Walk, team: Team) {
+  const { title, stopped, pixels, distance, loops: loopsWord } = LOCK_SCREEN;
+  plugin
+    ?.showProgress({
+      trip,
+      painted,
+      meters,
+      loops,
+      color: teamColor(team),
+      ...(colorBlind() && { shape: team }),
+      locale: locale(),
+      words: { title: t(title, { team: t(TEAM_NAMES[team]) }), stopped: t(stopped), pixels: t(pixels), distance: t(distance), loops: t(loopsWord) },
+      reasons: stoppedTexts(),
+    })
+    .catch(() => {});
 }
 
 /** Stops recording, and forgets what wasn't taken. */

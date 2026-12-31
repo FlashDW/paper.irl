@@ -74,7 +74,7 @@ import {
   type SavedTrip,
   type Walk,
 } from './trip';
-import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
+import { canDrawInBackground, handOver, showOnLockScreen, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
 import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
 import { useGone } from './gone';
@@ -1187,6 +1187,10 @@ export function App() {
       window.removeEventListener('beforeunload', onLeave);
     };
   }, [drawing, inBackground]);
+  // While the app records it, the lock screen shows the drawing too, and how it is going.
+  useEffect(() => {
+    if (drawing && inBackground && me) showOnLockScreen(trip.current, walk, me.team);
+  }, [drawing, inBackground, walk, me?.team, colorBlind, language]);
   /**
    * Back from the background, in the app: what it drew meanwhile counts toward the trip, and what it
    * recorded and couldn't send is drawn in now, before anything newer.

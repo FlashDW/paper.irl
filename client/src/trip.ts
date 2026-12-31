@@ -1,5 +1,5 @@
 import { LATE_FIX_MAX_MS, type DrawnStep } from '../../shared/protocol';
-import type { PlainKey } from './lang';
+import type { Key, PlainKey } from './lang';
 
 /**
  * Keeping a trip going through dead zones and reloads.
@@ -251,6 +251,18 @@ export const STOPPED_NOTICE: { title: PlainKey; texts: Record<StopReason | 'clos
     closed: 'Paper.irl was closed. Open it to keep drawing.',
   },
 };
+
+/**
+ * The words on the lock screen while drawing (with the team in `title`), where the app shows how it is
+ * going: see backgroundTrip.ts. When drawing stops by itself, it says why with the texts above.
+ */
+export const LOCK_SCREEN = {
+  title: 'Drawing · Team {team}',
+  stopped: STOPPED_NOTICE.title,
+  pixels: 'Pixels',
+  distance: 'Distance',
+  loops: 'Loops',
+} as const satisfies Record<string, Key>;
 
 const TRIP_KEY = 'paperirl.trip';
 

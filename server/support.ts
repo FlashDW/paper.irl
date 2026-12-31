@@ -63,7 +63,9 @@ you move (see below).</p>${app}
 <h2>Drawing with the phone locked</h2>
 <p>Drawing goes on when you lock your phone or switch to another app, until you
 tap <strong>Stop</strong>. Meanwhile your iPhone shows that Paper.irl is using your location (a blue
-bubble or a location arrow at the top of the screen). Your trail is drawn as you go, every 10
+bubble or a location arrow at the top of the screen). From version 1.6, the lock screen also shows how your
+drawing is going: the time, your pixels, the distance and your loops. (To turn that off: Settings → Apps →
+Paper.irl → Live Activities.) Your trail is drawn as you go, every 10
 seconds or so, and other players see it as it happens. Where you have no signal, it's drawn once you
 do, or when you open Paper.irl again; back in the app, the bar counts what you drew meanwhile. It
 stops by itself after an hour without moving or after 10 hours, and if you swipe Paper.irl away in

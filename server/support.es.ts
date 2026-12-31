@@ -31,7 +31,9 @@ mientras te mueves (ver más abajo).</p>${app}
 <h2>Dibujar con el teléfono bloqueado</h2>
 <p>El dibujo sigue cuando bloqueas el teléfono o cambias a otra app, hasta que tocas <strong>Detener</strong>.
 Mientras tanto, tu iPhone muestra que Paper.irl está usando tu ubicación (una burbuja azul o una flecha en la
-parte de arriba de la pantalla). Tu rastro se dibuja sobre la marcha, más o menos cada 10 segundos, y los demás
+parte de arriba de la pantalla). Desde la versión 1.6, la pantalla bloqueada también muestra cómo va tu dibujo: el
+tiempo, tus píxeles, la distancia y tus circuitos. (Para desactivarlo: Configuración → Apps → Paper.irl →
+Actividades en vivo). Tu rastro se dibuja sobre la marcha, más o menos cada 10 segundos, y los demás
 jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras Paper.irl de
 nuevo; al volver a la app, la barra cuenta lo que dibujaste mientras tanto. Se detiene solo tras una hora sin
 moverte o tras 10 horas, y también si cierras Paper.irl en el selector de apps. Desde la versión 1.3, una

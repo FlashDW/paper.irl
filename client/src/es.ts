@@ -184,6 +184,10 @@ export const ES = {
     'Paper.irl ya no puede usar tu ubicación. Ábrela para ver cómo permitirlo de nuevo.',
   'Paper.irl was closed. Open it to keep drawing.': 'Paper.irl se cerró. Ábrela para seguir dibujando.',
 
+  // The lock screen while drawing (trip.ts).
+  'Drawing · Team {team}': 'Dibujando · {team}',
+  Pixels: 'Píxeles',
+
   // Tapping the map.
   'Team {team} (your team)': 'Equipo {team} (tu equipo)',
   'Not drawn yet. Go here while drawing to make it yours.': 'Sin dibujar todavía. Pasa por aquí dibujando y será tuyo.',
