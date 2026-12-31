@@ -43,7 +43,8 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
     If you change your username, the new one shows everywhere, with the same team, level, pixels and streak,
     so players who know you may still recognize you.</li>
   <li>The map shows each pixel's team, never who colored it. The time-lapse replays how an area was
-    colored, in team colors, without names.</li>
+    colored, in team colors, without names, and only to the hour: what was drawn within the same hour comes
+    without its time or the order it was drawn in.</li>
   <li>Other players never see your dot or your name on the map. While you draw, the pixels you pass
     turn your team's color on everyone's map as you go, so someone looking at that place sees them
     change, but not who changed them.</li>

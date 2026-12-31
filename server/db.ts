@@ -713,7 +713,7 @@ export class Store {
       insertStroke: p('INSERT INTO strokes (chunk, player_id, team, kind, t, data) VALUES (?, ?, ?, ?, ?, ?)'),
       updateStroke: p('UPDATE strokes SET data = ? WHERE id = ?'),
       strokesIn: p(`SELECT chunk, team, kind, t, data FROM strokes
-                    WHERE chunk IN (SELECT value FROM json_each(?)) ORDER BY id DESC`),
+                    WHERE chunk IN (SELECT value FROM json_each(?)) ORDER BY t DESC, id DESC`),
       strokesAfter: p('SELECT id, chunk, team, kind, t, data FROM strokes WHERE id > ? ORDER BY id LIMIT ?'),
       strokesInChunks: p(`SELECT id, chunk, team, kind, t, data FROM strokes
                           WHERE (chunk, id) > (?, ?) AND chunk <= ? ORDER BY chunk, id LIMIT ?`),
@@ -2203,7 +2203,10 @@ export class Store {
     return this.q.strokesInChunks.all(chunk, id, last, n) as unknown as StrokeRow[];
   }
 
-  /** The most recent `limit` changes in a rectangle, oldest first, each as its team's color. */
+  /**
+   * The most recent `limit` changes in a rectangle, oldest first, each as its team's color. (With the time
+   * of each, so nothing to send as it is: see hourly.ts.)
+   */
   edits(x0: number, y0: number, x1: number, y1: number, limit: number): EditTuple[] {
     const chunks: number[] = [];
     for (let cy = y0 >> CHUNK_SHIFT; cy <= y1 >> CHUNK_SHIFT; cy++) {
@@ -2211,7 +2214,12 @@ export class Store {
     }
     const strokes: EditTuple[][] = [];
     let count = 0;
+    /** When the stroke began that made it enough: what's older than that isn't needed (nor more of the same loop). */
+    let enough = -Infinity;
     for (const r of this.q.strokesIn.iterate(JSON.stringify(chunks)) as Iterable<Omit<StrokeRow, 'id'>>) {
+      // (A trail goes on for a few minutes, so one begun earlier may have newer pixels; a loop is all at once.)
+      if (r.t < enough - STROKE_MS - 1000) break;
+      if (r.t <= enough && r.kind) continue;
       const team = teamOfCode(r.team);
       if (!team) continue;
       const color = TEAM_COLORS[team];
@@ -2242,22 +2250,13 @@ export class Store {
       if (list.length) {
         strokes.push(list);
         count += list.length;
-        if (count >= limit) break;
+        if (count >= limit && enough < 0) enough = r.t;
       }
     }
     // Newest strokes were read first; in the order drawn (a stroke spans a few minutes, so by time).
     const all = strokes.reverse().flat();
     all.sort((a, b) => a[3] - b[3]);
-    const latest = all.slice(-limit);
-    // The app's version 1.0 takes trail pixels drawn at the same moment for a filled-in loop if they
-    // hold a 2 × 2 square (a walk sent late, say), so each is given a time of its own, a microsecond on.
-    let run = 0;
-    for (let i = 1; i < latest.length; i++) {
-      const [e, before] = [latest[i], latest[i - 1]];
-      run = !e[4] && !before[4] && Math.floor(before[3]) === e[3] ? run + 1 : 0;
-      e[3] += run / 1000;
-    }
-    return latest;
+    return all.slice(-limit);
   }
 
   // ---------- achievements and levels ----------
