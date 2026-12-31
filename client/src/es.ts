@@ -49,6 +49,8 @@ export const ES = {
   Pause: 'Pausar',
   'Time-lapse position': 'Momento de la cámara rápida',
   'Close time-lapse': 'Cerrar la cámara rápida',
+  'Replay position': 'Momento de la repetición',
+  'Close replay': 'Cerrar la repetición',
   '{n} / {total} edits': '{n} / {total} cambios',
   'Nothing has been drawn here yet.': 'Aquí todavía no hay nada dibujado.',
 

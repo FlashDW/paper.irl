@@ -488,6 +488,7 @@ tracking**.
   - Settings have a screen of their own: tap the button at the top right (your initial and pixel count) to open your profile, then the gear. Notifications, color-blind mode, the language, the ways to log in, logging out, "Delete account..." and the links to the privacy policy, terms and help moved there from the profile.
   - Friends: on another player's profile (tap a name on the leaderboard), "Add friend" sends a request, which that player can accept or decline. "Friends" in the profile has the requests, the friends and a box to ask by username, and the leaderboard has a Friends tab. Players can't write to each other. Blocking a player also ends a friendship and keeps their requests away.
   - A notification tells of a friend request. It only comes with notifications allowed, and has a switch in Settings.
+  - The notification about land another team took says the username if it was a friend. That one comes an hour or more later. Tapping it plays on the map how the player's own pixels changed color, without any times.
   - Friends from your contacts (Profile > Friends) is off until the player turns it on, and iOS then asks for access to the contacts. The app sends one-way codes (SHA-256) of the contacts' email addresses to our server, which compares them with players who have turned it on too and doesn't store them. Names and phone numbers stay on the phone, and nobody is contacted: the player sends a friend request in the game to one person at a time. To try it, two accounts with confirmed emails both have to turn it on, with the other's email in the contacts.
   - App Privacy now lists Contacts because of the friends list in the game.
   - While the player draws, a Live Activity shows it on the lock screen and in the Dynamic Island: their team, the time, and the pixels, distance and loops so far. It starts with "Start drawing" and ends with "Stop". It shows no places, and doesn't use push notifications.
@@ -502,6 +503,7 @@ tracking**.
   ```
   • Friends: send requests, and see who's ahead on your own friends leaderboard.
   • Find friends who play already, from your contacts.
+  • Tap the notification about lost land to watch how it was taken. If it was a friend, it says who.
   • See your drawing on the lock screen: the time, your pixels, the distance and your loops, live while you move.
   • Close a loop, and the map zooms out to show all of it filling in. Loops you missed play when you come back.
   • Drawing is smoother: the map and your trail glide along with you.
@@ -579,6 +581,7 @@ while a new version is being prepared, and goes out with it:
   ```
   • Amigos: envía solicitudes y mira quién va ganando en tu propia clasificación de amigos.
   • Encuentra entre tus contactos a amigos que ya juegan.
+  • Toca la notificación de que te quitaron territorio para ver cómo pasó. Si fue alguien de tus amigos, dice quién.
   • Mira tu dibujo en la pantalla bloqueada: el tiempo, tus píxeles, la distancia y tus circuitos, en vivo mientras te mueves.
   • Cierra un circuito y el mapa se aleja para mostrar cómo se rellena entero. Los que te perdiste se ven cuando vuelves.
   • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.

@@ -407,7 +407,10 @@ pixels, once nothing more was taken for 5 minutes (or after half an hour), at mo
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). A friend who took some is named
 ("maple_fox took 312 of your pixels", or "maple_fox and Red took…" if others did too), and that alert waits
 until an hour after they last took some: it leads to the place, and nobody is to be followed with it. Apple gets that text, never
-the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
+the place: the app asks the server for it when the alert is tapped. From version 1.6, it then plays how the land
+was taken: the pixels are yours again, and change color in the order they did, a loop's in one flood. The server
+keeps which they were (`lost_pixels`) until the next alert, and tells the order but no times
+(`client/src/lossReplay.ts`). `/api/config` says whether
 alerts are on (`app.alerts`). The ones for friend requests are on without a tap once the iPhone lets the app
 send notifications at all (from version 1.6), with a switch to turn them off; they come at once, but wait for
 the morning between 22:00 and 8:00. (One more kind, when drawing stops by itself, is made on the phone and
@@ -543,8 +546,8 @@ listed in `.env.example`.
 - **Storage** (`server/db.ts`, schema version 5): `players` (scrypt-hashed passwords, team),
   `former_names` (each change of a username: the name before it, and whether the owner took it away),
   `name_locks` (who can't change the name they were given), `sessions` (one per device), `emails` (each account's confirmed address), `logins` (Google and
-  Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
-  get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
+  Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses`, `friend_losses`, `lost_pixels` and `alerts` (phones that
+  get alerts, pixels taken that aren't told yet, how many of them friends took, which ones they were, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), `streaks` (the first and last of
   each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), `friends` (who asked whom to be friends, the
   answer, and who blocked whom), `findable` (who looks for friends in their contacts), the caches of neighbourhood,

@@ -157,7 +157,7 @@ export function useLoops(o: {
 }
 
 /** The part of the screen between the game's bars, with room for a short message above the bottom one. */
-function freeRoom(): Pad {
+export function freeRoom(): Pad {
   const h = window.innerHeight;
   const edge = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
   // (An achievement often comes with the loop.)

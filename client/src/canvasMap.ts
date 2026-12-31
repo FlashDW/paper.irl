@@ -14,7 +14,7 @@ import {
   type StyleSpecification,
 } from 'maplibre-gl';
 import { CHUNK_SIZE, MAX_LAT, cellRing, cellSizeMeters, chunkKey, gridToLngLat, haversine, lineCells, lngLatToCell, lngLatToGrid, type Cell } from '../../shared/grid';
-import { TEAM_CODE, teamOfCode, type ChunkRuns, type FillEvent, type ServerConfig, type Team } from '../../shared/protocol';
+import { TEAM_CODE, teamOfCode, type ChunkRuns, type EditTuple, type FillEvent, type ServerConfig, type Team } from '../../shared/protocol';
 import { FILL_SETTLE_MS, type ReplayFill, type ReplayPlan } from '../../shared/replay';
 import { CHUNK_PIXELS, applyRuns as writeRuns, chunkRects, clearRuns } from '../../shared/runs';
 import { api } from './api';
@@ -1381,6 +1381,14 @@ export class CanvasMap {
     return Math.abs(m.getZoom() - (to.zoom ?? 0)) < 0.05;
   }
 
+  /** Takes the map to a box of pixels, to see all of it. False if it was stopped on the way. */
+  async showPlace(box: CellBox, room: () => Pad): Promise<boolean> {
+    while (!this.ready && !this.destroyed) await pause(100);
+    if (this.destroyed) return false;
+    this.leaveShow();
+    return this.showBox(box, room(), this.homeZoom());
+  }
+
   /** Waits until what's in view has loaded, for so long (ms) at most. */
   private async loaded(most: number) {
     for (const until = performance.now() + most; performance.now() < until; ) {
@@ -2065,9 +2073,11 @@ export class CanvasMap {
 
   /** The grid the time-lapse's squares are on: the map's, or one of bigger squares for a map zoomed out. */
   private replayLevel = 0;
+  /** What is on the map before it starts. */
+  private replayBefore: EditTuple[] = [];
 
-  /** Shows a time-lapse, in squares of `step` pixels a side, from `ms` into it. */
-  startReplay(plan: ReplayPlan, step = 1, ms = 0) {
+  /** Shows a time-lapse, in squares of `step` pixels a side, from `ms` into it. `before`: what is there already when it begins. */
+  startReplay(plan: ReplayPlan, step = 1, ms = 0, before: EditTuple[] = []) {
     if (!this.ready) return;
     this.leaveShow();
     for (const id of [...this.liveFills.keys()]) this.endFill(id);
@@ -2076,7 +2086,8 @@ export class CanvasMap {
     this.replayTimer = 0;
     this.replayPlan = plan;
     this.replayLevel = this.level - Math.log2(step);
-    this.replayChunks.clear();
+    this.replayBefore = before;
+    this.clearReplay();
     this.replayRegions.clear();
     for (const f of plan.fills) {
       this.replayRegions.set(f, { spans: f.spans.flat(), step: 1, origin: f.origin, color: this.fillHex(f), level: this.replayLevel });
@@ -2145,29 +2156,39 @@ export class CanvasMap {
     }, wait);
   }
 
+  /** Back to what is there before it starts. */
+  private clearReplay() {
+    this.replayChunks.clear();
+    for (const [x, y, color] of this.replayBefore) this.putReplay(x, y, color);
+  }
+
+  private putReplay(x: number, y: number, color: number) {
+    const [cx, cy] = [Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE)];
+    const key = chunkKey(cx, cy);
+    // (At the edge of a chunk, corners in the next one may change too: see pixelFeatures.)
+    const [dx, dy] = [x, y].map((v) => (v % CHUNK_SIZE === 0 ? -1 : v % CHUNK_SIZE === CHUNK_SIZE - 1 ? 1 : 0));
+    for (const beside of dx || dy ? [[dx, 0], [0, dy], [dx, dy]] : []) {
+      const next = this.replayChunks.get(chunkKey(cx + beside[0], cy + beside[1]));
+      if (next) next.features = null;
+    }
+    let chunk = this.replayChunks.get(key);
+    if (!chunk) this.replayChunks.set(key, (chunk = { codes: new Uint8Array(CHUNK_PIXELS), features: null }));
+    const team = teamOfColor(color);
+    chunk.codes[this.localIndex(x, y)] = team ? TEAM_CODE[team] : 0;
+    chunk.features = null;
+  }
+
   private drawReplay(count: number) {
     const plan = this.replayPlan;
     const edits = plan?.edits ?? [];
     if (count < this.replayShown) {
-      this.replayChunks.clear();
+      this.clearReplay();
       this.replayShown = 0;
       for (const f of this.replayDrawn.keys()) if (f.end > count) this.replayDrawn.delete(f);
     }
     for (let i = this.replayShown; i < count; i++) {
       const [x, y, color] = edits[i];
-      const [cx, cy] = [Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE)];
-      const key = chunkKey(cx, cy);
-      // (At the edge of a chunk, corners in the next one may change too: see pixelFeatures.)
-      const [dx, dy] = [x, y].map((v) => (v % CHUNK_SIZE === 0 ? -1 : v % CHUNK_SIZE === CHUNK_SIZE - 1 ? 1 : 0));
-      for (const beside of dx || dy ? [[dx, 0], [0, dy], [dx, dy]] : []) {
-        const next = this.replayChunks.get(chunkKey(cx + beside[0], cy + beside[1]));
-        if (next) next.features = null;
-      }
-      let chunk = this.replayChunks.get(key);
-      if (!chunk) this.replayChunks.set(key, (chunk = { codes: new Uint8Array(CHUNK_PIXELS), features: null }));
-      const team = teamOfColor(color);
-      chunk.codes[this.localIndex(x, y)] = team ? TEAM_CODE[team] : 0;
-      chunk.features = null;
+      this.putReplay(x, y, color);
     }
     this.replayShown = count;
     this.replayDrawnAt = performance.now();
@@ -2200,6 +2221,7 @@ export class CanvasMap {
     for (const id of this.townDots) this.parts.setPaint(id, 'icon-opacity', 1);
     this.parts.setData('replay', fc());
     this.replayPlan = null;
+    this.replayBefore = [];
     this.showMarks();
     this.replayChunks.clear();
     this.replayRegions.clear();

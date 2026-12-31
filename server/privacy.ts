@@ -138,7 +138,10 @@ the app doesn't use your location in the background.</p>
     notifications, which alerts you want, and your language and time zone, so that they come in the
     right one and at the right time of day.
     With the alert for your land on, also how many of your pixels other teams took since the last one, how many of
-    those each of your friends took, when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
+    those each of your friends took, when, which pixels they were and in what order they were taken, and the spot on
+    the map where they took the most, so the app can show it to you. From version 1.6, it plays that on the map,
+    without the times or the name of who took them (other than a friend's, as above). Likewise, players whose pixels
+    you take can see them change color in the order you took them. Also from version 1.6,
     the ones about friend requests are on once you let the app send notifications, until you turn them off. Turning
     alerts off or logging out deletes your iPhone's address, language and time zone.</li>`
       : ''

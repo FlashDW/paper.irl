@@ -58,6 +58,12 @@ export const ALERT_TIMINGS: AlertTimings = {
   joinsMs: 3600_000,
 };
 
+/** Which of the pixels someone just drew are inside a loop: those from an index on, and the loop's id. */
+export interface LoopCells {
+  from: number;
+  id: number;
+}
+
 export class LandAlerts {
   private timings: AlertTimings;
   /** Players an alert is on its way to. */
@@ -73,18 +79,25 @@ export class LandAlerts {
     this.timings = { ...ALERT_TIMINGS, ...timings };
   }
 
-  /** `team` turned these pixels its color: counts them for the players it took them from. */
-  taken(painted: Painted[], team: Team, byPlayer: number) {
-    const cells = new Map<number, Painted[]>();
-    for (const p of painted) {
+  /**
+   * `team` turned these pixels its color: counts them for the players it took them from, and keeps which
+   * they were. `loop`: those from an index on are inside a loop that was closed (with its id).
+   */
+  taken(painted: Painted[], team: Team, byPlayer: number, loop?: LoopCells) {
+    const cells = new Map<number, { list: Painted[]; trail: number }>();
+    for (const [i, p] of painted.entries()) {
       if (p.prevOwnerId === null || p.prevOwnerId === byPlayer || p.prevTeam === team) continue;
-      const list = cells.get(p.prevOwnerId);
-      if (list) list.push(p);
-      else cells.set(p.prevOwnerId, [p]);
+      let lost = cells.get(p.prevOwnerId);
+      if (!lost) cells.set(p.prevOwnerId, (lost = { list: [], trail: 0 }));
+      lost.list.push(p);
+      if (!loop || i < loop.from) lost.trail++;
     }
-    for (const [id, list] of cells) {
+    for (const [id, { list, trail }] of cells) {
       if (!this.store.hasPushDevice(id)) continue;
-      const middle = list[list.length >> 1].pixel;
+      const all = list.map((p) => p.pixel);
+      if (trail) this.store.keepLost(id, byPlayer, team, 0, all.slice(0, trail));
+      if (trail < all.length) this.store.keepLost(id, byPlayer, team, loop!.id, all.slice(trail));
+      const middle = all[all.length >> 1];
       this.store.addLoss(id, team, list.length, middle, this.now(), this.timings.quietMs);
       if (this.store.areFriends(id, byPlayer)) this.store.addFriendLoss(id, { id: byPlayer, team, n: list.length, last_at: this.now() });
     }
@@ -125,16 +138,19 @@ export class LandAlerts {
       const taken: SavedAlert['taken'] = {};
       for (const l of losses) taken[l.team] = l.n;
       // Counted as told before Apple answers, so pixels taken meanwhile go toward the next one.
-      this.store.saveAlert(id, { at: this.now(), taken, friends: friends.map(({ id, team, n }) => ({ id, team, n })), x: biggest.x, y: biggest.y });
+      const at = this.now();
+      this.store.saveAlert(id, { at, taken, friends: friends.map(({ id, team, n }) => ({ id, team, n })), x: biggest.x, y: biggest.y });
+      this.store.lostTold(id, at);
       this.store.clearLosses(id);
       const named = this.store.friendsNamed(id, friends);
       const note = (t: Words) => ({ title: takenText(taken, t, named), body: t('Tap to see where, and go take them back.'), kind: 'land' });
       const results = await Promise.all(devices.map((d) => this.deliver(d.device, note(WORDS[d.lang]))));
       this.retryAt.delete(id);
-      if (results.includes('sent') || !results.includes('later')) return;
+      if (results.includes('sent') || !results.includes('later')) return this.store.dropLost(id, at);
       // Nobody was told: as if it hadn't been tried (unless the account went meanwhile).
       if (!this.store.playerById(id)) return;
       this.store.saveAlert(id, before);
+      this.store.lostTold(id, at, false);
       for (const l of losses) this.store.addLoss(id, l.team, l.n, l, l.last_at, 0, l);
       for (const f of friends) if (this.store.areFriends(id, f.id)) this.store.addFriendLoss(id, f);
       this.retryAt.set(id, this.now() + this.timings.retryMs);

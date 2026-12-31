@@ -17,7 +17,7 @@ import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { madeUpName, nameProblem } from './names.js';
 import { pageWords, wordsFor, WORDS, type PlainKey, type Words } from './lang.js';
-import { FriendAlerts, JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import { FriendAlerts, JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings, type LoopCells } from './alerts.js';
 import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OPENED, OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
@@ -1028,7 +1028,7 @@ export function createApp(opts: AppOptions) {
     const player = playerOf(req);
     if (!player) return unknown(res);
     const alert = store.lastAlert(player.id);
-    res.json({ alert: alert && ({ ...alert, friends: store.friendsNamed(player.id, alert.friends) } satisfies LandAlert) });
+    res.json({ alert: alert && ({ ...alert, friends: store.friendsNamed(player.id, alert.friends), replay: store.lostPieces(player.id, alert.at) } satisfies LandAlert) });
   });
   /** One to this phone in a few seconds, to see that they work: for whoever looks after or tests the game. */
   app.post('/api/alerts/test', async (req, res) => {
@@ -2090,13 +2090,13 @@ export function createApp(opts: AppOptions) {
   };
   /**
    * After pixels changed hands: the maps, the boards, and the counters of the players who lost pixels
-   * (other than `actorId`, who drew them).
+   * (other than `actorId`, who drew them). `loop`: which of them are inside one that was closed.
    */
-  const announce = (painted: Painted[], actorId: number) => {
+  const announce = (painted: Painted[], actorId: number, loop?: LoopCells) => {
     showPixels(painted);
     scheduleLeaderboard();
     scheduleOverview();
-    if (painted.length) landAlerts?.taken(painted, painted[0].pixel.team, actorId);
+    if (painted.length) landAlerts?.taken(painted, painted[0].pixel.team, actorId, loop);
     for (const id of new Set(painted.map((p) => p.prevOwnerId))) {
       if (id !== null && id !== actorId) io.to(`p:${id}`).emit('me', ownStats(id));
     }
@@ -2232,7 +2232,7 @@ export function createApp(opts: AppOptions) {
     const painted = store.paintCells(cells, job.team, job.playerId, { history: false });
     job.filled += painted.length;
     recordDrawing(job.playerId, job.team, painted, 0, 0);
-    if (painted.length) announce(painted, job.playerId);
+    if (painted.length) announce(painted, job.playerId, { from: 0, id: job.id });
     const done = job.span >= job.spans.length;
     if (done && job.filled) {
       store.recordProgress(job.playerId, { loops: 1 });
@@ -2331,6 +2331,11 @@ export function createApp(opts: AppOptions) {
     for (const shape of loops.shapes) if (!shape.big) store.recordFill(player.id, player.team, shape.spans, at);
     return inside;
   };
+  /** For `announce`: what small loops filled in, from this pixel on. (Those one move closes fill in together: as one.) */
+  const smallLoops = ({ shapes }: Loops, from: number): LoopCells | undefined => {
+    const small = shapes.find((s) => !s.big);
+    return small && { from, id: small.id };
+  };
   /**
    * An account nobody can log in to (see Store.unsaved) turns out to be a player's who has another:
    * what it drew becomes that one's, in its team's color, and it is gone. That color may close loops with
@@ -2354,7 +2359,7 @@ export function createApp(opts: AppOptions) {
     const inside = fillSmall(into, loops);
     recordDrawing(into.id, into.team, inside, 0, inside.length ? loops.count - loops.later.length : 0);
     for (const shape of loops.shapes) sendFill(into.id, into.team, shape);
-    announce(inside, into.id);
+    announce(inside, into.id, smallLoops(loops, 0));
     for (const { spans, id } of loops.later) fillLater(into.id, into.team, spans, id);
     boardCache.clear();
     teamCache.clear();
@@ -2514,7 +2519,7 @@ export function createApp(opts: AppOptions) {
         const loop = sendFill(player.id, player.team, shape);
         if (kept) keepLoop(kept, loop);
       }
-      if (painted.length) announce(painted, player.id);
+      if (painted.length) announce(painted, player.id, smallLoops(loops, painted.length - filled));
       io.to(`p:${player.id}`).emit('me', ownStats(player.id));
       let filling = 0;
       for (const { spans, id } of loops.later) {

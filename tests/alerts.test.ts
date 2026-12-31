@@ -15,7 +15,7 @@ import { Store } from '../server/db.js';
 import { WORDS } from '../server/lang.js';
 import { dayBySun, knownZone, timeIn } from '../server/zones.js';
 import { ApplePush, type PushNote, type PushResult } from '../server/push.js';
-import { joinedText, takenText } from '../shared/alerts.js';
+import { joinedText, takenText, type LostPiece } from '../shared/alerts.js';
 import { gridToLngLat, type Cell } from '../shared/grid.js';
 import { TEAM_NAMES, type ServerConfig, type Team } from '../shared/protocol.js';
 
@@ -152,6 +152,46 @@ test('a friend who takes some is named, an hour after they were there', async ()
   store.close();
 });
 
+test('what was taken is kept in the order it went, for the app to play it, until the next alert', async () => {
+  const s = setup('replay');
+  const { alice, bob, cleo, store } = s;
+  s.take(row(1, 60).concat(row(2, 60), row(3, 60)), 'green', alice.id);
+  const pieces = () => store.lostPieces(alice.id, store.lastAlert(alice.id)?.at ?? 0);
+  // Right to left along a row, then a loop: some of what's inside was hers, a gap in it wasn't.
+  s.take(row(1, 12).reverse(), 'red', bob.id);
+  const inside = row(2, 5).concat(row(3, 5, 1001), row(4, 5));
+  const painted = store.paintCells(row(1, 2, 1012).concat(inside), 'red', bob.id);
+  s.alerts.taken(painted, 'red', bob.id, { from: 2, id: 77 });
+  // A big one fills in batch by batch, with others drawing meanwhile.
+  const fill = (cells: Cell[]) => s.alerts.taken(store.paintCells(cells, 'red', bob.id), 'red', bob.id, { from: 0, id: 78 });
+  fill(row(2, 5, 1020));
+  s.take(row(1, 3, 1040), 'blue', cleo.id);
+  fill(row(3, 5, 1020));
+  assert.deepEqual(pieces(), [], 'not told yet');
+  s.says = () => 'later';
+  await s.later(6 * MIN);
+  assert.deepEqual(pieces(), []);
+  s.says = () => 'sent';
+  assert.deepEqual(await s.later(11 * MIN), ['Red and Blue took 37 of your pixels']);
+  const trail = Array.from({ length: 12 }, (_, i) => [1, 1011 - i, 1011 - i]).flat();
+  assert.deepEqual(pieces(), [
+    { team: 'red', loop: false, runs: trail },
+    { team: 'red', loop: false, runs: [1, 1012, 1013] },
+    { team: 'red', loop: true, runs: [2, 1000, 1004, 3, 1001, 1005] },
+    { team: 'red', loop: true, runs: [2, 1020, 1024, 3, 1020, 1024] },
+    { team: 'blue', loop: false, runs: [1, 1040, 1042] },
+  ]);
+  // The next one has only what was taken since.
+  s.take(row(1, 11, 1045), 'blue', cleo.id);
+  assert.equal(pieces().length, 5, 'until then, the last one plays');
+  await s.later(4 * HOUR);
+  assert.deepEqual(pieces(), [{ team: 'blue', loop: false, runs: [1, 1045, 1055] }]);
+  // It goes with whoever took it, too.
+  store.deletePlayer(cleo.id);
+  assert.deepEqual(pieces(), []);
+  store.close();
+});
+
 test('a database from before friends were named keeps its alerts, and an earlier version of the server still works with this one', () => {
   const s = setup('older');
   s.store.askFriend(s.alice.id, s.bob.id);
@@ -160,7 +200,7 @@ test('a database from before friends were named keeps its alerts, and an earlier
   s.store.close();
   const file = join(dir, 'older.db');
   let db = new DatabaseSync(file);
-  db.exec('DROP TABLE friend_losses; ALTER TABLE alerts DROP COLUMN friends');
+  db.exec('DROP TABLE friend_losses; DROP TABLE lost_pixels; ALTER TABLE alerts DROP COLUMN friends');
   db.close();
   let store = new Store(file, 21);
   assert.deepEqual(store.lastAlert(s.alice.id), { at: 5, taken: { red: 32 }, friends: [], x: 1040, y: 1 });
@@ -518,6 +558,10 @@ test('walking through another player’s land alerts their iPhone, and the app i
     assert.ok(alert.x >= 600_010 && alert.x <= 600_030);
     assert.deepEqual((await ask('/api/alerts/last', ben)).body, { alert: null }, 'only told to Ann');
     assert.deepEqual(alert.friends, []);
+    // (Each move of 5 pixels is a piece: which way, but not when.)
+    const cells = (pieces: LostPiece[]) => pieces.flatMap(({ runs }) => Array.from({ length: runs.length / 3 }, (_, k) => runs.slice(k * 3, k * 3 + 3)).flatMap(([y, a, b]) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, y])));
+    assert.deepEqual(cells(alert.replay), Array.from({ length: 21 }, (_, i) => [600_010 + i, 700_000]));
+    assert.deepEqual(Object.keys(alert.replay[0]).sort(), ['loop', 'runs', 'team']);
 
     // Once they are friends, Ann reads who it was, in the alert and in the app.
     await ask('/api/friends', ann, { username: 'Ben' });

@@ -23,6 +23,17 @@ export interface LandAlert {
   /** A cell in the middle of the biggest piece taken at once: where the map goes to show it. */
   x: number;
   y: number;
+  /** The pixels themselves, in the order they were taken, for the app to play it (none: from before there was that). */
+  replay: LostPiece[];
+}
+
+/** Pixels taken in one go, on the way past or by closing a loop round them. In what order is told, and never when. */
+export interface LostPiece {
+  team: Team;
+  /** What a loop filled in, all at once. */
+  loop: boolean;
+  /** Rows of them, flat [y, x0, x1, …] (x1 included). */
+  runs: number[];
 }
 
 /** This many friends are named in one alert: with more, the rest count for their team. */

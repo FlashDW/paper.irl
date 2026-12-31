@@ -51,7 +51,8 @@ en que tu racha esté por terminar. Desde la versión 1.6, toca a un jugador en 
 nombre de usuario, o toca a alguien en una clasificación y luego <strong>Agregar a amigos</strong>. Esa persona
 encuentra tu solicitud en Amigos, y cuando la acepta, la pestaña <strong>Amigos</strong> de la clasificación les
 muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Si alguien de tus amigos, desde otro equipo,
-te quita píxeles, la notificación dice quién fue. Para quitar a alguien de tus amigos, abre su perfil. No se le
+te quita píxeles, la notificación dice quién fue. Desde la versión 1.6, toca una notificación sobre tu territorio
+para ver cómo te lo quitaron. Para quitar a alguien de tus amigos, abre su perfil. No se le
 avisa.</p>
 <p>Para encontrar a amigos que ya juegan, activa ahí <strong>Amigos de tus contactos</strong>. Te muestra a los
 jugadores cuyo correo está en tus contactos, cuando también lo hayan activado, y deja que te encuentren. Para eso,

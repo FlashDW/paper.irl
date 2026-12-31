@@ -42,7 +42,7 @@ import {
   type BlockPixels,
 } from './blocks.js';
 import { PLACE_TILE_LEVEL } from './places.js';
-import type { AlertKind, LandAlert } from '../shared/alerts.js';
+import type { AlertKind, LandAlert, LostPiece } from '../shared/alerts.js';
 import type { Lang } from '../shared/i18n.js';
 import type { Streak } from '../shared/streak.js';
 
@@ -112,7 +112,7 @@ const SCHEMA_VERSION = 5;
  */
 export const MAP_RESET = 2;
 /** What a map reset erases. */
-const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'friend_losses', 'alerts', 'week_start'];
+const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'friend_losses', 'lost_pixels', 'alerts', 'week_start'];
 
 /** A trip as it is saved (see 'trips'): the app's id for it, when it last drew or ended, how far it went (m), and its shape. */
 export interface SavedTrip {
@@ -123,7 +123,7 @@ export interface SavedTrip {
 }
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips', 'findable'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'lost_pixels', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips', 'findable'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -412,6 +412,19 @@ const SCHEMA = `
     last_at   INTEGER NOT NULL,
     PRIMARY KEY (player_id, friend_id, team)
   ) WITHOUT ROWID;
+  -- Which pixels those were, and what the last alert was about, for the app to play it: a row for each move of
+  -- whoever took them, in that order (by id). loop: the id of the loop that filled them in (0: drawn over on the
+  -- way); data: rows of cells (see keepLost); alert: when the alert about them was sent (NULL: not told yet).
+  -- Not when they were taken. (These rows go with either player by themselves, too.)
+  CREATE TABLE IF NOT EXISTS lost_pixels (
+    id        INTEGER PRIMARY KEY,
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    taker_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    team      TEXT NOT NULL,
+    loop      INTEGER NOT NULL,
+    data      BLOB NOT NULL,
+    alert     INTEGER
+  );
   -- The last alert each player got (taken: pixels by team, friends: those that friends took, both as
   -- JSON), for the app to show where it was.
   CREATE TABLE IF NOT EXISTS alerts (
@@ -434,6 +447,8 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
   CREATE INDEX IF NOT EXISTS invites_inviter ON invites (inviter_id);
   CREATE INDEX IF NOT EXISTS friends_friend ON friends (friend_id);
+  CREATE INDEX IF NOT EXISTS lost_pixels_player ON lost_pixels (player_id, alert);
+  CREATE INDEX IF NOT EXISTS lost_pixels_taker ON lost_pixels (taker_id);
   CREATE INDEX IF NOT EXISTS ownership_rank ON ownership (owned DESC);
   CREATE INDEX IF NOT EXISTS hoods_bbox ON neighbourhoods (west, east, south, north);
   CREATE INDEX IF NOT EXISTS held_hour ON held (hour);
@@ -484,6 +499,9 @@ const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const CHUNK_SHIFT = Math.log2(CHUNK_SIZE);
 
+/** At most this much (bytes) is kept of the pixels taken from a player, for one alert: some 20,000 rows of them. */
+const LOST_BYTES = 80_000;
+
 /** A stroke still being added to (see recordCells). */
 interface OpenStroke {
   id: number;
@@ -524,7 +542,7 @@ export interface FriendLoss {
 }
 
 /** An alert as it is saved: friends by their id, as they may change their username or be friends no more. */
-export type SavedAlert = Omit<LandAlert, 'friends'> & { friends: Omit<FriendLoss, 'last_at'>[] };
+export type SavedAlert = Omit<LandAlert, 'friends' | 'replay'> & { friends: Omit<FriendLoss, 'last_at'>[] };
 
 /** A piece of the history, as in the table `strokes`. */
 export interface StrokeRow {
@@ -720,6 +738,12 @@ export class Store {
                         ON CONFLICT (player_id, friend_id, team) DO UPDATE SET n = n + excluded.n, last_at = max(last_at, excluded.last_at)`),
       friendLosses: p('SELECT friend_id AS id, team, n, last_at FROM friend_losses WHERE player_id = ?'),
       clearFriendLosses: p('DELETE FROM friend_losses WHERE player_id = ?'),
+      keepLost: p(`INSERT INTO lost_pixels (player_id, taker_id, team, loop, data) SELECT ?1, ?2, ?3, ?4, ?5
+                   WHERE (SELECT COALESCE(SUM(LENGTH(data) + 8), 0) FROM lost_pixels WHERE player_id = ?1 AND alert IS NULL) < ?6`),
+      lostPixels: p('SELECT team, loop, data FROM lost_pixels WHERE player_id = ? AND alert = ? ORDER BY id'),
+      lostTold: p('UPDATE lost_pixels SET alert = ? WHERE player_id = ? AND alert IS ?'),
+      dropLost: p('DELETE FROM lost_pixels WHERE player_id = ? AND alert < ?'),
+      clearLost: p('DELETE FROM lost_pixels WHERE player_id = ? AND alert IS NULL'),
       saveAlert: p('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y, friends) VALUES (?, ?, ?, ?, ?, ?)'),
       dropAlert: p('DELETE FROM alerts WHERE player_id = ?'),
       lastAlert: p('SELECT at, taken, friends, x, y FROM alerts WHERE player_id = ?'),
@@ -1605,8 +1629,58 @@ export class Store {
     return all.filter((f) => this.areFriends(playerId, f.id));
   }
 
+  /**
+   * Keeps which pixels someone took from a player, in the order given, for the app to play it: on their way
+   * (`loop` 0), or by closing a loop round them (its id). A player's are kept up to LOST_BYTES.
+   */
+  keepLost(playerId: number, takerId: number, team: Team, loop: number, cells: Cell[]) {
+    // (What a loop fills in comes block by block of the map.)
+    const list = loop ? [...cells].sort((a, b) => a.y - b.y || a.x - b.x) : cells;
+    const w = new Writer();
+    let x = 0, y = 0;
+    for (let i = 0; i < list.length; ) {
+      let end = i + 1;
+      while (end < list.length && list[end].y === list[i].y && list[end].x === list[end - 1].x + 1) end++;
+      w.svarint(list[i].y - y);
+      w.svarint(list[i].x - x);
+      w.varint(end - i);
+      ({ x, y } = list[i]);
+      i = end;
+    }
+    this.q.keepLost.run(playerId, takerId, team, loop, w.bytes(), LOST_BYTES);
+  }
+
+  /** The pixels an alert was about (`at`: when it was sent), in the order they were taken: a big loop, filled in bit by bit, is one piece. */
+  lostPieces(playerId: number, at: number): LostPiece[] {
+    const pieces: LostPiece[] = [];
+    const loops = new Map<number, LostPiece>();
+    for (const r of this.q.lostPixels.all(playerId, at) as { team: Team; loop: number; data: Uint8Array }[]) {
+      let piece = loops.get(r.loop);
+      if (!piece) pieces.push((piece = { team: r.team, loop: r.loop > 0, runs: [] }));
+      if (r.loop) loops.set(r.loop, piece);
+      const rd = new Reader(r.data);
+      for (let x = 0, y = 0; !rd.done; ) {
+        y += rd.svarint();
+        x += rd.svarint();
+        piece.runs.push(y, x, x + rd.varint() - 1);
+      }
+    }
+    return pieces;
+  }
+
+  /** The alert about the pixels kept so far is on its way (or, `sent` false, wasn't sent after all). */
+  lostTold(playerId: number, at: number, sent = true) {
+    this.q.lostTold.run(sent ? at : null, playerId, sent ? null : at);
+  }
+
+  /** Forgets the pixels of a player's alerts before this one. */
+  dropLost(playerId: number, before: number) {
+    this.q.dropLost.run(playerId, before);
+  }
+
   clearLosses(playerId: number) {
     this.q.clearLosses.run(playerId);
+    this.q.clearLost.run(playerId);
     this.q.clearFriendLosses.run(playerId);
   }
 

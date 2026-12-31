@@ -82,8 +82,8 @@ end. From version 1.6, tap a player on a leaderboard to see theirs.</p>
 <p>From version 1.6, you can have friends in the game. Tap <strong>Friends</strong> in your profile and enter
 someone's username, or tap a player on a leaderboard and then <strong>Add friend</strong>. They find your request
 under Friends, and once they accept it, the <strong>Friends</strong> tab of the leaderboard shows both of you who's
-ahead, wherever you each play. If a friend on another team takes your pixels, the notification says who it was. To
-remove a friend, open their profile. They aren't told.</p>
+ahead, wherever you each play. If a friend on another team takes your pixels, the notification says who it was. From
+version 1.6, tap a notification about your land to watch how it was taken. To remove a friend, open their profile. They aren't told.</p>
 <p>To find friends who play already, turn on <strong>Friends from your contacts</strong> there. It shows the
 players whose email is in your contacts, once they have turned it on too, and lets them find you. For that,
 your account needs the email your friends know: check it in your <a href="#settings">settings</a>. (If you hid

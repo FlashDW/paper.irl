@@ -15,6 +15,7 @@ import {
   type ChunkRuns,
   type DrawStatus,
   type DrawnStep,
+  type EditTuple,
   type FillEvent,
   type Friend,
   type FriendNews,
@@ -28,7 +29,7 @@ import {
   type Team,
   versionBefore,
 } from '../../shared/protocol';
-import { takenText } from '../../shared/alerts';
+import { takenText, type LostPiece } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
 import { api, clearToken, getToken, setToken, type Area, type Invited, type ServerError } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
@@ -56,7 +57,8 @@ import { MeetTeam, StartCard } from './Start';
 import { InvitedModal, inviterIs, inviterOf, onTeamText } from './TeamChoice';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
-import { useLoops } from './useLoops';
+import { lossPlace, lossPlan } from './lossReplay';
+import { freeRoom, useLoops } from './useLoops';
 import { SettingsPanel } from './Settings';
 import { isHidden } from './blocked';
 import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
@@ -100,10 +102,11 @@ type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 type Celebration = { id: number; title: string; text: string; flame?: boolean };
 /** What a card offers after drawing, one thing at a time: a kind of notification, or inviting a friend. */
 type Offer = NoticeKind | 'friend';
-/** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
-type LandCard = { text: string; at: number | null };
-/** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
-type Replay = { plan: ReplayPlan; loaded: Lapse; pos: number; playing: boolean };
+/** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert (`replay`: there is one, seen or not). */
+type LandCard = { text: string; at: number | null; replay?: 'new' | 'seen' };
+/** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). `loss`: of your land being taken (see lossReplay.ts). */
+type Replay = { plan: ReplayPlan; loaded: Lapse; pos: number; playing: boolean; loss?: Loss };
+type Loss = { pieces: LostPiece[]; mine: Team; text: string };
 /** The part of the map it is of, in squares of `step` pixels a side (`asked`: as asked for; the server's may be bigger). */
 type Lapse = { area: Area; asked: number; step: number };
 /** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it; `where`: the cell you ended in). */
@@ -392,8 +395,8 @@ export function App() {
   const flewHome = useRef(false);
 
   // Latest values for map and socket callbacks.
-  const live = useRef({ here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour });
-  live.current = { here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour };
+  const live = useRef({ here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour, panel });
+  live.current = { here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour, panel };
 
   const say = useCallback((text: string, tone: Toast['tone'] = 'info') => setToast({ id: Date.now(), text, tone }), []);
   useEffect(appReady, []);
@@ -1039,7 +1042,7 @@ export function App() {
     token,
     trip,
     seen: loopSeen,
-    free: !panel && !replay && !tour && !meet && !loggingIn && !resetLink && (!keep || keep === 'card'),
+    free: !panel && !replay && !replayLoading && !tour && !meet && !loggingIn && !resetLink && (!keep || keep === 'card'),
     arrived: () => flewHome.current,
     gathering: () => holdBack.current || sendingHeld.current,
     home: () => (drawing && follow && geo.status === 'ok' ? [geo.lng, geo.lat] : null),
@@ -1124,11 +1127,14 @@ export function App() {
     }
   }, [here, tour, meet]);
 
-  /** Takes the map to the land in your last alert. */
+  /** Counts the times it was asked for: only the last one plays. */
+  const lossRuns = useRef(0);
+  /** Takes the map to the land in your last alert, and plays how it was taken. */
   const showLostLand = async () => {
     if (!token || !config) return;
     const flew = flewHome.current;
     flewHome.current = true; // (the map isn't to go to where you are now)
+    const run = ++lossRuns.current;
     try {
       const { alert } = await api.alerts.last(token);
       setLandCard(null);
@@ -1137,13 +1143,35 @@ export function App() {
       if (boardMap.current) cm.current?.dropWorld(); // (the map goes to that land, not back to where it was)
       if (live.current.replay) stopReplay();
       setFollow(false);
-      const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
-      cm.current?.flyTo(lng, lat);
-      setLandCard({ text: takenText(alert.taken, t, alert.friends), at: alert.at });
+      const text = takenText(alert.taken, t, alert.friends);
+      const place = lossPlace(alert.replay, alert);
+      setLandCard({ text, at: alert.at, replay: place ? 'new' : undefined });
+      if (!place) {
+        const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
+        return cm.current?.flyTo(lng, lat);
+      }
+      setReplayLoading(true);
+      // (Not if a finger on the map stopped it, or something else came up: the card plays it.)
+      const still = () => run === lossRuns.current && !live.current.replay && !live.current.panel && !live.current.tour;
+      if (!(await cm.current?.showPlace(place.box, freeRoom)) || !still()) return;
+      const got = await loadLapse();
+      const mine = live.current.me?.team;
+      if (!got || !mine || !still()) return;
+      playLoss(got, { pieces: place.pieces, mine, text });
+      setLandCard({ text, at: alert.at, replay: 'seen' });
     } catch (e) {
       flewHome.current = flew;
       say((e as Error).message, 'error');
+    } finally {
+      if (run === lossRuns.current) setReplayLoading(false);
     }
+  };
+  /** Plays it in the part of the map that was loaded, from the start or (`from`) from where another part had got to. */
+  const playLoss = ({ edits, loaded }: { edits: EditTuple[]; loaded: Lapse }, loss: Loss, from?: Replay) => {
+    const { plan, before } = lossPlan(loss.pieces, loaded.area, loaded.step, loss.mine, edits);
+    const pos = from ? samePlace(from, plan) : 0;
+    cm.current?.startReplay(plan, loaded.step, pos, before);
+    setReplay({ plan, loaded, pos, playing: from?.playing ?? true, loss });
   };
   useEffect(() => {
     if (!alertTapped || !token || !config || tour) return;
@@ -1780,6 +1808,11 @@ export function App() {
       setReplayLoading(false);
     }
   };
+  /** Where another plan has got to by the moment one is at. */
+  const samePlace = ({ plan: was, pos }: Replay, plan: ReplayPlan) => {
+    const shown = was.countAt(pos);
+    return pos >= was.total ? plan.total : shown ? plan.whenAt(was.edits[shown - 1][3]) : 0;
+  };
   const stopReplay = () => {
     lapseCtrl.current?.abort();
     cm.current?.endReplay();
@@ -1795,10 +1828,11 @@ export function App() {
     const timer = setTimeout(async () => {
       const got = await loadLapse().catch(() => null); // (The next move tries again.)
       const now = live.current.replay;
-      if (!got?.edits.length || !now) return;
+      if (!got || !now) return;
+      if (now.loss) return playLoss(got, now.loss, now);
+      if (!got.edits.length) return;
       const plan = planReplay(got.edits);
-      const shown = now.plan.countAt(now.pos);
-      const pos = now.pos >= now.plan.total ? plan.total : shown ? plan.whenAt(now.plan.edits[shown - 1][3]) : 0;
+      const pos = samePlace(now, plan);
       cm.current!.startReplay(plan, got.loaded.step, pos);
       setReplay({ ...now, plan, loaded: got.loaded, pos });
     }, LAPSE_WAIT_MS);
@@ -2044,17 +2078,21 @@ export function App() {
                 min={0}
                 max={Math.ceil(replay.plan.total)}
                 value={Math.round(replay.pos)}
-                aria-label={t('Time-lapse position')}
+                aria-label={replay.loss ? t('Replay position') : t('Time-lapse position')}
                 onChange={(e) => setReplay((r) => r && { ...r, pos: Number(e.target.value), playing: false })}
               />
-              <div className="replay-meta">
-                <span>{replayEdit ? hourText(replayEdit[3]) : ''}</span>
-                <span>
-                  {replay.loaded.step === 1 && t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
-                </span>
-              </div>
+              {replay.loss ? (
+                <div className="replay-loss">{replay.loss.text}</div>
+              ) : (
+                <div className="replay-meta">
+                  <span>{replayEdit ? hourText(replayEdit[3]) : ''}</span>
+                  <span>
+                    {replay.loaded.step === 1 && t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
+                  </span>
+                </div>
+              )}
             </div>
-            <button className="icon-btn ghost" aria-label={t('Close time-lapse')} onClick={stopReplay}>
+            <button className="icon-btn ghost" aria-label={replay.loss ? t('Close replay') : t('Close time-lapse')} onClick={stopReplay}>
               <IconClose />
             </button>
           </div>
@@ -2117,9 +2155,9 @@ export function App() {
                     })
                   )}
                 </span>
-                {landCard.at === null && (
-                  <button className="resume-btn" onClick={() => void showLostLand()}>
-                    {t('Show me')}
+                {(landCard.at === null || landCard.replay) && (
+                  <button className="resume-btn" disabled={replayLoading} onClick={() => void showLostLand()}>
+                    {landCard.replay === 'seen' ? t('Watch again') : t('Show me')}
                   </button>
                 )}
                 <button className="keep-open-close" onClick={() => setLandCard(null)} aria-label={t('Dismiss')}>
