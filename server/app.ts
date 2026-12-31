@@ -231,8 +231,8 @@ export const isDirectLocal = (addr: string | undefined, headers: Headers) =>
   isLoopback(addr) && !isProxied(headers) && typeof headers.host === 'string' && LOCAL_HOST_RE.test(headers.host);
 const EDIT_REPLAY_LIMIT = 50_000;
 const MAX_REPLAY_CELLS = 4096;
-/** A time-lapse is at most this many squares a side. */
-const MAX_REPLAY_SQUARES = 1024;
+/** A time-lapse is at most this many squares a side. (Room for the whole globe, in squares of a screen pixel or two.) */
+const MAX_REPLAY_SQUARES = 2048;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
 /** A player can change their username this many times a day (in any 24 hours). */
@@ -1859,7 +1859,8 @@ export function createApp(opts: AppOptions) {
   /**
    * History of a rectangle for time-lapse replay. The app says how many pixels a side its squares are to
    * be (`step`: a power of two, more the further out its map is), and gets all of it: see lapse.ts. Without
-   * that, as from versions before 1.6, a small one only: its most recent EDIT_REPLAY_LIMIT changes.
+   * that, as from versions before 1.6, a small one only: its most recent EDIT_REPLAY_LIMIT changes. Either
+   * way it's told to the hour only, for nobody to be followed with it: see hourly.ts.
    */
   const lapses = new TimeLapses(store, EDIT_REPLAY_LIMIT, () => closing);
   app.get('/api/edits', async (req, res) => {
@@ -1873,8 +1874,8 @@ export function createApp(opts: AppOptions) {
       let step = 1;
       while (step < least || side / step > MAX_REPLAY_SQUARES) step *= 2;
       if (step === 1) {
-        const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
-        if (edits.length < EDIT_REPLAY_LIMIT) return res.json({ edits, step } satisfies History);
+        const edits = lapses.pixels({ x0, y0, x1, y1 });
+        if (edits) return res.json({ edits, step } satisfies History);
         step = 2;
       }
       return res.json((await lapses.of({ x0, y0, x1, y1, step })) satisfies History);
@@ -1882,8 +1883,7 @@ export function createApp(opts: AppOptions) {
     if (x1 - x0 > MAX_REPLAY_CELLS || y1 - y0 > MAX_REPLAY_CELLS) {
       return res.status(400).json({ error: say(req)('Zoom in further to replay this area.') });
     }
-    const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
-    res.json({ edits, truncated: edits.length >= EDIT_REPLAY_LIMIT });
+    res.json(lapses.latest({ x0, y0, x1, y1 }));
   });
 
   /**

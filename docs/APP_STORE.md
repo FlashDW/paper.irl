@@ -504,7 +504,7 @@ tracking**.
   • Drawing is smoother: the map and your trail glide along with you.
   • Invited by a friend? Join their team, or play against them.
   • Tap a player to see their streak.
-  • The time-lapse works at any zoom, up to the whole globe.
+  • The time-lapse works at any zoom, up to the whole globe. For your privacy, it's only precise to the hour.
   • Settings have a screen of their own.
   ```
 
@@ -579,7 +579,7 @@ while a new version is being prepared, and goes out with it:
   • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.
   • ¿Te invitó alguien? Entra en su equipo o juega en su contra.
   • Toca a un jugador para ver su racha.
-  • La cámara rápida funciona con cualquier zoom, hasta el globo entero.
+  • La cámara rápida funciona con cualquier zoom, hasta el globo entero. Por tu privacidad, solo tiene precisión de una hora.
   • La configuración tiene su propia pantalla.
   ```
 

@@ -619,7 +619,7 @@ test('a closed loop floods in on the map: watchers hear of it just before its pi
   assert.equal(teams[local(x1, y1)], TEAM_CODE.red, 'then they came');
   assert.deepEqual(mine, [{ ...ev, mine: true }], 'Alice hears of it too, as hers');
 
-  // In the time-lapse, the inside is one fill, flooding in from where the ring closed.
+  // In the time-lapse, the inside is one fill, flooding in from its middle (where it closed isn't told).
   const q = `x0=${corner.x}&y0=${corner.y}&x1=${corner.x + 4}&y1=${corner.y + 3}`;
   const { edits } = (await (await fetch(`${url}/api/edits?${q}`)).json()) as { edits: EditTuple[] };
   assert.equal(edits.length, ring.length + 6);
@@ -627,7 +627,7 @@ test('a closed loop floods in on the map: watchers hear of it just before its pi
   const plan = planReplay(edits);
   assert.equal(plan.fills.length, 1);
   assert.deepEqual(plan.fills[0].spans, [[y1, x1, x3], [y2, x1, x3]]);
-  assert.deepEqual(plan.fills[0].origin, [ev.at[0] + 0.5, ev.at[1] + 0.5]);
+  assert.deepEqual(plan.fills[0].origin, [x1 + 1.5, y1 + 1]);
 });
 
 test('going out and back the same way fills nothing; nor does getting close to your trail, until you are on it', async () => {
@@ -665,7 +665,6 @@ test('a curve that comes within a pixel of itself is not a loop, on the map or i
   assert.equal(drawnIn(o.x, o.y, o.x + 8, o.y + 4).length, before + last.painted);
   for (const p of [c(5, 1), c(5, 2), c(6, 0), c(6, 1)]) assert.equal(app.store.pixel(p.x, p.y), undefined, 'nobody went there');
   const { edits } = (await (await fetch(`${url}/api/edits?x0=${o.x}&y0=${o.y}&x1=${o.x + 8}&y1=${o.y + 4}`)).json()) as { edits: EditTuple[] };
-  assert.equal(new Set(edits.map((e) => e[3])).size, edits.length, 'each pixel at a time of its own (for version 1.0 of the app)');
   assert.equal(planReplay(edits).fills.length, 0);
   // One more pixel, touching the start: now it is one.
   r = await walk(s, [c(6, 1)]);
@@ -1212,13 +1211,14 @@ test('neighbourhood borders are looked up ahead of time where players have been 
   }
 });
 
-test('time-lapse returns the edit history of an area, oldest first', async () => {
+test('time-lapse returns the edit history of an area, oldest hour first', async () => {
   const q = `x0=${home.x - 5}&y0=${home.y - 5}&x1=${home.x + 5}&y1=${home.y + 5}`;
   const { edits, truncated } = await (await fetch(`${url}/api/edits?${q}`)).json();
   assert.equal(truncated, false);
   assert.equal(edits.length, 6);
   for (let i = 1; i < edits.length; i++) assert.ok(edits[i][3] >= edits[i - 1][3]);
-  assert.deepEqual(edits.map((e: number[]) => e[2]), [...Array(4).fill(TEAM_COLORS.red), ...Array(2).fill(TEAM_COLORS.blue)]);
+  const drawn = (color: number) => edits.filter((e: number[]) => e[2] === color).length;
+  assert.deepEqual([drawn(TEAM_COLORS.red), drawn(TEAM_COLORS.blue)], [4, 2]);
   assert.equal((await fetch(`${url}/api/edits?x0=0&y0=0&x1=100000&y1=100000`)).status, 400);
 });
 

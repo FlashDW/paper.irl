@@ -4,6 +4,16 @@ import { api } from './api';
 import type { CanvasMap, Pad, ShowOptions } from './canvasMap';
 import { buzz } from './native';
 
+/** Back at the game, nothing plays for this long (ms): the phone is still opening it. */
+const SETTLE_MS = 700;
+/** What more there may be is waited for this long at most (ms): a connection that has died takes far longer to give up. */
+const GATHER_MS = 4000;
+/** What can't be shown yet is tried again after this long (ms). */
+const AGAIN_MS = 500;
+/** With no answer, the server is asked again this long after (ms), so many times in all. */
+const ASK_AGAIN_MS = 2000;
+const MOST_TRIES = 4;
+
 /**
  * The loops you close, each shown whole while it fills in (CanvasMap.showLoops): at once if you are
  * looking at the map. The ones you couldn't see (the phone was locked, another app or one of the game's
@@ -31,8 +41,14 @@ export function useLoops(o: {
   const waiting = useRef(new Map<number, FillEvent>());
   /** The last one the map was given. */
   const given = useRef(o.seen.current);
+  /** The server is being asked, and is to be asked once more after (`again`). */
   const asking = useRef(false);
+  const again = useRef(false);
+  /** On opening, the map goes to you first: whether it has, and since when that's waited for. */
   const opened = useRef({ at: Date.now(), done: false });
+  /** When you came back to the game, and when the ones waiting began to. */
+  const back = useRef(0);
+  const since = useRef(0);
   const later = useRef(0);
 
   /** Gives loops to the map. */
@@ -51,41 +67,60 @@ export function useLoops(o: {
     if (ok) given.current = Math.max(given.current, ...loops.map((l) => l.id));
     return !!ok;
   };
-  const canShow = () => now.current.free && !document.hidden && !asking.current && !now.current.gathering();
-  /** Shows what is waiting, if it can be seen now. */
+  const more = () => asking.current || now.current.gathering();
+  const canSee = () => now.current.free && !document.hidden;
+  /**
+   * Shows what is waiting, as soon as it can be seen: tried again until then (the map may still be loading,
+   * or the phone opening the game).
+   */
   const show = useCallback(() => {
     clearTimeout(later.current);
-    if (!waiting.current.size || !canShow()) return;
-    const { done, at } = opened.current;
-    if (!done) {
-      // (On opening, the map goes to you first. If you can't be found, it isn't waited for.)
-      if (now.current.arrived() || Date.now() - at > 8000) opened.current.done = true;
-      later.current = window.setTimeout(show, 600);
-      return;
-    }
+    if (!waiting.current.size || !canSee()) return; // (then it's called when you are back, or the map is free)
+    const time = Date.now();
+    let ready = opened.current.done;
+    // (If you can't be found, the map isn't waited for.)
+    if (!ready && (now.current.arrived() || time - opened.current.at > 8000)) opened.current.done = true;
+    if (time - back.current < SETTLE_MS || (more() && time - Math.max(back.current, since.current) < GATHER_MS)) ready = false;
     const loops = [...waiting.current.values()].sort((a, b) => a.id - b.id);
-    if (give(loops, true)) waiting.current.clear();
+    now.current.map.current?.expectLoops(loops);
+    if (ready && give(loops, true)) return waiting.current.clear();
+    later.current = window.setTimeout(show, AGAIN_MS);
   }, []);
+  const wait = (loop: FillEvent) => {
+    if (!waiting.current.size) since.current = Date.now();
+    waiting.current.set(loop.id, loop);
+  };
 
   /** You closed a loop, just now (its pixels aren't on the map yet). */
   const closed = useCallback((loop: FillEvent) => {
     if (loop.id <= given.current) return;
-    if (waiting.current.size || !canShow() || !give([loop], false)) waiting.current.set(loop.id, loop);
+    if (!waiting.current.size && canSee() && !more() && Date.now() - back.current >= SETTLE_MS && give([loop], false)) return;
+    wait(loop);
+    show();
   }, []);
 
-  /** Back at the game: asks the server for the loops of this trip that weren't shown, and shows them. */
+  /** Asks the server for the loops of this trip that weren't shown, and shows them. */
   const look = useCallback(async () => {
-    const { token, trip } = now.current;
-    if (!token || !trip.current || asking.current) return show();
+    if (asking.current) return void (again.current = true);
     asking.current = true;
-    try {
-      const { loops } = await api.loops(token, trip.current, given.current);
-      if (now.current.token === token) for (const l of loops) if (l.id > given.current) waiting.current.set(l.id, l);
-    } catch {
-      // (No connection: they are asked for again when it's back.)
-    } finally {
-      asking.current = false;
-    }
+    let failed = 0;
+    do {
+      again.current = false;
+      const { token, trip } = now.current;
+      if (!token || !trip.current) break;
+      const asked = Date.now();
+      try {
+        const { loops } = await api.loops(token, trip.current, given.current);
+        if (now.current.token === token) for (const l of loops) if (l.id > given.current) wait(l);
+      } catch {
+        // (With no connection, they are asked for again when it's back too.)
+        if (++failed >= MOST_TRIES || document.hidden) break;
+        await new Promise((res) => setTimeout(res, asked + ASK_AGAIN_MS - Date.now()));
+        again.current = true;
+      }
+      show();
+    } while (again.current);
+    asking.current = false;
     show();
   }, []);
 
@@ -93,20 +128,30 @@ export function useLoops(o: {
     if (o.free) show();
   }, [o.free]);
   useEffect(() => {
-    const away = () => {
-      if (!document.hidden) return;
-      // What was being shown and hadn't had its turn is shown when you're back.
+    const change = () => {
+      if (!document.hidden) {
+        opened.current.at = back.current = Date.now();
+        void look();
+        return show();
+      }
+      // What hadn't had its turn yet is shown when you're back.
       now.current.map.current?.stopShow();
       given.current = now.current.seen.current;
     };
-    document.addEventListener('visibilitychange', away);
+    document.addEventListener('visibilitychange', change);
     return () => {
-      document.removeEventListener('visibilitychange', away);
+      document.removeEventListener('visibilitychange', change);
       clearTimeout(later.current);
     };
   }, []);
   // Another account: not its loops.
-  useEffect(() => () => waiting.current.clear(), [o.token]);
+  useEffect(
+    () => () => {
+      if (waiting.current.size) now.current.map.current?.stopShow();
+      waiting.current.clear();
+    },
+    [o.token],
+  );
 
   return { closed, look };
 }
