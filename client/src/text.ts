@@ -1,5 +1,6 @@
 import { formatDistance } from '../../shared/levels';
 import type { Leaderboard } from '../../shared/protocol';
+import { LAPSE_HOUR_MS } from '../../shared/replay';
 import { locale, t } from './lang';
 import type { Walk } from './trip';
 
@@ -8,7 +9,7 @@ export const num = (n: number) => n.toLocaleString(locale());
 
 /** The hour a moment is in, with the day: "Dec 31, 2026, 3:00 – 3:59 PM". */
 export const hourText = (t: number) => {
-  const start = t - (t % 3_600_000);
+  const start = t - (t % LAPSE_HOUR_MS);
   return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).formatRange(start, start + 59 * 60_000);
 };
 /** "1 pixel", "1,284 pixels". */

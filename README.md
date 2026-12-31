@@ -152,10 +152,10 @@ Tapping a player opens their profile without moving the map, so it never seems t
 Neighbourhood borders come from a free, shared map server, so the first look at a brand-new place
 can take a minute or two (the panel says when it is still loading); the server looks them up ahead
 of time wherever players have been or drawn, and after that they are kept and appear at once. The
-**time-lapse** button replays how the area on screen was colored, to the hour and no finer, so that nobody
-can be followed with it: an hour's trail pixels turn up all over the place, never in the order they were
-drawn, and then each of its loops as one flood from the middle. It works at any zoom, up to the whole
-globe, where it plays in bigger squares, and the map can be moved and zoomed while it's open.
+**time-lapse** button replays how the area on screen was colored, in the order it was drawn: trails pixel by
+pixel, and each filled-in loop as one flood from where it closed. For players' privacy, it tells the time to
+the hour only. It works at any zoom, up to the whole globe, where it plays in bigger squares, and the map
+can be moved and zoomed while it's open.
 
 **Settings** are behind the gear at the top of your profile (`client/src/Settings.tsx`): notifications,
 color-blind mode, the language, your ways to log in, logging out, deleting the account, and the links to the
@@ -550,9 +550,9 @@ listed in `.env.example`.
   - `strokes`: the time-lapse history, per player and 256×256 chunk: trails as steps from one
     cell to the next with the time between (merged over up to 10 minutes or 2,000 cells), and filled
     loops as their rows of cells (first and last cell per row). These have the exact times, which never
-    leave the server: `/api/edits` tells what each hour left on the map, in an order that comes from where
-    the pixels are (`server/hourly.ts`), to all versions of the app. It marks a loop's pixels, and the
-    time-lapse (`shared/replay.ts`) plays each loop as one flood rather than row by row.
+    leave the server: `/api/edits` sends all versions of the app the order, and of the time only the hour
+    (`toHours` in `server/lapse.ts`). It marks a loop's pixels, and the time-lapse (`shared/replay.ts`)
+    plays each loop as one flood rather than row by row.
     Zoomed out, the app asks for squares of `step` pixels a side, as on the overview tiles, and gets
     each change of a square's color (`server/lapse.ts`), in bigger squares still if that's more than
     50,000. All of the history may have to be read for that, so it goes a slice at a time, one time-lapse

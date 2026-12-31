@@ -22,8 +22,8 @@ comparte con fines de publicidad.</p>
     tu nombre de usuario, el nuevo aparece en todas partes, con el mismo equipo, nivel, píxeles y racha, así que
     quienes te conocen quizá se den cuenta de que eres tú.</li>
   <li>El mapa muestra el equipo de cada píxel, nunca quién lo coloreó. La cámara rápida muestra cómo se
-    coloreó una zona, con los colores de los equipos, sin nombres y con precisión de una hora: de lo que se
-    dibujó en una misma hora no muestra el momento ni el orden.</li>
+    coloreó una zona, con los colores de los equipos y sin nombres. Muestra en qué orden se dibujó,
+    pero solo a qué hora, sin los minutos.</li>
   <li>Los demás jugadores nunca ven tu punto ni tu nombre en el mapa. Mientras dibujas, los píxeles por los
     que pasas toman el color de tu equipo en el mapa de todos, así que quien esté mirando ese lugar los ve
     cambiar, pero no ve quién los cambió.</li>
