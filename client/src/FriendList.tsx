@@ -5,6 +5,7 @@ import type { FriendAsked, Friends, Invites, LeaderboardEntry, PlayerStats, Serv
 import type { Alerts } from './alerts';
 import { api } from './api';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
+import { ContactFriends } from './ContactFriends';
 import { FriendsCard } from './Friends';
 import { IconBack, IconBell, IconFriends, TeamDot } from './icons';
 import { t } from './lang';
@@ -17,7 +18,7 @@ import { Sheet } from './Panels';
  * Only you see who your friends are; the server keeps it (server/app.ts, "friends").
  */
 type Someone = Pick<PlayerStats, 'username' | 'key'>;
-type Say = (text: string, tone?: 'info' | 'ok' | 'error') => void;
+export type Say = (text: string, tone?: 'info' | 'ok' | 'error') => void;
 export type Relation = 'friends' | 'asking' | 'asked' | null;
 
 export interface MyFriends {
@@ -33,6 +34,8 @@ export interface MyFriends {
   drop: (player: Someone) => Promise<void>;
   /** They were blocked or unblocked here (blocked.ts): then their requests don't come either. */
   block: (player: Someone, on: boolean) => void;
+  /** Looks for friends in your contacts from now on, and lets others find you in theirs. Or not any more. */
+  lookInContacts: (on: boolean) => Promise<void>;
 }
 
 /** Your friends, looked up when the game connects (`live`), and again when there is news about them (`version`). */
@@ -74,6 +77,7 @@ export function useFriends(token: string | null, live: boolean, version: number)
     },
     [token],
   );
+  const lookInContacts = useCallback(async (on: boolean) => setGot({ token: token!, list: await api.friends.lookInContacts(token!, on) }), [token]);
   const relation = useCallback(
     (player: Someone): Relation => {
       for (const is of ['friends', 'asking', 'asked'] as const) if (list?.[is].some((p) => p.key === player.key)) return is;
@@ -81,11 +85,11 @@ export function useFriends(token: string | null, live: boolean, version: number)
     },
     [list],
   );
-  return useMemo(() => ({ list, asking: list?.asking.length ?? 0, relation, ask, drop, block }), [list, relation, ask, drop, block]);
+  return useMemo(() => ({ list, asking: list?.asking.length ?? 0, relation, ask, drop, block, lookInContacts }), [list, relation, ask, drop, block, lookInContacts]);
 }
 
 /** What to say once someone was asked. */
-const askedText = ({ username, state }: FriendAsked) =>
+export const askedText = ({ username, state }: FriendAsked) =>
   state === 'friends' ? t('You and {name} are friends now!', { name: username }) : t('Friend request sent to {name}.', { name: username });
 
 /** In your profile: opens your friends. */
@@ -113,7 +117,7 @@ export function FriendsButton({ friends, onOpen }: { friends: MyFriends; onOpen:
 }
 
 /** Works on one thing at a time, and says what went wrong. */
-function useWork(say: Say) {
+export function useWork(say: Say) {
   const [busy, setBusy] = useState(false);
   const work = async (what: () => Promise<unknown>) => {
     setBusy(true);
@@ -169,13 +173,16 @@ export function FriendActions({ player, friends, say }: { player: PlayerStats; f
   );
 }
 
-/** A player in one of the lists: a tap opens their profile. */
-function Row({ player, onOpen, children }: { player: LeaderboardEntry; onOpen: (u: string) => void; children?: React.ReactNode }) {
+/** A player in one of the lists: a tap opens their profile. `aka`: what you call them in your contacts. */
+export function Row({ player, aka, onOpen, children }: { player: LeaderboardEntry; aka?: string; onOpen: (u: string) => void; children?: React.ReactNode }) {
   return (
     <li>
       <button className="friend-who" onClick={() => onOpen(player.username)}>
         <TeamDot team={player.team} />
-        <span className="friend-name">{player.username}</span>
+        <span className="friend-name">
+          {player.username}
+          {aka && <span className="friend-aka">{aka}</span>}
+        </span>
         <LevelTag level={player.level} />
       </button>
       {children && <span className="friend-does">{children}</span>}
@@ -295,6 +302,7 @@ export function FriendsPanel({
           )}
           <p className="small muted">{t('Or tap a player on a leaderboard, then “Add friend”.')}</p>
         </form>
+        <ContactFriends me={me} token={token} friends={friends} onOpenPlayer={onOpenPlayer} say={say} />
         {alerts.canOffer('friend') && (
           <div className="friend-alerts">
             <IconBell />

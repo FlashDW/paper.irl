@@ -41,6 +41,7 @@ import {
   type Cell,
   type Span,
 } from '../shared/grid.js';
+import { contactCode, isContactCode, MAX_CONTACTS } from '../shared/contacts.js';
 import { DrawingShape } from '../shared/drawing.js';
 import {
   BOARD_SCOPES,
@@ -66,6 +67,7 @@ import {
   type History,
   type Friends,
   type FriendsChange,
+  type FromContacts,
   type Invites,
   type Leaderboard,
   type LocationPayload,
@@ -235,6 +237,8 @@ const MAX_REPLAY_CELLS = 4096;
 const MAX_REPLAY_SQUARES = 2048;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
+/** Where the app asks who in someone's contacts plays. */
+const CONTACTS_PATH = '/api/friends/contacts';
 /** A player can change their username this many times a day (in any 24 hours). */
 const NAME_CHANGES = 2;
 /** The names a player had before are remembered: this many of them, the latest. */
@@ -520,7 +524,7 @@ export function createApp(opts: AppOptions) {
     const rows = new Map(store.playersWithPixels([...ids.friends, ...ids.asking, ...ids.asked]).map((r) => [r.id, r]));
     const list = (some: number[]) => store.listed(some.flatMap((i) => rows.get(i) ?? []));
     const friends = list(ids.friends).sort((a, b) => b.value - a.value || a.username.localeCompare(b.username));
-    return { friends, asking: list(ids.asking), asked: list(ids.asked) };
+    return { friends, asking: list(ids.asking), asked: list(ids.asked), contacts: store.isFindable(id) };
   };
   /** Tells a player's open apps that something about their friends has changed. */
   const tellFriends = (playerId: number, change: FriendsChange = { username: null }) => io.to(`p:${playerId}`).emit('friends', change);
@@ -663,9 +667,9 @@ export function createApp(opts: AppOptions) {
     }
     next();
   });
-  // (The iPhone app's trip uploads are bigger: see TRIP_UPLOAD_PATH.)
+  // (The iPhone app's trip uploads are bigger, and so are the codes of someone's contacts.)
   const smallJson = express.json({ limit: '16kb' });
-  app.use((req, res, next) => (req.path === TRIP_UPLOAD_PATH ? next() : smallJson(req, res, next)));
+  app.use((req, res, next) => ([TRIP_UPLOAD_PATH, CONTACTS_PATH].includes(req.path) ? next() : smallJson(req, res, next)));
   const http = createServer(app);
   const io = new Server(http, { cors: { origin: true } });
 
@@ -1122,6 +1126,42 @@ export function createApp(opts: AppOptions) {
    * keeps their requests away.
    */
   aboutFriend('/api/friends/block', (player, other, req) => store.blockFriend(player.id, other.id, req.body?.on !== false));
+
+  /** (So that a script can't try out addresses all day. The app asks when Friends is opened.) */
+  const looksByPlayer = new Throttle(50, 24 * 3600_000);
+  /** Whether a player looks for friends in their contacts: only then can others find them in theirs. */
+  app.post(`${CONTACTS_PATH}/on`, (req, res) => {
+    const player = playerOf(req);
+    if (!player) return unknown(res);
+    store.setFindable(player.id, req.body?.on === true);
+    tellFriends(player.id); // (their other devices)
+    res.json(friendsOf(player.id));
+  });
+  /**
+   * Which players are in someone's contacts, by the codes of the addresses there (shared/contacts.ts).
+   * The codes are forgotten with the answer: neither kept nor logged.
+   */
+  app.post(CONTACTS_PATH, express.json({ limit: '256kb' }), (req, res) => {
+    const player = playerOf(req);
+    if (!player) return unknown(res);
+    if (!store.isFindable(player.id)) return res.json({ on: false, found: [] } satisfies FromContacts);
+    const key = String(player.id);
+    const wait = looksByPlayer.retryAfter(key);
+    if (wait) return tooMany(res, wait);
+    looksByPlayer.record(key);
+    const sent: unknown = req.body?.codes;
+    const codes = new Set(Array.isArray(sent) ? sent.slice(0, MAX_CONTACTS).filter(isContactCode) : []);
+    const codeOf = new Map<number, string>();
+    if (codes.size) {
+      for (const { id, email } of store.toBeFoundBy(player.id)) {
+        const code = contactCode(email);
+        if (code && codes.has(code)) codeOf.set(id, code);
+      }
+    }
+    const rows = store.playersWithPixels([...codeOf.keys()]);
+    const found = store.listed(rows).map((p, i) => ({ code: codeOf.get(rows[i].id)!, player: p }));
+    res.json({ on: true, found } satisfies FromContacts);
+  });
 
   /** Whoever asks, if they look after the game (otherwise answered no). */
   const adminOf = (req: Request, res: Response) => {

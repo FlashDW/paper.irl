@@ -370,6 +370,20 @@ export const ES = {
   'Or tap a player on a leaderboard, then “Add friend”.': 'O toca a alguien en una clasificación y luego “Agregar a amigos”.',
   'Friend request sent to {name}.': 'Solicitud de amistad enviada a {name}.',
   'You and {name} are friends now!': '¡{name} ya está entre tus amigos!',
+  'Friends from your contacts': 'Amigos de tus contactos',
+  'See who in your contacts plays, and let people who have your email find you. Only scrambled emails are sent to check, and none of them are kept.':
+    'Mira quién juega entre tus contactos y deja que te encuentre quien tenga tu correo. Solo se envían códigos hechos a partir de los correos para comparar, y no se guarda ninguno.',
+  'People who have your email in their contacts can find you too.': 'Quien tenga tu correo en sus contactos también puede encontrarte.',
+  'Your iPhone doesn’t let Paper.irl see your contacts. <open>Open its settings</open> and turn on <b>Contacts</b>.':
+    'Tu iPhone no deja que Paper.irl vea tus contactos. <open>Abre sus ajustes</open> y activa <b>Contactos</b>.',
+  'Look in my contacts': 'Buscar en mis contactos',
+  'Looking in your contacts…': 'Buscando en tus contactos…',
+  'Nobody new right now. Your contacts show up here once they turn this on too.': 'Por ahora no hay nadie más. Tus contactos aparecerán aquí cuando también activen esta opción.',
+  'Couldn’t check your contacts. Check your connection and try again.': 'No se pudieron revisar tus contactos. Revisa tu conexión e inténtalo de nuevo.',
+  'Paper.irl only sees the contacts you picked. <open>Pick more in its settings</open>.': 'Paper.irl solo ve los contactos que elegiste. <open>Elige más en sus ajustes</open>.',
+  'Your account has no email that your friends would know, so they can’t find you yet. Add yours in Settings.':
+    'Tu cuenta no tiene un correo que tus amigos conozcan, así que todavía no pueden encontrarte. Agrega el tuyo en Configuración.',
+  'Send {name} a friend request': 'Enviar una solicitud de amistad a {name}',
   'Get a notification when someone wants to be your friend?': '¿Quieres una notificación cuando alguien te envíe una solicitud de amistad?',
   'Your friends': 'Tus amigos',
   'See the friends leaderboard': 'Ver la clasificación de amigos',

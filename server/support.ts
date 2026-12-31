@@ -84,6 +84,10 @@ someone's username, or tap a player on a leaderboard and then <strong>Add friend
 under Friends, and once they accept it, the <strong>Friends</strong> tab of the leaderboard shows both of you who's
 ahead, wherever you each play. If a friend on another team takes your pixels, the notification says who it was. To
 remove a friend, open their profile. They aren't told.</p>
+<p>To find friends who play already, turn on <strong>Friends from your contacts</strong> there. It shows the
+players whose email is in your contacts, once they have turned it on too, and lets them find you. For that,
+your account needs the email your friends know: check it in your <a href="#settings">settings</a>. (If you hid
+your email when you signed in with Apple, they can't find you by it.)</p>
 <p>To bring someone new to the game, tap <strong>Invite</strong> under Friends (before version 1.6, right in your
 profile) and send them a link.${page} They get the app
 with the button there, open it and tap “Invited by a friend?”. From version 1.5, your username fills

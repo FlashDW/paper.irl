@@ -53,6 +53,10 @@ encuentra tu solicitud en Amigos, y cuando la acepta, la pestaña <strong>Amigos
 muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Si alguien de tus amigos, desde otro equipo,
 te quita píxeles, la notificación dice quién fue. Para quitar a alguien de tus amigos, abre su perfil. No se le
 avisa.</p>
+<p>Para encontrar a amigos que ya juegan, activa ahí <strong>Amigos de tus contactos</strong>. Te muestra a los
+jugadores cuyo correo está en tus contactos, cuando también lo hayan activado, y deja que te encuentren. Para eso,
+tu cuenta necesita el correo que conocen tus amigos: revísalo en tu <a href="#settings">configuración</a>. (Si
+ocultaste tu correo al iniciar sesión con Apple, no pueden encontrarte con él.)</p>
 <p>Para traer a alguien nuevo al juego, toca <strong>Invitar</strong> en Amigos (antes de la versión 1.6,
 directamente en tu perfil) y envíale un enlace.${page} Esa persona
 descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu

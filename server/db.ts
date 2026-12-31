@@ -123,7 +123,7 @@ export interface SavedTrip {
 }
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips', 'findable'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -262,6 +262,12 @@ const SCHEMA = `
     told      INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (player_id, friend_id)
   ) WITHOUT ROWID;
+  -- Players who look for friends in their iPhone's contacts. Only they can be found that way, by others who do
+  -- too and have their email (at: since when they do). What is in anyone's contacts is never kept.
+  CREATE TABLE IF NOT EXISTS findable (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    at        INTEGER NOT NULL
+  );
   -- City borders (GeoJSON Polygon/MultiPolygon, from OpenStreetMap) for drawing on the map.
   -- geometry NULL: looked up, but OpenStreetMap has no outline for this city (e.g. a village point).
   CREATE TABLE IF NOT EXISTS area_shapes (
@@ -802,6 +808,12 @@ export class Store {
       dropFriendship: p('DELETE FROM friends WHERE player_id = ? AND friend_id = ?'),
       friendships: p('SELECT player_id AS by, friend_id AS "to", state, at FROM friends WHERE player_id = ?1 OR friend_id = ?1 ORDER BY at DESC'),
       friendsToTell: p("SELECT player_id AS by, friend_id AS \"to\", state, at FROM friends WHERE told = 0 AND state IN ('asked', 'friends') ORDER BY at"),
+      findable: p('SELECT 1 FROM findable WHERE player_id = ?'),
+      setFindable: p('INSERT OR IGNORE INTO findable (player_id, at) VALUES (?, ?)'),
+      dropFindable: p('DELETE FROM findable WHERE player_id = ?'),
+      toBeFound: p(`SELECT f.player_id AS id, e.email FROM findable f JOIN emails e ON e.player_id = f.player_id
+                    WHERE f.player_id <> ?1 AND NOT EXISTS (SELECT 1 FROM friends WHERE player_id = ?1 AND friend_id = f.player_id)
+                      AND NOT EXISTS (SELECT 1 FROM friends WHERE player_id = f.player_id AND friend_id = ?1)`),
       friendTold: p('UPDATE friends SET told = 1 WHERE player_id = ? AND friend_id = ? AND state = ? AND at = ?'),
       playersIn: p(`SELECT pl.id, pl.username, pl.team, COALESCE(o.owned, 0) AS value FROM players pl
                     LEFT JOIN ownership o ON o.player_id = pl.id WHERE pl.id IN (SELECT value FROM json_each(?))
@@ -1177,6 +1189,22 @@ export class Store {
   /** Whoever is to hear of it has now, or won't (unless it has changed again). */
   friendTold(f: Friendship) {
     this.q.friendTold.run(f.by, f.to, f.state, f.at);
+  }
+
+  /** Whether a player looks for friends in their contacts, and can be found in others' (see the findable table). */
+  isFindable(playerId: number): boolean {
+    return !!this.q.findable.get(playerId);
+  }
+  setFindable(playerId: number, on: boolean) {
+    if (on) this.q.setFindable.run(playerId, Date.now());
+    else this.q.dropFindable.run(playerId);
+  }
+  /**
+   * Who a player may find in their contacts, with their confirmed email. Nobody there is something between
+   * already: friends, a request, one that was refused, or a block.
+   */
+  toBeFoundBy(playerId: number): { id: number; email: string }[] {
+    return this.q.toBeFound.all(playerId) as { id: number; email: string }[];
   }
 
   /** These players with the pixels they hold, the most first. */
