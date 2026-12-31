@@ -166,7 +166,7 @@ test('a player has a page of their own to invite friends with', async () => {
     assert.ok(text.includes('var link = "https://paperirl.test/join/Wren_7"'));
     // How to end up on their team, and where to get the app.
     assert.match(text, /<b>Invited by a friend\?<\/b>[^]*<span id="name">Wren_7<\/span>/);
-    assert.ok(text.includes(`once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP`));
+    assert.ok(text.includes(`Once you’ve drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP}&nbsp;XP`));
     assert.match(text, /<a class="get" href="https:\/\/apps\.apple\.com\/app\/paper-irl\/id6850892519">/);
     assert.ok(text.includes(qrSvg('https://paperirl.test/join/Wren_7')), 'a code for the same page, on a computer');
     assert.doesNotMatch(text, /holds 0|class="stats"|right now/, 'nothing to say about pixels yet');

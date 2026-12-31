@@ -15,7 +15,9 @@ import {
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
+  type Friend,
   type FriendNews,
+  type Invites,
   type Leaderboard,
   type LocationStatus,
   type Period,
@@ -26,7 +28,7 @@ import {
 } from '../../shared/protocol';
 import { takenText } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
-import { api, clearToken, getToken, setToken, type ServerError } from './api';
+import { api, clearToken, getToken, setToken, type Invited, type ServerError } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import { homeCountry } from './homeCountry';
 import { hintFor, isNew, isStill, STILL_AFTER_MS, type Later } from './coach';
@@ -38,7 +40,7 @@ import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/lev
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
-import { invite, inviteOffer, onTeamText } from './Friends';
+import { invite, inviteOffer } from './Friends';
 import { canTakeInvitations, keptInvitation, onInvitation } from './invitation';
 import { AtHomeCard, HintBubble } from './Hints';
 import { Flame, IconAlert, IconBell, IconBoard, IconClose, IconFriends, IconLocate, IconPause, IconPlay, IconRefresh, IconReplay, IconShare, IconStop, IconWalk, Logo, TeamChip } from './icons';
@@ -47,6 +49,7 @@ import { tryKeychain } from './keptLogin';
 import { Onboarding } from './Onboarding';
 import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { MeetTeam, StartCard } from './Start';
+import { InvitedModal, inviterIs, inviterOf, onTeamText } from './TeamChoice';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
 import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
@@ -249,7 +252,7 @@ export function App() {
   /** Logging in to an account they have (or signing up for one): the screen for it is open. */
   const [loggingIn, setLoggingIn] = useState(false);
   /** Someone new meets their team. `located`: the game may use their location (else that is asked for next). */
-  const [meet, setMeet] = useState<{ team: Team; friend?: string; located: boolean } | null>(null);
+  const [meet, setMeet] = useState<{ team: Team; friend?: Friend; located: boolean } | null>(null);
   /** Drawing starts as soon as the server is there for it. */
   const [startSoon, setStartSoon] = useState(false);
   /** Adding a login to an account that has none (KeepLand.tsx): the card that offers it, or one of its forms. */
@@ -445,19 +448,35 @@ export function App() {
           keptInvitation.keep(friend);
           return setInvitedBy(friend);
         }
-        // They have an account: until they have drawn, they can still join that friend's team. (If not, the server says why.)
-        api.joinFriend(token, friend).then(
-          (now) => {
-            setMeet((m) => m && { ...m, friend: now.by?.username ?? undefined });
-            setFriendNews((n) => n + 1);
-            void api.me(token).then((m) => tokenNow.current === token && setMe(m), () => {});
-            say(onTeamText(now), 'ok');
-          },
+        // They have an account: until they have drawn, they can still pick that friend's team or another one. (If not, the server says why.)
+        api.inviter(friend, token).then(
+          (found) => tokenNow.current === token && setInvited({ friend: found, busy: false, error: '' }),
           (e: Error) => say(e.message),
         );
       }),
     [say],
   );
+  /** Whose it was, for someone who has an account: they are asked which team they want. */
+  const [invited, setInvited] = useState<{ friend: Friend; busy: boolean; error: string } | null>(null);
+  /** They have said who invited them, and picked a team. (It comes over the live connection too, once that is there.) */
+  const friendJoined = (now: Invites) => {
+    setMe((m) => m && { ...m, team: now.team });
+    setMeet((m) => m && { ...m, team: now.team, friend: inviterIs(now) });
+    setFriendNews((n) => n + 1);
+  };
+  const pickTeam = async (apart: boolean) => {
+    if (!invited || !token) return;
+    setInvited({ ...invited, busy: true, error: '' });
+    try {
+      const now = await api.joinFriend(token, { friend: invited.friend.username, apart });
+      if (tokenNow.current !== token) return;
+      friendJoined(now);
+      setInvited(null);
+      say(onTeamText(now), 'ok');
+    } catch (e) {
+      setInvited({ ...invited, busy: false, error: (e as Error).message });
+    }
+  };
 
   /** Short messages come up above whatever is at the bottom of the screen (.toast in styles.css). */
   const bottom = useCallback((el: HTMLDivElement | null) => {
@@ -619,6 +638,7 @@ export function App() {
     setTok(r.token);
     keptInvitation.forget();
     setInvitedBy(null);
+    setInvited(null);
     setMe(null);
     setHere(null);
     setHereError('');
@@ -812,10 +832,11 @@ export function App() {
       followName(m);
       setMe((prev) => ({ ...m, account: m.account ?? prev?.account }));
     });
-    s.on('friend', ({ username, counted }: FriendNews) => {
+    s.on('friend', ({ username, counted, apart }: FriendNews) => {
       setFriendNews((n) => n + 1);
       if (counted) lastFriend.current = username; // (your new count comes next, and is celebrated)
       else if (username) say(t('{name} joined your team!', { name: username }), 'ok');
+      else if (apart) say(t('{name} joined with your invitation, on Team {team}!', { name: apart.username, team: t(TEAM_NAMES[apart.team]) }), 'ok');
     });
     s.on('leaderboard', (l: Leaderboard) => setWorld(l));
     s.on('overview', () => cm.current?.refreshOverview());
@@ -1259,14 +1280,14 @@ export function App() {
 
   /**
    * Start drawing, on the first screen: once the game may use their location, someone new gets an account
-   * (on the team of the `friend` who invited them, if any), and meets their team.
+   * (`invited`: by a friend, on whose team or not), and meets their team.
    */
-  const begin = async (friend?: string) => {
+  const begin = async (invited?: Invited) => {
     askForCompass();
     if (!(devEnabled && sim) && !(await allowLocation())) return setPanel({ kind: 'location' });
-    const r = await api.start(friend);
+    const r = await api.start(invited);
     enter(r);
-    setMeet({ team: r.team, friend: r.friend, located: true });
+    setMeet({ team: r.team, friend: inviterOf(r), located: true });
   };
   /** On the screen with their team: how to play comes next, or (`skip`) off they go. */
   const leaveMeet = async (skip: boolean) => {
@@ -2023,7 +2044,7 @@ export function App() {
                       ? rich('<b>Drawing stopped by itself.</b> Get a notification if that happens again?')
                       : offer === 'streak'
                         ? rich('<b>{n} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?', { n: streak.days })
-                        : rich('<b>Play with a friend?</b> They join your team, and you both get {xp} XP.', { xp: FRIEND_XP })}
+                        : rich('<b>Play with a friend?</b> Invite one, and you both get {xp} XP.', { xp: FRIEND_XP })}
                 </span>
                 <button className="resume-btn" disabled={alertsBusy} onClick={() => void (offer === 'friend' ? inviteFriend() : turnOnAlerts(offer))}>
                   {offer === 'friend' ? t('Invite') : t('Turn on')}
@@ -2219,13 +2240,20 @@ export function App() {
           team={me?.team ?? meet.team}
           friend={meet.friend}
           token={token}
-          onFriend={(now) => {
-            setMeet({ ...meet, friend: now.by?.username ?? undefined });
-            // (Their new team comes over the live connection too, once that is there.)
-            void api.me(token).then(setMe, () => {});
-          }}
+          onFriend={friendJoined}
           onTutorial={() => void leaveMeet(false)}
           onSkip={() => void leaveMeet(true)}
+        />
+      )}
+
+      {invited && token && (
+        <InvitedModal
+          friend={invited.friend}
+          mine={me?.team ?? meet?.team}
+          busy={invited.busy}
+          error={invited.error}
+          onPick={(apart) => void pickTeam(apart)}
+          onClose={() => setInvited(null)}
         />
       )}
 
@@ -2290,7 +2318,7 @@ export function App() {
           onDone={(r, created) => {
             if (token) return goBack(r);
             enter(r);
-            if (created) setMeet({ team: r.team, friend: r.friend, located: false });
+            if (created) setMeet({ team: r.team, friend: inviterOf(r), located: false });
           }}
         />
       )}

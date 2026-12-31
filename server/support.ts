@@ -80,8 +80,9 @@ end.</p>
 <p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} They get the app
 with the button there, open it and tap “Invited by a friend?”. From version 1.5, your username fills
 itself in (their iPhone may ask whether the app may paste: that's your invitation), and if they have the
-app already, your link opens it. Otherwise they enter your username. They join your team, and once they've
-drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in
+app already, your link opens it. Otherwise they enter your username. From version 1.6, they then pick your
+team or a different one (the smallest of the other three); before, they join your team. Either way, once
+they've drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in
 their profile until they start drawing.</p>
 
 <h2>Sharing what you drew</h2>

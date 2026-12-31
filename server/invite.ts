@@ -10,7 +10,8 @@ import { pageAt, pageHead, pageLinks, type Site } from './site.js';
 
 /**
  * A player's own page to invite friends with, at /join/ and their username: who wants you on which
- * team, where to get the app, and how to end up on that team. On a computer it shows a code that opens
+ * team, where to get the app, and how to say who invited you in it (which then asks: that team, or a
+ * different one, from version 1.6). On a computer it shows a code that opens
  * the same page on a phone. On an iPhone with the app (from the version that has InvitationPlugin.swift),
  * the link opens the app instead. Without it, the button to the App Store copies the link, as nothing
  * else gets through there, and the app can paste it. Older versions take it pasted or typed.
@@ -144,7 +145,7 @@ ${store ? `<a class="get" href="${store}">${t('Get it on the App Store')}</a>\n<
 <li data-n="1">${invitation && store ? t('<b>Get the app</b> with the button on this page, and open it. The button also copies your invitation.') : t('<b>Get the app</b> and open it.')}</li>
 <li data-n="2">${invitation && store ? t('Right at the start, tap <b>Invited by a friend?</b> If your iPhone asks whether the app may paste, allow it. If the name isn’t filled in by itself, enter it:') : t('Right at the start, tap <b>Invited by a friend?</b> and enter this username:')}
 <div class="name"><span id="name">${name}</span><button id="copy" type="button" hidden>${t('Copy')}</button></div></li>
-<li data-n="3">${t('<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.', { team, n: INVITE_PIXELS, xp: FRIEND_XP }).replace(' XP', '&nbsp;XP')}</li>
+<li data-n="3">${t('<b>Start drawing.</b> Once you’ve drawn {n} pixels, you both get {xp} XP.', { n: INVITE_PIXELS, xp: FRIEND_XP }).replace(' XP', '&nbsp;XP')}</li>
 </ol>
 </div>
 <a class="map" href="${pageAt(site, '/')}">${t('See the live map')}</a>

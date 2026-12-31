@@ -209,7 +209,7 @@ export const SERVER_ES = {
     'Al empezar, toca <b>¿Alguien te invitó?</b> Si tu iPhone pregunta si la app puede pegar, acéptalo. Si el nombre no aparece solo, escríbelo:',
   Copy: 'Copiar',
   Copied: 'Copiado',
-  '<b>Start drawing.</b> You’re on Team {team} together, and once you’ve drawn {n} pixels, you both get {xp} XP.':
-    '<b>Empieza a dibujar.</b> Están en el mismo equipo, el {team}, y cuando hayas dibujado {n} píxeles, los dos ganan {xp} XP.',
+  '<b>Start drawing.</b> Once you’ve drawn {n} pixels, you both get {xp} XP.':
+    '<b>Empieza a dibujar.</b> Cuando hayas dibujado {n} píxeles, los dos ganan {xp} XP.',
   'See the live map': 'Ver el mapa en vivo',
 } as const satisfies Catalog;
