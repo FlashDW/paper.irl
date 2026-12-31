@@ -196,6 +196,10 @@ const NOTICE_TEXT: Record<NoticeKind, { when: PlainKey; what: PlainKey }> = {
     when: 'Your streak is about to end',
     what: 'A reminder in the evening if you haven’t drawn that day.',
   },
+  friend: {
+    when: 'Friend requests',
+    what: 'When someone wants to be your friend, or accepts your request. Never at night.',
+  },
   stopped: {
     when: 'Drawing stops by itself',
     what: 'If you haven’t moved for an hour with your phone locked, for example, or Paper.irl was closed while you were drawing.',

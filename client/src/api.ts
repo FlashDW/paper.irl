@@ -7,6 +7,8 @@ import type {
   ChunkRuns,
   Drawing,
   EditTuple,
+  FriendAsked,
+  Friends,
   Invites,
   Leaderboard,
   LoginProvider,
@@ -145,6 +147,18 @@ export const api = {
   invites: (token: string) => request('/api/invites', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Invites>(r)),
   /** Says who invited you after all, and joins their team (only before drawing anything). */
   joinFriend: (token: string, friend: string) => post('/api/invites', { friend }, token).then((r) => json<Invites>(r)),
+  /** Your friends, and requests to be one (each answers with the lists as they are then). */
+  friends: {
+    list: (token: string) => request('/api/friends', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Friends>(r)),
+    /** Asks someone, or says yes if they had asked you. With no key, by a username typed in. */
+    ask: (token: string, { username, key }: { username: string; key?: string }) =>
+      post('/api/friends', { username, key }, token).then((r) => json<FriendAsked>(r)),
+    /** Not friends any more, your request taken back, or theirs refused. */
+    drop: (token: string, player: Meant) => post('/api/friends/drop', meant(player), token).then((r) => json<Friends>(r)),
+    /** Blocked here (or not any more): they aren't friends then, and can't ask. */
+    block: (token: string, player: Meant, on: boolean) =>
+      post('/api/friends/block', { ...meant(player), on }, token).then((r) => json<Friends>(r)),
+  },
   /** Alerts on this phone (see alerts.ts). */
   alerts: {
     /** About these, and nothing else. */
@@ -193,7 +207,7 @@ export const api = {
   player: (username: string) =>
     request(`/api/players/${encodeURIComponent(username)}`).then((r) => json<PlayerStats>(r)),
   /**
-   * A leaderboard. Every scope but the world is for an area: the one around cell `where`, or one
+   * A leaderboard. Every scope but the world and friends is for an area: the one around cell `where`, or one
    * picked on the map (`{ area: id }`). With a token it includes your place.
    */
   leaderboard: (

@@ -63,6 +63,10 @@ export const SHARED_ES = {
   'Another team': 'Otro equipo',
   'Your {days}-day streak ends at midnight': 'Tu racha de {days} días termina a medianoche',
   'Draw something today to make it {days} days.': 'Dibuja algo hoy para llegar a {days} días.',
+  '{name} wants to be your friend': '{name} quiere agregarte a sus amigos',
+  'Tap to answer.': 'Toca para responder.',
+  '{name} accepted your friend request': '{name} aceptó tu solicitud de amistad',
+  'See who’s ahead on your friends leaderboard.': 'Mira quién va ganando en la clasificación de tus amigos.',
 } as const satisfies Catalog;
 export type SharedKey = keyof typeof SHARED_ES;
 export type PlainShared = Plain<SharedKey>;

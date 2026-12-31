@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { everyStore, inviterIn, joinLink } from '../../shared/links';
 import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig, type Team } from '../../shared/protocol';
 import { api } from './api';
-import { IconFriends, TeamDot } from './icons';
+import { IconFriends } from './icons';
 import { pasteInvitation } from './invitation';
 import { pageLink, t } from './lang';
 import { canShare, SERVER, share } from './native';
@@ -12,6 +12,7 @@ import { canShare, SERVER, share } from './native';
  * Playing with friends: an invitation is a text with a link to the player's own page on the game's
  * website (server/invite.ts), which brings the friend to the app with it (invitation.ts).
  * The friend joins the player's team, and once they have drawn INVITE_PIXELS pixels, both get FRIEND_XP.
+ * They are each other's friends from then on (FriendList.tsx).
  */
 
 /** Where an invitation leads: without a website, right to the App Store (or whatever there is). */
@@ -98,38 +99,27 @@ export function JoinFriend({
 export const onTeamText = (now: Invites) =>
   now.by?.username ? t('You’re on {name}’s team now!', { name: now.by.username }) : t('You’re on your friend’s team now!');
 
-/** In your profile: invite a friend, who has joined, and (before you've drawn anything) who invited you. */
+/** With your friends: invite one to the game, and (before you've drawn anything) who invited you. */
 export function FriendsCard({
   me,
   token,
   config,
-  version,
-  onOpenPlayer,
+  invites,
+  onInvites,
   say,
 }: {
   me: PlayerStats;
   token: string;
   config: ServerConfig | null;
-  /** Goes up when there is news about them. */
-  version: number;
-  onOpenPlayer: (username: string) => void;
+  /** Who invited you, and who you invited (null: not known yet). */
+  invites: Invites | null;
+  onInvites: (now: Invites) => void;
   say: (text: string, tone?: 'info' | 'ok' | 'error') => void;
 }) {
-  const [invites, setInvites] = useState<Invites | null>(null);
-  const drawn = !!me.progress?.painted;
-  useEffect(() => {
-    let current = true;
-    // (Without an answer, there is still the button to invite someone.)
-    api.invites(token).then((i) => current && setInvites(i), () => {});
-    return () => {
-      current = false;
-    };
-  }, [token, version, drawn]);
-
   /** "Invited by a friend?" was tapped: the name to start with. */
   const [joining, setJoining] = useState<string | null>(null);
   const joined = (now: Invites) => {
-    setInvites(now);
+    onInvites(now);
     setJoining(null);
     say(onTeamText(now), 'ok');
   };
@@ -139,7 +129,7 @@ export function FriendsCard({
       <div className="friends-head">
         <IconFriends />
         <span className="level-title">
-          <b>{t('Play with friends')}</b>
+          <b>{t('Invite someone new')}</b>
           <span className="small muted">
             {t('They join your team, and you both get {xp} XP once they’ve drawn {n} pixels.', { xp: FRIEND_XP, n: INVITE_PIXELS })}
           </span>
@@ -150,19 +140,6 @@ export function FriendsCard({
           </button>
         )}
       </div>
-      {!!invites?.friends.length && (
-        <ul className="friend-list">
-          {invites.friends.map((f) => (
-            <li key={f.username}>
-              <button onClick={() => onOpenPlayer(f.username)}>
-                <TeamDot team={f.team} />
-                <span className="friend-name">{f.username}</span>
-                {f.counted ? <span className="ach-xp">+{FRIEND_XP} XP</span> : <span className="small muted">{t('Joined')}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {invites?.by?.username && (
         <p className="small muted friend-by">
           {t('{friend} invited you.', { friend: invites.by.username })}

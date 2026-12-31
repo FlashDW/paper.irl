@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type {
+  AreaScope,
   BoardScope,
   Leaderboard,
   Period,
@@ -12,8 +13,8 @@ import type {
 import { isUnsaved, noLogin, TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { api } from './api';
 import { ColorHelp } from './Display';
-import { FriendsCard } from './Friends';
-import { IconBack, IconClose, IconHelp, IconSettings, TeamDot } from './icons';
+import { FriendActions, FriendsButton, type MyFriends } from './FriendList';
+import { IconBack, IconClose, IconFriends, IconHelp, IconSettings, TeamDot } from './icons';
 import { countryName, t, type PlainKey } from './lang';
 import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
 import { rich } from './rich';
@@ -26,6 +27,7 @@ export function Sheet({
   title,
   subtitle,
   onBack,
+  backTo,
   onClose,
   actions,
   footer,
@@ -33,8 +35,10 @@ export function Sheet({
 }: {
   title: string;
   subtitle?: string;
-  /** Opened from your profile: a button goes back there. */
+  /** Opened from your profile (or another panel): a button goes back there. */
   onBack?: () => void;
+  /** What that button says (not given: back to your profile). */
+  backTo?: string;
   onClose: () => void;
   /** More buttons in the header, before Close. */
   actions?: React.ReactNode;
@@ -51,7 +55,7 @@ export function Sheet({
     <aside className="sheet" role="dialog" aria-label={title}>
       <header className="sheet-head">
         {onBack && (
-          <button className="icon-btn ghost sheet-back" onClick={onBack} aria-label={t('Back to your profile')}>
+          <button className="icon-btn ghost sheet-back" onClick={onBack} aria-label={backTo ?? t('Back to your profile')}>
             <IconBack />
           </button>
         )}
@@ -104,6 +108,8 @@ const SCOPE_TABS: { id: BoardScope; label: PlainKey }[] = [
   { id: 'country', label: 'Country' },
   { id: 'world', label: 'World' },
 ];
+/** With the others, once you play. */
+const FRIENDS_TAB = { id: 'friends', label: 'Friends' } as const;
 const PERIOD_TABS: { id: Period; label: PlainKey }[] = [
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
@@ -117,10 +123,10 @@ const PERIOD_TEXT: Record<Exclude<Period, 'all'>, PlainKey> = {
   month: 'in the past 30 days',
   year: 'in the past year',
 };
-const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<Exclude<BoardScope, 'world'>, PlainKey>;
+const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<AreaScope, PlainKey>;
 
 /** Says which area a board is for, or why it has none yet. */
-function AreaLine({ scope, board, state }: { scope: Exclude<BoardScope, 'world'>; board: Leaderboard | null; state: BoardState }) {
+function AreaLine({ scope, board, state }: { scope: AreaScope; board: Leaderboard | null; state: BoardState }) {
   const word = t(AREA_WORD[scope]);
   if (state === 'error' && !board) return <span className="muted">{t('Couldn’t load this leaderboard.')}</span>;
   if (!board) return <span className="muted">{t('Finding your {word}…', { word })}</span>;
@@ -162,6 +168,8 @@ export function LeaderboardPanel({
   board,
   state,
   me,
+  requests,
+  onFriends,
   onClose,
   onOpenPlayer,
   picked,
@@ -178,6 +186,10 @@ export function LeaderboardPanel({
   board: Leaderboard | null;
   state: BoardState;
   me: PlayerStats | null;
+  /** How many want to be your friend. */
+  requests: number;
+  /** Opens your friends, to add one or answer. */
+  onFriends: () => void;
   onClose: () => void;
   onOpenPlayer: (u: string) => void;
   /** The board is for an area picked on the map, not the one you are in. */
@@ -189,7 +201,10 @@ export function LeaderboardPanel({
   /** Borders still loading here, or not loaded yet (shown under the hint). */
   mapStatus: string | null;
 }) {
-  const rows = board?.entries ?? [];
+  const area = scope === 'world' || scope === 'friends' ? null : scope;
+  // (With nobody else on it, a friends' board says how to get some.)
+  const alone = board?.scope === 'friends' && board.players < 2;
+  const rows = alone ? [] : (board?.entries ?? []);
   const blocked = useBlocked();
   useEffect(() => keepBlocked(board?.entries ?? []), [board]);
   // Equal scores share a rank (1, 1, 3), matching the rank on profiles.
@@ -200,15 +215,17 @@ export function LeaderboardPanel({
   const n = board?.players ?? 0;
   const players = !board
     ? null
-    : scope === 'world'
-      ? when
-        ? t('{n} {n|player|players} drew {when}', { n, when })
-        : t('{n} {n|player|players} on Paper.irl', { n })
-      : when
-        ? t('{n} {n|player|players} drew here {when}', { n, when })
-        : t('{n} {n|player|players} drew here', { n });
+    : scope === 'friends'
+      ? null // (they are all there to see)
+      : scope === 'world'
+        ? when
+          ? t('{n} {n|player|players} drew {when}', { n, when })
+          : t('{n} {n|player|players} on Paper.irl', { n })
+        : when
+          ? t('{n} {n|player|players} drew here {when}', { n, when })
+          : t('{n} {n|player|players} drew here', { n });
   // Your own place stays in sight, however far down the list you are.
-  const mine = me && you && (
+  const mine = me && you && !alone && (
     <div className="board-me">
       <span className="name">
         {t('You')} <LevelTag level={me.level} />
@@ -220,9 +237,10 @@ export function LeaderboardPanel({
   return (
     <Sheet title={t('Leaderboard')} subtitle={t('Who holds the most pixels')} onClose={onClose} footer={mine}>
       <div className="tabs scopes" role="tablist" aria-label={t('Area')}>
-        {SCOPE_TABS.map(({ id, label }) => (
+        {(me && !viewOnly ? [...SCOPE_TABS, FRIENDS_TAB] : SCOPE_TABS).map(({ id, label }) => (
           <button key={id} role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => onScope(id)}>
             {t(label)}
+            {id === 'friends' && requests > 0 && <span className="ask-count" aria-label={t('{n} {n|friend request|friend requests}', { n: requests })}>{requests}</span>}
           </button>
         ))}
       </div>
@@ -233,9 +251,9 @@ export function LeaderboardPanel({
           </button>
         ))}
       </div>
-      {scope !== 'world' && (picked || !viewOnly) && (
+      {area && (picked || !viewOnly) && (
         <div className="area-name">
-          <AreaLine scope={scope} board={board} state={state} />
+          <AreaLine scope={area} board={board} state={state} />
           {(board?.area?.id || picked) && (
             <span className="area-actions">
               {board?.area?.id && (
@@ -245,14 +263,14 @@ export function LeaderboardPanel({
               )}
               {picked && !viewOnly && (
                 <button className="link small-link" onClick={onBackToMine}>
-                  {t('Back to your {word}', { word: t(AREA_WORD[scope]) })}
+                  {t('Back to your {word}', { word: t(AREA_WORD[area]) })}
                 </button>
               )}
             </span>
           )}
         </div>
       )}
-      {board && <TeamScore teams={board.teams} />}
+      {board && scope !== 'friends' && <TeamScore teams={board.teams} />}
       {viewOnly && <ColorHelp />}
       {(board || state === 'loading' || !viewOnly) && (
         <p className="muted small">
@@ -263,7 +281,8 @@ export function LeaderboardPanel({
       )}
       <ol className={`board${state === 'loading' && board ? ' stale' : ''}`}>
         {!board && state === 'loading' && <li className="empty muted">{t('Loading…')}</li>}
-        {board && rows.length === 0 && (
+        {alone && <li className="empty muted">{t('Here you see who’s ahead: you or your friends. Add one to start.')}</li>}
+        {board && !alone && rows.length === 0 && (
           <li className="empty muted">{period === 'all' ? t('No pixels here yet. Be the first.') : t('Nobody has drawn here {when}. Be the first.', { when })}</li>
         )}
         {rows.map((r, i) => (
@@ -287,14 +306,20 @@ export function LeaderboardPanel({
         ))}
       </ol>
       {players && <p className="muted small center">{players}</p>}
-      {scope !== 'world' && (
+      {scope === 'friends' && board && (
+        <button className="resume-btn board-friends" onClick={onFriends}>
+          <IconFriends />
+          {requests ? t('{n} {n|friend request|friend requests}', { n: requests }) : t('Add friends')}
+        </button>
+      )}
+      {area && (
         <p className="muted small map-hint">
           {mapNote ??
-            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[scope]) })} ${t('Each is colored by the team with the most pixels there.')}`}
+            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[area]) })} ${t('Each is colored by the team with the most pixels there.')}`}
           {viewOnly && ` ${t('The app also has leaderboards for cities and neighborhoods.')}`}
         </p>
       )}
-      {scope !== 'world' && mapStatus && (
+      {area && mapStatus && (
         <p className="muted small map-status" role="status">
           {mapStatus}
         </p>
@@ -467,11 +492,13 @@ function PlayerActions({
   player,
   token,
   blocked,
+  onBlock,
   onReported,
 }: {
   player: PlayerStats;
   token: string | null;
   blocked: boolean;
+  onBlock: (on: boolean) => void;
   onReported: () => void;
 }) {
   const [reporting, setReporting] = useState(false);
@@ -501,7 +528,7 @@ function PlayerActions({
               {t('Report…')}
             </button>
           )}
-          <button className="link small-link" onClick={() => setBlocked(player, !blocked)}>
+          <button className="link small-link" onClick={() => onBlock(!blocked)}>
             {blocked ? t('Unblock') : t('Block')}
           </button>
         </div>
@@ -511,7 +538,7 @@ function PlayerActions({
         <p className="small muted">
           {blocked
             ? t('You blocked this player: their name is hidden from you on this device.')
-            : t('Blocking hides their name from you on this device. They are not told.')}
+            : t('Blocking hides their name from you on this device, and they can’t send you friend requests. They are not told.')}
         </p>
       )}
     </div>
@@ -811,8 +838,8 @@ export function ProfilePanel({
   token,
   players,
   onClose,
-  config,
-  friendNews,
+  friends,
+  onFriends,
   today,
   onKeep,
   onRename,
@@ -826,10 +853,9 @@ export function ProfilePanel({
   token: string | null;
   players: number | undefined;
   onClose: () => void;
-  /** What the server says about itself: here, where to invite friends to. */
-  config: ServerConfig | null;
-  /** Goes up when there is news about friends you invited. */
-  friendNews: number;
+  friends: MyFriends;
+  /** Opens them. */
+  onFriends: () => void;
   /** Today's day number (see shared/streak.ts). */
   today: number;
   /** Someone who plays without having signed in wants to (see KeepLand.tsx). */
@@ -907,7 +933,8 @@ export function ProfilePanel({
             typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
           )}
           {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
-          {isMe && me && token && <FriendsCard me={me} token={token} config={config} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
+          {isMe && token && <FriendsButton friends={friends} onOpen={onFriends} />}
+          {!isMe && !viewOnly && token && !blocked && <FriendActions key={`friend:${s.key}`} player={s} friends={friends} say={say} />}
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{num(s.owned)}</span>
@@ -926,7 +953,17 @@ export function ProfilePanel({
           </div>
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
           {!isMe && !viewOnly && (
-            <PlayerActions key={`actions:${s.username}`} player={s} token={token} blocked={blocked} onReported={() => setReported((n) => n + 1)} />
+            <PlayerActions
+              key={`actions:${s.username}`}
+              player={s}
+              token={token}
+              blocked={blocked}
+              onBlock={(on) => {
+                setBlocked(s, on);
+                friends.block(s, on);
+              }}
+              onReported={() => setReported((n) => n + 1)}
+            />
           )}
           {!isMe && token && me?.isAdmin && (
             <OwnerTools

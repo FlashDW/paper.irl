@@ -175,7 +175,10 @@ button:disabled { cursor: default; }
 /* tabs */ .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 10px; padding: 3px; margin: 6px 0 10px; }
 .tabs button { height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .tabs button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-.tabs.scopes { grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+.tabs.scopes { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; margin-bottom: 8px; }
+/* (Five of them, once you play: each as wide as its word needs.) */
+.tabs.scopes:has(> :nth-child(5)) { grid-auto-columns: auto; justify-content: stretch; }
+.tabs.scopes button { padding: 0 4px; white-space: nowrap; }
 /* time frame: a row of small chips under the area tabs */
 .periods { display: grid; grid-template-columns: repeat(4, 1fr) 1.4fr; gap: 6px; margin: 0 0 12px; }
 .periods button {
@@ -552,13 +555,44 @@ button:disabled { cursor: default; }
 .level-next { margin: 8px 0 0; }
 .streak-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; }
 .streak-card.on { background: #fff1e0; }
-/* Playing with friends, in your profile. */
+/* Friends: the button in your profile, their own panel, and how many want to be one. */
+.ask-count {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.tabs .ask-count { margin-left: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; vertical-align: 1px; }
+.me-chip .ask-count { position: absolute; top: -5px; right: -4px; border: 2px solid var(--surface); min-width: 22px; height: 22px; border-radius: 11px; }
+.friends-open { text-align: left; }
+.friends-open:hover { background: #dfebfb; }
+.friends-open .friends-head > svg:last-child { width: 18px; height: 18px; color: var(--ink-2); transform: scaleX(-1); }
+.friends-page { padding-top: 6px; display: flex; flex-direction: column; gap: 18px; }
+.friends-page h3 { margin: 0 0 8px; font-size: 14px; }
+.friends-page .friend-form h3 { margin: 0; }
+.friends-page .friends-card { margin: 0; }
+.friends-page section > p { margin: 0; }
+.friends-page section > .link { margin-top: 10px; }
+.friends-page .friend-list { border: 1px solid var(--line); }
+.friend-list li { display: flex; align-items: center; gap: 10px; padding-right: 12px; }
+.friend-list .friend-who { flex: 1; min-width: 0; padding-right: 0; }
+.friend-list .friend-name { flex: 0 1 auto; }
+.friend-list li > .resume-btn, .friend-list li > .link { flex: none; width: auto; min-height: 0; }
+.friend-list li > .resume-btn { margin-right: -4px; }
+.friend-alerts { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.friend-alerts > svg { flex: none; }
+.friend-alerts > span { flex: 1; min-width: 0; }
+.board-friends { display: block; margin: 12px auto 4px; height: 36px; }
+/* On another player's profile. */
+.friend-actions { width: 100%; margin: 2px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.friend-actions p { margin: 0; }
+.friend-actions .pw-actions { justify-content: center; }
+.friend-actions .resume-btn { height: 36px; }
+/* Inviting someone, among your friends. */
 .friends-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #eaf2fd; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .friends-head { display: flex; align-items: center; gap: 12px; }
 .friends-head > svg { flex: none; width: 26px; height: 26px; color: #1e6fe5; }
 .friend-list { list-style: none; margin: 0; padding: 0; border-radius: 10px; background: var(--surface); overflow: hidden; }
 .friend-list li + li { border-top: 1px solid var(--line); }
-.friend-list button { width: 100%; min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; text-align: left; font-size: 14px; }
+.friend-list .friend-who { min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; text-align: left; font-size: 14px; }
 .friend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .friend-by, .friend-form p { margin: 0; }
 .friend-link { align-self: flex-start; }

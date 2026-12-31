@@ -115,7 +115,7 @@ export const MAP_RESET = 2;
 const MAP_TABLES = ['blocks', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'losses', 'alerts', 'week_start'];
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -240,6 +240,20 @@ const SCHEMA = `
     created_at INTEGER NOT NULL,
     counted    INTEGER NOT NULL DEFAULT 0
   );
+  -- Friends, one row for two of them: player_id asked friend_id. state: 'asked' (no answer yet),
+  -- 'friends', 'refused' (friend_id said no: player_id isn't told, and still sees it as asked), or
+  -- 'blocked' (friend_id has blocked player_id, who isn't told either: at is when they last asked, 0 if
+  -- they haven't). at: when that was; told: whether the alert about it has gone out (see FriendAlerts).
+  -- (These rows go with either player by themselves, so that an earlier version of the server can
+  -- delete one.)
+  CREATE TABLE IF NOT EXISTS friends (
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    friend_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    state     TEXT NOT NULL CHECK (state IN ('asked', 'friends', 'refused', 'blocked')),
+    at        INTEGER NOT NULL,
+    told      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (player_id, friend_id)
+  ) WITHOUT ROWID;
   -- City borders (GeoJSON Polygon/MultiPolygon, from OpenStreetMap) for drawing on the map.
   -- geometry NULL: looked up, but OpenStreetMap has no outline for this city (e.g. a village point).
   CREATE TABLE IF NOT EXISTS area_shapes (
@@ -379,6 +393,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS email_links_player ON email_links (player_id, kind);
   CREATE INDEX IF NOT EXISTS push_devices_player ON push_devices (player_id);
   CREATE INDEX IF NOT EXISTS invites_inviter ON invites (inviter_id);
+  CREATE INDEX IF NOT EXISTS friends_friend ON friends (friend_id);
   CREATE INDEX IF NOT EXISTS ownership_rank ON ownership (owned DESC);
   CREATE INDEX IF NOT EXISTS hoods_bbox ON neighbourhoods (west, east, south, north);
   CREATE INDEX IF NOT EXISTS held_hour ON held (hour);
@@ -411,6 +426,12 @@ const STREAKS_FROM_DAYS = `
     SELECT player_id, 'streak', MAX(n) FROM runs GROUP BY player_id;
 `;
 
+/** Friends came later too (December 2026): whoever had joined by a friend's invitation starts out as their friend. */
+const FRIENDS_FROM_INVITES = `
+  INSERT INTO friends (player_id, friend_id, state, at, told)
+    SELECT player_id, inviter_id, 'friends', created_at, 1 FROM invites WHERE inviter_id IS NOT NULL;
+`;
+
 /** Tables of an older game, erased when upgrading to version 4 (the lookup caches are kept). */
 const OLD_GAME_TABLES = ['pixels', 'edits', 'ownership', 'charges', 'progress', 'progress_marks', 'meta'];
 
@@ -433,6 +454,14 @@ interface OpenStroke {
   y: number;
   count: number;
   w: Writer;
+}
+
+/** What there is between two players (see the friends table): `by` asked `to`. */
+export interface Friendship {
+  by: number;
+  to: number;
+  state: 'asked' | 'friends' | 'refused' | 'blocked';
+  at: number;
 }
 
 /** Pixels a team took from a player since their last alert (see the losses table). */
@@ -702,6 +731,15 @@ export class Store {
       inviteOf: p('SELECT inviter_id AS inviter, counted FROM invites WHERE player_id = ?'),
       invited: p(`SELECT pl.username, pl.team, i.counted FROM invites i JOIN players pl ON pl.id = i.player_id
                   WHERE i.inviter_id = ? ORDER BY i.created_at DESC, i.player_id DESC LIMIT 100`),
+      friendship: p('SELECT player_id AS by, friend_id AS "to", state, at FROM friends WHERE player_id = ? AND friend_id = ?'),
+      setFriendship: p('INSERT OR REPLACE INTO friends (player_id, friend_id, state, at, told) VALUES (?, ?, ?, ?, ?)'),
+      dropFriendship: p('DELETE FROM friends WHERE player_id = ? AND friend_id = ?'),
+      friendships: p('SELECT player_id AS by, friend_id AS "to", state, at FROM friends WHERE player_id = ?1 OR friend_id = ?1 ORDER BY at DESC'),
+      friendsToTell: p("SELECT player_id AS by, friend_id AS \"to\", state, at FROM friends WHERE told = 0 AND state IN ('asked', 'friends') ORDER BY at"),
+      friendTold: p('UPDATE friends SET told = 1 WHERE player_id = ? AND friend_id = ? AND state = ? AND at = ?'),
+      playersIn: p(`SELECT pl.id, pl.username, pl.team, COALESCE(o.owned, 0) AS value FROM players pl
+                    LEFT JOIN ownership o ON o.player_id = pl.id WHERE pl.id IN (SELECT value FROM json_each(?))
+                    ORDER BY value DESC, pl.username`),
       countInvite: p(`UPDATE invites SET counted = 1 WHERE player_id = ? AND counted = 0 AND ? <=
                         (SELECT value FROM progress WHERE player_id = invites.player_id AND stat = 'painted')
                       RETURNING inviter_id AS inviter`),
@@ -766,8 +804,10 @@ export class Store {
       }
       if (version < 4 && hasTable('players')) this.resetGame(version);
       const noStreaks = !hasTable('streaks');
+      const noFriends = !hasTable('friends');
       this.db.exec(SCHEMA + INDEXES);
       if (noStreaks) this.db.exec(STREAKS_FROM_DAYS);
+      if (noFriends) this.db.exec(FRIENDS_FROM_INVITES);
       // (Added since these tables were made, which an earlier version of the server doesn't mind.)
       for (const [table, column, otherwise] of [['push_devices', 'kinds', 'land'], ['push_devices', 'lang', 'en'], ['emails', 'lang', 'en']]) {
         const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -946,7 +986,7 @@ export class Store {
     const team = inviter?.team ?? this.smallestTeam();
     const res = this.q.insertPlayer.run(username, passwordHash, team, Date.now());
     const id = Number(res.lastInsertRowid);
-    if (inviter) this.q.addInvite.run(id, inviter.id, Date.now());
+    if (inviter) this.invited(id, inviter);
     return { id, username, team, token: this.createSession(id) };
   }
 
@@ -967,8 +1007,16 @@ export class Store {
   // ---------- friends' invitations ----------
   /** Someone who signed up without saying who invited them joins that friend's team after all. */
   joinFriend(playerId: number, inviter: Player) {
-    this.q.addInvite.run(playerId, inviter.id, Date.now());
+    this.invited(playerId, inviter);
     this.q.setTeam.run(inviter.team, playerId);
+  }
+
+  /** A player has joined by this friend's invitation: that makes them friends, too. */
+  private invited(playerId: number, inviter: Player) {
+    this.q.addInvite.run(playerId, inviter.id, Date.now());
+    if (this.friendship(playerId, inviter.id)?.state === 'blocked') return;
+    this.q.dropFriendship.run(inviter.id, playerId);
+    this.q.setFriendship.run(playerId, inviter.id, 'friends', Date.now(), 1);
   }
 
   /** The invitation a player joined by, if any (inviter null: that friend's account is gone). */
@@ -980,6 +1028,84 @@ export class Store {
   /** Who joined by a player's invitation, the newest first. */
   invitedBy(playerId: number): Invites['friends'] {
     return (this.q.invited.all(playerId) as { username: string; team: Team; counted: number }[]).map((r) => ({ ...r, counted: !!r.counted }));
+  }
+
+  // ---------- friends (see the friends table) ----------
+  private friendship(by: number, to: number): Friendship | undefined {
+    return this.q.friendship.get(by, to) as Friendship | undefined;
+  }
+
+  /**
+   * A player asks another to be friends: 'friends' if they are now (the other one had asked them), or
+   * have been, and else 'asked', also if that one won't hear of it. `news`: that is new.
+   */
+  askFriend(playerId: number, friendId: number, now = Date.now()): { state: 'asked' | 'friends'; news: boolean } {
+    const mine = this.friendship(playerId, friendId);
+    const theirs = this.friendship(friendId, playerId);
+    if (mine?.state === 'friends' || theirs?.state === 'friends') return { state: 'friends', news: false };
+    if (theirs?.state === 'asked' || theirs?.state === 'refused') {
+      this.q.dropFriendship.run(playerId, friendId);
+      this.q.setFriendship.run(friendId, playerId, 'friends', now, 0);
+      return { state: 'friends', news: true };
+    }
+    // (They had blocked them: not any more, then.)
+    if (theirs) this.q.dropFriendship.run(friendId, playerId);
+    if (mine?.state === 'blocked') this.q.setFriendship.run(playerId, friendId, 'blocked', mine.at || now, 1);
+    if (mine) return { state: 'asked', news: false };
+    this.q.setFriendship.run(playerId, friendId, 'asked', now, 0);
+    return { state: 'asked', news: true };
+  }
+
+  /**
+   * Ends whatever there is between two players: they aren't friends any more, the player's request to the
+   * other is taken back, and the other's to them is refused.
+   */
+  dropFriend(playerId: number, friendId: number) {
+    const mine = this.friendship(playerId, friendId);
+    const theirs = this.friendship(friendId, playerId);
+    if (mine?.state === 'blocked') this.q.setFriendship.run(playerId, friendId, 'blocked', 0, 1);
+    else if (mine) this.q.dropFriendship.run(playerId, friendId);
+    if (theirs?.state === 'friends') this.q.dropFriendship.run(friendId, playerId);
+    else if (theirs?.state === 'asked') this.q.setFriendship.run(friendId, playerId, 'refused', theirs.at, 1);
+  }
+
+  /** A player has blocked another: they aren't friends, and that one's requests don't reach them. Or not any more (a request made meanwhile then does). */
+  blockFriend(playerId: number, friendId: number, on: boolean) {
+    const theirs = this.friendship(friendId, playerId);
+    if (on) {
+      this.dropFriend(playerId, friendId);
+      const asked = theirs && theirs.state !== 'friends' ? theirs.at : 0;
+      this.q.setFriendship.run(friendId, playerId, 'blocked', asked, 1);
+    } else if (theirs?.state === 'blocked') {
+      if (theirs.at) this.q.setFriendship.run(friendId, playerId, 'asked', theirs.at, 1);
+      else this.q.dropFriendship.run(friendId, playerId);
+    }
+  }
+
+  /** A player's friends, who asks to be one, and who they have asked and hasn't said yes (the latest first). */
+  friendsOf(playerId: number): { friends: number[]; asking: number[]; asked: number[] } {
+    const all = this.q.friendships.all(playerId) as unknown as Friendship[];
+    const sent = all.filter((f) => f.by === playerId);
+    return {
+      friends: all.filter((f) => f.state === 'friends').map((f) => (f.by === playerId ? f.to : f.by)),
+      asking: all.filter((f) => f.to === playerId && f.state === 'asked').map((f) => f.by),
+      asked: sent.filter((f) => f.state === 'asked' || f.state === 'refused' || (f.state === 'blocked' && f.at)).map((f) => f.to),
+    };
+  }
+
+  /** Requests, and answers to them, that no alert has told of yet, the oldest first. */
+  friendsToTell(): Friendship[] {
+    return this.q.friendsToTell.all() as unknown as Friendship[];
+  }
+
+  /** Whoever is to hear of it has now, or won't (unless it has changed again). */
+  friendTold(f: Friendship) {
+    this.q.friendTold.run(f.by, f.to, f.state, f.at);
+  }
+
+  /** These players with the pixels they hold, the most first. */
+  playersWithPixels(ids: number[]): BoardRow[] {
+    return this.q.playersIn.all(JSON.stringify(ids)) as unknown as BoardRow[];
   }
 
   /** Moves a player to another team (tests and maintenance; their pixels keep the color they have). */
@@ -1614,6 +1740,7 @@ export class Store {
         .get(from, into.id) as { n: number }).n;
       if (friends) this.q.addStat.run(into.id, 'friends', friends);
       run('UPDATE invites SET inviter_id = ? WHERE inviter_id = ? AND player_id <> ?', into.id, from, into.id);
+      this.mergeFriends(from, into.id);
       run('UPDATE OR IGNORE reports SET player_id = ? WHERE player_id = ? AND reporter_id <> ?', into.id, from, into.id);
       run('UPDATE OR IGNORE reports SET reporter_id = ? WHERE reporter_id = ? AND player_id <> ?', into.id, from, into.id);
       this.dropPlayer(from);
@@ -1626,10 +1753,25 @@ export class Store {
     return recolored;
   }
 
+  /** What there is between `from` and others is `into`'s now: where there is something already, being friends goes before. */
+  private mergeFriends(from: number, into: number) {
+    for (const f of this.q.friendships.all(from) as unknown as Friendship[]) {
+      const other = f.by === from ? f.to : f.by;
+      if (other === into) continue;
+      const there = [this.friendship(into, other), this.friendship(other, into)].filter((r) => !!r);
+      if (there.length && !(f.state === 'friends' && there.every((r) => r.state === 'asked' || r.state === 'refused'))) continue;
+      this.q.dropFriendship.run(into, other);
+      this.q.dropFriendship.run(other, into);
+      // (Nobody hears of it again: who they are friends with by now, they know.)
+      this.q.setFriendship.run(f.by === from ? into : f.by, f.to === from ? into : f.to, f.state, f.at, 1);
+    }
+  }
+
   /** Deletes the rows an account has left (in a transaction). */
   private dropPlayer(playerId: number) {
     for (const table of PLAYER_TABLES) this.db.prepare(`DELETE FROM ${table} WHERE player_id = ?`).run(playerId);
     this.db.prepare('DELETE FROM reports WHERE reporter_id = ?').run(playerId);
+    this.db.prepare('DELETE FROM friends WHERE friend_id = ?').run(playerId);
     this.db.prepare('UPDATE invites SET inviter_id = NULL WHERE inviter_id = ?').run(playerId);
     this.db.prepare('DELETE FROM players WHERE id = ?').run(playerId);
   }
