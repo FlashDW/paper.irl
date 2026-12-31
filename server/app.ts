@@ -60,6 +60,7 @@ import {
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
+  type Friend,
   type FriendNews,
   type History,
   type Invites,
@@ -411,10 +412,13 @@ export function createApp(opts: AppOptions) {
     return inviter ? { inviter } : { problem: t('There’s no player called {name}. Check the spelling.', { name: name.slice(0, 20) }) };
   };
   const tellFriend = (playerId: number, news: FriendNews) => io.to(`p:${playerId}`).emit('friend', news);
+  /** Tells a friend that someone has joined by their invitation, on their team or another one. */
+  const tellJoined = (inviter: Player, { username, team }: Friend) =>
+    tellFriend(inviter.id, team === inviter.team ? { username, counted: false } : { username: null, counted: false, apart: { username, team } });
   /** Someone made an account: they are on the leaderboard (at 0), and whoever invited them and the game's owner hear of it. */
   const hasJoined = (p: Player, inviter?: Player) => {
     scheduleLeaderboard();
-    if (inviter) tellFriend(inviter.id, { username: p.username, counted: false });
+    if (inviter) tellJoined(inviter, p);
     void joinAlerts?.tick().catch(alertsFailed);
   };
   /** Someone who was invited has now drawn enough: they and their friend both have the XP for it. */
@@ -425,13 +429,26 @@ export function createApp(opts: AppOptions) {
     tellFriend(inviter.id, { username: store.playerById(playerId)!.username, counted: true });
     io.to(`p:${inviter.id}`).emit('me', ownStats(inviter.id));
   };
-  /** Before drawing anything, a player can still say who invited them, and join that friend's team. */
+  /** An invited player picks the team: the friend's, or (`apart`) another one. (Versions before 1.6 don't ask: the friend's.) */
+  const playsApart = (req: Request) => req.body?.apart === true;
+  const invitedAs = (inviter?: Player) => inviter && { friend: inviter.username, friendTeam: inviter.team };
+  /** Before drawing anything, a player can still say who invited them, and join that friend's team (or another one). */
   const canJoinFriend = (id: number) => !store.inviteOf(id) && !store.progress(id).painted;
+  /** Why a player can't say that this friend invited them, if they can't. */
+  const cannotJoin = (player: Player, inviter: Player, t: Words): { status: number; error: string } | null =>
+    inviter.id === player.id
+      ? { status: 400, error: t('That’s your own username.') }
+      : !canJoinFriend(player.id)
+        ? { status: 409, error: t('You can only join a friend’s team before you’ve drawn anything.') }
+        : store.inviteOf(inviter.id)?.inviter === player.id
+          ? { status: 400, error: t('{name} joined by your invitation already.', { name: inviter.username }) }
+          : null;
   const invitesOf = (id: number): Invites => {
     const by = store.inviteOf(id);
     const inviter = by && by.inviter !== null ? store.playerById(by.inviter) : undefined;
     return {
-      by: by && { username: inviter?.username ?? null, counted: by.counted },
+      team: store.playerById(id)!.team,
+      by: by && { username: inviter?.username ?? null, team: inviter?.team ?? null, counted: by.counted },
       friends: store.invitedBy(id),
       canJoin: canJoinFriend(id),
     };
@@ -733,7 +750,7 @@ export function createApp(opts: AppOptions) {
       const hash = await hashPassword(password);
       // (Looked up only now: the friend's account may have gone meanwhile.)
       inviter = inviterNamed(req.body?.friend, say(req)).inviter;
-      p = store.createPlayer(username, hash, inviter);
+      p = store.createPlayer(username, hash, inviter, playsApart(req));
     } catch (e) {
       if (!local) signupByIp.forgive(ip, now);
       if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: say(req)('That name is taken.') });
@@ -742,13 +759,13 @@ export function createApp(opts: AppOptions) {
     }
     hasJoined(p, inviter);
     if (email) await askToConfirm(req, p, email).catch(() => {});
-    res.json({ ...authResult(p, p.token), ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
+    res.json({ ...authResult(p, p.token), ...invitedAs(inviter) } satisfies AuthResult);
   });
 
   /**
    * Playing without signing up: an account with a made-up name, for someone who has tapped Start drawing
-   * (`friend`: whose invitation they have). The login on their phone is the only way into it until they
-   * add another (see Store.unsaved).
+   * (`friend`: whose invitation they have; `apart`: not on that friend's team). The login on their phone
+   * is the only way into it until they add another (see Store.unsaved).
    */
   app.post('/api/start', (req, res) => {
     const t = say(req);
@@ -759,9 +776,9 @@ export function createApp(opts: AppOptions) {
     const wait = local ? 0 : signupByIp.retryAfter(ip);
     if (wait) return tooMany(res, wait);
     if (!local) signupByIp.record(ip);
-    const p = store.createPlayer(madeUpName(t.lang, (name) => !nameRefused(name)), null, inviter);
+    const p = store.createPlayer(madeUpName(t.lang, (name) => !nameRefused(name)), null, inviter, playsApart(req));
     hasJoined(p, inviter);
-    res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
+    res.json({ ...authResult(p, p.token), created: true, ...invitedAs(inviter) } satisfies AuthResult);
   });
 
   /**
@@ -1308,7 +1325,7 @@ export function createApp(opts: AppOptions) {
     }
     let p: ReturnType<Store['createPlayer']>;
     try {
-      p = store.createPlayer(username, null, inviter);
+      p = store.createPlayer(username, null, inviter, playsApart(req));
     } catch (e) {
       if (/UNIQUE/i.test(String((e as Error).message))) return res.status(409).json({ error: say(req)('That name is taken.') });
       console.error(`[signin] ${(e as Error).message}`);
@@ -1320,7 +1337,7 @@ export function createApp(opts: AppOptions) {
     keepAppleToken(p.id, pending.id, pending.apple);
     adoptEmail(p.id, pending.id.email, say(req).lang);
     hasJoined(p, inviter);
-    res.json({ ...authResult(p, p.token), created: true, ...(inviter && { friend: inviter.username }) } satisfies AuthResult);
+    res.json({ ...authResult(p, p.token), created: true, ...invitedAs(inviter) } satisfies AuthResult);
   });
 
   /** Sign in with Google or Apple: the account it opens, or (the first time) a username to pick. */
@@ -1417,25 +1434,33 @@ export function createApp(opts: AppOptions) {
     if (!player) return unknown(res);
     res.json(invitesOf(player.id));
   });
-  /** You signed up without saying who invited you: join that friend's team after all. */
+  /**
+   * The friend who invited you, from their username (or an old one), and their team, to pick yours. For
+   * someone who has an account already, also whether they can still say so.
+   */
+  app.get('/api/inviter', (req, res) => {
+    const t = say(req);
+    const { inviter, problem } = inviterNamed(req.query.friend, t);
+    if (!inviter) return res.status(400).json({ error: problem ?? t('Enter your friend’s username.'), field: 'friend' });
+    const player = playerOf(req);
+    const no = player && cannotJoin(player, inviter, t);
+    if (no) return res.status(no.status).json({ error: no.error });
+    res.json({ username: inviter.username, team: inviter.team } satisfies Friend);
+  });
+  /** You signed up without saying who invited you: join that friend's team after all, or (`apart`) play on another. */
   app.post('/api/invites', (req, res) => {
     const player = playerOf(req);
     if (!player) return unknown(res);
     const { inviter, problem } = inviterNamed(req.body?.friend, say(req));
     if (!inviter) return res.status(400).json({ error: problem ?? say(req)('Enter your friend’s username.') });
-    if (inviter.id === player.id) return res.status(400).json({ error: say(req)('That’s your own username.') });
-    if (!canJoinFriend(player.id)) {
-      return res.status(409).json({ error: say(req)('You can only join a friend’s team before you’ve drawn anything.') });
-    }
-    if (store.inviteOf(inviter.id)?.inviter === player.id) {
-      return res.status(400).json({ error: say(req)('{name} joined by your invitation already.', { name: inviter.username }) });
-    }
-    store.joinFriend(player.id, inviter);
+    const no = cannotJoin(player, inviter, say(req));
+    if (no) return res.status(no.status).json({ error: no.error });
+    const team = store.joinFriend(player, inviter, playsApart(req));
     // (Their open connections go on with the new team.)
-    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === player.id) s.data.player.team = inviter.team;
+    for (const s of io.sockets.sockets.values()) if (s.data.player?.id === player.id) s.data.player.team = team;
     phones.delete(player.id);
     io.to(`p:${player.id}`).emit('me', ownStats(player.id));
-    tellFriend(inviter.id, { username: player.username, counted: false });
+    tellJoined(inviter, { username: player.username, team });
     boardCache.clear();
     teamCache.clear();
     scheduleLeaderboard();

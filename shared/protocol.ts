@@ -202,8 +202,16 @@ export interface AuthResult {
   team: Team;
   /** A new account was made (signing in with Google or Apple for the first time, or starting without). */
   created?: boolean;
-  /** The new player was invited by this friend (their username), and joined their team. */
+  /** The new player was invited by this friend (their username). */
   friend?: string;
+  /** The team that friend is on: theirs too, unless they picked another one. */
+  friendTeam?: Team;
+}
+
+/** Someone you play with, such as the friend who invited you (GET /api/inviter), and the team they are on. */
+export interface Friend {
+  username: string;
+  team: Team;
 }
 
 /**
@@ -221,15 +229,22 @@ export interface FriendNews {
   /** The friend (null: the one who invited you has deleted their account since). */
   username: string | null;
   counted: boolean;
+  /**
+   * They have joined, but on another team than yours. (`username` is null then: versions before 1.6
+   * would say that they joined your team.)
+   */
+  apart?: Friend;
 }
 
 /** Your invitations, both ways (GET /api/invites). */
 export interface Invites {
-  /** Who invited you, if someone did (username null: their account is gone); `counted`: you both have the XP for it. */
-  by: { username: string | null; counted: boolean } | null;
+  /** The team you're on. */
+  team: Team;
+  /** Who invited you, if someone did (username and team null: their account is gone); `counted`: you both have the XP for it. */
+  by: { username: string | null; team: Team | null; counted: boolean } | null;
   /** Who joined by your invitation, the newest first; `counted`: you both have the XP for it. */
   friends: { username: string; team: Team; counted: boolean }[];
-  /** You can still say who invited you, and join their team: you haven't drawn anything yet. */
+  /** You can still say who invited you, and pick their team or another one: you haven't drawn anything yet. */
   canJoin: boolean;
 }
 

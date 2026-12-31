@@ -7,7 +7,7 @@ import { io as connect, type Socket } from 'socket.io-client';
 import { createApp } from '../server/app.js';
 import { gridToLngLat, lngLatToCell } from '../shared/grid.js';
 import { FRIEND_XP, INVITE_PIXELS, levelInfo, xpOf } from '../shared/levels.js';
-import type { FriendNews, Invites, PlayerStats, Team } from '../shared/protocol.js';
+import { TEAM_CODE, TEAMS, type FriendNews, type Invites, type PlayerStats, type Team } from '../shared/protocol.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'paperirl-invites-'));
 const app = createApp({
@@ -29,7 +29,7 @@ const request = async (path: string, token?: string, body?: object) => {
 const signUp = async (username: string, friend?: unknown) => {
   const r = await request('/api/register', undefined, { username, password: 'secret123', friend });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  return r.body as { token: string; username: string; team: Team; friend?: string };
+  return r.body as { token: string; username: string; team: Team; friend?: string; friendTeam?: Team };
 };
 const me = async (token: string) => (await request('/api/me', token)).body as PlayerStats;
 const invites = async (token: string) => (await request('/api/invites', token)).body as Invites;
@@ -66,11 +66,11 @@ const square = (s: Socket, row: number, side: number) =>
 test('a friend who says who invited them joins their team, however many are on it', async () => {
   const wren = await signUp('Wren');
   assert.equal(wren.friend, undefined);
-  assert.deepEqual(await invites(wren.token), { by: null, friends: [], canJoin: true });
+  assert.deepEqual(await invites(wren.token), { team: wren.team, by: null, friends: [], canJoin: true });
   const phone = await online(wren.token);
   for (const [i, typed] of ['Wren', 'wren', ' @WREN '].entries()) {
     const r = await signUp(`friend${i}`, typed);
-    assert.deepEqual([r.team, r.friend], [wren.team, 'Wren'], typed);
+    assert.deepEqual([r.team, r.friend, r.friendTeam], [wren.team, 'Wren', wren.team], typed);
   }
   assert.deepEqual(phone.news, [0, 1, 2].map((i) => ({ username: `friend${i}`, counted: false })), 'told as they join');
   assert.deepEqual((await invites(wren.token)).friends, [2, 1, 0].map((i) => ({ username: `friend${i}`, team: wren.team, counted: false })));
@@ -78,6 +78,60 @@ test('a friend who says who invited them joins their team, however many are on i
   assert.notEqual((await signUp('stranger')).team, wren.team);
   assert.notEqual((await signUp('stranger2', '')).team, wren.team);
   assert.notEqual((await signUp('stranger3', null)).team, wren.team);
+});
+
+test('a friend can pick another team instead: the smallest of the other three', async () => {
+  const nova = await signUp('Nova');
+  const phone = await online(nova.token);
+  // On which team that friend is, to pick: also from an old way of writing the name.
+  const inviter = async (friend: string, token?: string) => request(`/api/inviter?friend=${encodeURIComponent(friend)}`, token);
+  assert.deepEqual((await inviter(' @nova ')).body, { username: 'Nova', team: nova.team });
+  assert.match((await inviter('nobody')).body.error, /no player called nobody/);
+  assert.equal((await inviter('')).status, 400);
+
+  // The smallest of the others, even with fewer still on that friend's own.
+  const others = TEAMS.filter((t) => t !== nova.team);
+  const smallest = others[1];
+  for (const t of others) for (let i = 0; i < (t === smallest ? 10 : 20); i++) app.store.setTeam(app.store.createPlayer(`${t}_${i}`, null).id, t);
+  assert.equal(app.store.smallestTeam(), nova.team);
+  const rival = (await request('/api/start', undefined, { friend: 'nova', apart: true })).body;
+  assert.deepEqual([rival.team, rival.friend, rival.friendTeam], [smallest, 'Nova', nova.team]);
+  // (A version from before 1.6 would say that they joined Nova's team: it hears no name it knows.)
+  assert.deepEqual(phone.news, [{ username: null, counted: false, apart: { username: rival.username, team: smallest } }]);
+  assert.deepEqual((await invites(nova.token)).friends, [{ username: rival.username, team: smallest, counted: false }]);
+  assert.deepEqual(await invites(rival.token), { team: smallest, by: { username: 'Nova', team: nova.team, counted: false }, friends: [], canJoin: false });
+  // With a username and password too.
+  const kit = (await request('/api/register', undefined, { username: 'Kit', password: 'secret123', friend: 'Nova', apart: true })).body;
+  assert.ok(others.includes(kit.team));
+  assert.deepEqual([kit.friend, kit.friendTeam], ['Nova', nova.team]);
+  // Without anyone who invited them, it says nothing.
+  assert.equal((await request('/api/start', undefined, { apart: true })).body.friend, undefined);
+
+  // Both get the XP all the same.
+  const r = await online(rival.token);
+  await square(r.s, 14, 12);
+  assert.deepEqual([(await me(rival.token)).progress!.friends, (await me(nova.token)).progress!.friends], [1, 1]);
+  assert.deepEqual(phone.news.at(-1), { username: rival.username, counted: true });
+  assert.equal(app.store.teamReader()(home.x + 5, home.y + 14 * 40 + 5), TEAM_CODE[smallest], 'in the color of the team they play for');
+
+  // Saying it only after signing up: on another team already, that is the one they stay on…
+  const late = await signUp('late');
+  const id = app.store.playerByName('late')!.id;
+  app.store.setTeam(id, others[2]);
+  assert.deepEqual((await inviter('Nova', late.token)).body, { username: 'Nova', team: nova.team });
+  const stays = await request('/api/invites', late.token, { friend: 'Nova', apart: true });
+  assert.deepEqual([stays.body.team, stays.body.by], [others[2], { username: 'Nova', team: nova.team, counted: false }]);
+  assert.match((await inviter('Nova', late.token)).body.error, /before you’ve drawn anything/, 'once is all');
+  assert.match((await inviter('Nova', nova.token)).body.error, /your own/);
+  // …and on that friend's team by chance, they move, with the connection they have open.
+  const same = await signUp('same');
+  app.store.setTeam(app.store.playerByName('same')!.id, nova.team);
+  const s = await online(same.token);
+  const moved = (await request('/api/invites', same.token, { friend: 'Nova', apart: true })).body as Invites;
+  assert.ok(others.includes(moved.team));
+  assert.equal((await me(same.token)).team, moved.team);
+  await square(s.s, 15, 3);
+  assert.equal(app.store.teamReader()(home.x + 1, home.y + 15 * 40 + 1), TEAM_CODE[moved.team]);
 });
 
 test('a name nobody has: said so, and no account is made', async () => {
@@ -97,7 +151,7 @@ test('once the friend has drawn enough, both get the XP, a single time', async (
   await square(b.s, 1, 9); // 81 pixels: not quite
   assert.ok(81 < INVITE_PIXELS);
   assert.deepEqual([(await me(ben.token)).progress!.friends, (await me(ann.token)).progress!.friends], [0, 0]);
-  assert.deepEqual(await invites(ben.token), { by: { username: 'Ann', counted: false }, friends: [], canJoin: false });
+  assert.deepEqual(await invites(ben.token), { team: ann.team, by: { username: 'Ann', team: ann.team, counted: false }, friends: [], canJoin: false });
   await square(b.s, 2, 5);
   const [annNow, benNow] = [await me(ann.token), await me(ben.token)];
   assert.equal(benNow.progress!.painted, 106);
@@ -113,7 +167,7 @@ test('once the friend has drawn enough, both get the XP, a single time', async (
   assert.deepEqual([(await me(ben.token)).progress!.friends, (await me(ann.token)).progress!.friends], [1, 1]);
   assert.equal(a.news.length + b.news.length, 2);
   assert.deepEqual((await invites(ann.token)).friends, [{ username: 'Ben', team: ann.team, counted: true }]);
-  assert.deepEqual((await invites(ben.token)).by, { username: 'Ann', counted: true });
+  assert.deepEqual((await invites(ben.token)).by, { username: 'Ann', team: ann.team, counted: true });
   // Someone nobody invited gets nothing for the same.
   const cat = await signUp('Cat');
   const c = await online(cat.token);
@@ -137,14 +191,13 @@ test('it can still be said after signing up, until something is drawn', async ()
   const [d, e] = [await online(dan.token), await online(eve.token)];
   await e.s.emitWithAck('draw', { on: true });
   const joined = await join(eve.token, 'dan');
-  assert.deepEqual([joined.status, joined.body], [200, { by: { username: 'Dan', counted: false }, friends: [], canJoin: false }]);
+  assert.deepEqual([joined.status, joined.body], [200, { team: dan.team, by: { username: 'Dan', team: dan.team, counted: false }, friends: [], canJoin: false }]);
   assert.equal((await me(eve.token)).team, dan.team);
   await square(e.s, 5, 11);
   assert.equal(e.mine.at(-1)!.team, dan.team);
   assert.deepEqual(d.news, [{ username: eve.username, counted: false }, { username: eve.username, counted: true }]);
   const colors = app.store.teamReader();
-  const at = (await import('../shared/protocol.js')).TEAM_CODE[dan.team];
-  assert.equal(colors(home.x + 5, home.y + 5 * 40 + 5), at, 'the pixels are his team’s color');
+  assert.equal(colors(home.x + 5, home.y + 5 * 40 + 5), TEAM_CODE[dan.team], 'the pixels are his team’s color');
 
   // Once is all, and not both ways round.
   const again = await join(eve.token, 'Dan');
@@ -169,14 +222,14 @@ test('when one of the two leaves the game, the other keeps what they have', asyn
   assert.equal((await me(ida.token)).progress!.friends, 1);
   assert.deepEqual((await invites(ida.token)).friends.map((f) => f.username), ['Kai']);
   await remove(ida.token);
-  assert.deepEqual((await invites(kai.token)).by, { username: null, counted: false });
+  assert.deepEqual((await invites(kai.token)).by, { username: null, team: null, counted: false });
   const k = await online(kai.token);
   await square(k.s, 8, 12);
   assert.equal((await me(kai.token)).progress!.friends, 1, 'they did their part');
   assert.deepEqual(k.news, [{ username: null, counted: true }]);
   // A new player with the same name isn't that friend.
   await signUp('Ida');
-  assert.deepEqual((await invites(kai.token)).by, { username: null, counted: true });
+  assert.deepEqual((await invites(kai.token)).by, { username: null, team: null, counted: true });
 });
 
 test('a big loop that fills in later counts too, and a renamed friend keeps the invitation', async () => {
@@ -186,7 +239,7 @@ test('a big loop that fills in later counts too, and a renamed friend keeps the 
   const l = await online(lea.token);
   const m = await online(max.token);
   assert.equal((await request('/api/admin/rename', boss.token, { username: 'Lea', to: 'Leah' })).status, 200);
-  assert.deepEqual((await invites(max.token)).by, { username: 'Leah', counted: false });
+  assert.deepEqual((await invites(max.token)).by, { username: 'Leah', team: lea.team, counted: false });
   // Leah goes around a big square, all but one pixel of it; Max closes it. The inside is too much
   // to fill in at once.
   const end = 149;

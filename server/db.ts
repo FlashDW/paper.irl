@@ -940,23 +940,23 @@ export class Store {
   }
 
   // ---------- accounts ----------
-  /** The team a new player joins: the one with the fewest players (a random one of those if several tie). */
-  smallestTeam(): Team {
-    const sizes = new Map<Team, number>(TEAMS.map((t) => [t, 0]));
+  /** The team a new player joins: the one with the fewest players (a random one of those if several tie), but not `except`. */
+  smallestTeam(except?: Team): Team {
+    const sizes = new Map<Team, number>(TEAMS.filter((t) => t !== except).map((t) => [t, 0]));
     for (const r of this.q.teamSizes.all() as { team: Team; n: number }[]) if (sizes.has(r.team)) sizes.set(r.team, r.n);
     const fewest = Math.min(...sizes.values());
-    const smallest = TEAMS.filter((t) => sizes.get(t) === fewest);
+    const smallest = [...sizes.keys()].filter((t) => sizes.get(t) === fewest);
     return smallest[Math.floor(Math.random() * smallest.length)];
   }
 
   /**
-   * Creates a player on the smallest team, or on the team of the friend who invited them (with an
-   * already-hashed password, or none for one who signs in with Google or Apple), and a session for
-   * this device.
+   * Creates a player on the smallest team, or on the team of the friend who invited them (`apart`: on
+   * the smallest of the others), and a session for this device. With an already-hashed password, or
+   * none for one who signs in with Google or Apple.
    */
-  createPlayer(username: string, passwordHash: string | null, inviter?: Player): Player & { token: string } {
+  createPlayer(username: string, passwordHash: string | null, inviter?: Player, apart = false): Player & { token: string } {
     if (this.nameTaken(username)) throw new Error('UNIQUE: this username is taken');
-    const team = inviter?.team ?? this.smallestTeam();
+    const team = inviter && !apart ? inviter.team : this.smallestTeam(inviter?.team);
     const res = this.q.insertPlayer.run(username, passwordHash, team, Date.now());
     const id = Number(res.lastInsertRowid);
     if (inviter) this.q.addInvite.run(id, inviter.id, Date.now());
@@ -978,10 +978,16 @@ export class Store {
   }
 
   // ---------- friends' invitations ----------
-  /** Someone who signed up without saying who invited them joins that friend's team after all. */
-  joinFriend(playerId: number, inviter: Player) {
-    this.q.addInvite.run(playerId, inviter.id, Date.now());
-    this.q.setTeam.run(inviter.team, playerId);
+  /**
+   * Someone who signed up without saying who invited them says so after all, and joins that friend's
+   * team, or (`apart`) plays on another: the one they are on, or if that is their friend's, the
+   * smallest of the others. Returns their team.
+   */
+  joinFriend(player: Player, inviter: Player, apart = false): Team {
+    const team = !apart ? inviter.team : player.team !== inviter.team ? player.team : this.smallestTeam(inviter.team);
+    this.q.addInvite.run(player.id, inviter.id, Date.now());
+    this.q.setTeam.run(team, player.id);
+    return team;
   }
 
   /** The invitation a player joined by, if any (inviter null: that friend's account is gone). */
