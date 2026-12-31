@@ -441,7 +441,8 @@ export interface TripLoops {
 
 /**
  * One historical edit for time-lapse replay: [x, y, color, time], and a 1 at the end for the
- * pixels of a filled-in loop (all of a loop's pixels have the same time).
+ * pixels of a filled-in loop (all of a loop's pixels have the same time). The time says which hour it was
+ * drawn in, no more: the seconds in it only put the hour's edits in the order they play (server/hourly.ts).
  */
 export type EditTuple = [x: number, y: number, color: number, t: number, fill?: 1];
 

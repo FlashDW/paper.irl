@@ -5,6 +5,12 @@ import type { Walk } from './trip';
 
 /** "1,284", the way of the language shown. */
 export const num = (n: number) => n.toLocaleString(locale());
+
+/** The hour a moment is in, with the day: "Dec 31, 2026, 3:00 – 3:59 PM". */
+export const hourText = (t: number) => {
+  const start = t - (t % 3_600_000);
+  return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).formatRange(start, start + 59 * 60_000);
+};
 /** "1 pixel", "1,284 pixels". */
 export const pixelsText = (n: number) => t('{n} {n|pixel|pixels}', { n });
 export const loopsText = (n: number) => t('{n} {n|loop|loops}', { n });

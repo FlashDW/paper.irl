@@ -149,9 +149,12 @@ export const api = {
   /** The shape of what you drew on a trip (its id), while the server has it. */
   drawing: (token: string, trip: number) =>
     request(`/api/drawing?trip=${trip}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Drawing>(r)),
-  /** The loops you closed on a trip after the one with id `after`, while the server has them. */
+  /**
+   * The loops you closed on a trip after the one with id `after`, while the server has them. (Asked for as
+   * the phone wakes up, when a connection from before may be dead: it isn't waited for long.)
+   */
   loops: (token: string, trip: number, after: number) =>
-    request(`/api/loops?trip=${trip}&after=${after}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<TripLoops>(r)),
+    request(`/api/loops?trip=${trip}&after=${after}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) }).then((r) => json<TripLoops>(r)),
   /** Who invited you, and who you invited. */
   invites: (token: string) => request('/api/invites', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Invites>(r)),
   /** The friend with this username, who invited you. (With an account, it fails if it's too late to say so.) */

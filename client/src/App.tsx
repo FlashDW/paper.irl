@@ -91,7 +91,7 @@ import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
 import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
-import { distanceText, howFar, loopsText, num, pixelsText, placeText } from './text';
+import { distanceText, hourText, howFar, loopsText, num, pixelsText, placeText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
 type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'settings' } | { kind: 'friends'; from: 'profile' | 'leaderboard' } | { kind: 'location' };
@@ -1189,6 +1189,11 @@ export function App() {
   useEffect(() => {
     if (!drawing) return;
     let hiddenAt = 0;
+    if (document.hidden) {
+      // (iOS closed the page while the phone was locked, and it has opened again there.)
+      hiddenAt = Date.now();
+      if (inBackground) holdBack.current = true;
+    }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now();
@@ -1202,7 +1207,6 @@ export function App() {
         const seconds = Math.round((Date.now() - hiddenAt) / 1000);
         hiddenAt = 0;
         if (inBackground) return void takeBackground();
-        void loops.look();
         if (seconds >= 3) setPaused({ id: Date.now(), seconds });
       }
     };
@@ -2044,7 +2048,7 @@ export function App() {
                 onChange={(e) => setReplay((r) => r && { ...r, pos: Number(e.target.value), playing: false })}
               />
               <div className="replay-meta">
-                <span>{replayEdit ? new Date(replayEdit[3]).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
+                <span>{replayEdit ? hourText(replayEdit[3]) : ''}</span>
                 <span>
                   {replay.loaded.step === 1 && t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
                 </span>
