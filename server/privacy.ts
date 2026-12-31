@@ -53,6 +53,9 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
   <li>From version 1.6 of the app, you can ask another player to be your friend. They see that it's you,
     with your username, team and level, and if they say yes, you both see that. Your friends then have you on
     their friends leaderboard. Nobody else sees who your friends are.</li>
+  <li>If you turn on <strong>Friends from your contacts</strong> (from version 1.6), players who have turned it
+    on too and have your email in their contacts see your username, team and level, and can tell that they're
+    yours. Until you turn it on, and once you turn it off, nobody can find you by your email.</li>
 </ul>
 <p>The map, the time-lapse, the leaderboards and players' profiles can be seen by anyone, with or without
 an account: in the app, and on the website.</p>
@@ -110,13 +113,22 @@ the app doesn't use your location in the background.</p>
   <li><strong>What you draw:</strong> the pixels you color, with your account and the time, and how
     many pixels you hold in each area of about 1 km by the hour you colored them. This is how your
     pixels are counted for the leaderboards and the time-lapse; it means the game's records include
-    the trails you drew while drawing was on. They are never shown to anyone with your name.</li>
+    the trails you drew while drawing was on. They aren't shown to anyone with your name${alerts ? `, except when
+    you take pixels from a friend (see Your friends in the game)` : ''}.</li>
   <li><strong>Your progress:</strong> counts for levels and achievements, such as pixels colored,
     distance, loops closed and the days you played, and when your streak began and last went on. Your
     days begin and end by your phone's time zone, which the server keeps only in memory${alerts ? ' (unless you turn on alerts)' : ''}.</li>
   <li><strong>Who invited you, if you say so,</strong> when, and whether you've both had the XP for it.</li>
   <li><strong>Your friends in the game:</strong> who you asked, who asked you, what the answer was, and when.
-    From version 1.6, also which players you've blocked, so that they can't ask you. They aren't told.</li>
+    From version 1.6, also which players you've blocked, so that they can't ask you. They aren't told.${
+      alerts
+        ? ` If you take
+    pixels from a friend who has the alert for their land on, that alert says your username, how many pixels, and
+    where on the map it was. It comes an hour or more after you last took some from them.`
+        : ''
+    }</li>
+  <li><strong>Whether you've turned on Friends from your contacts,</strong> and since when. Nothing from your
+    contacts is kept.</li>
   <li><strong>Reports:</strong> if you report a player, who you reported, why, your note and when,
     for whoever looks after the game to read${ownerMail ? ', who also gets an email about it' : ''}. The player you report
     isn't told who sent it. The game deletes reports once they have been dealt with, or with either account.</li>${
@@ -125,8 +137,8 @@ the app doesn't use your location in the background.</p>
   <li><strong>Alerts, if you turn them on:</strong> the address Apple gives your iPhone for
     notifications, which alerts you want, and your language and time zone, so that they come in the
     right one and at the right time of day.
-    With the alert for your land on, also how many of your pixels other teams took since the last one,
-    when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
+    With the alert for your land on, also how many of your pixels other teams took since the last one, how many of
+    those each of your friends took, when, and the spot on the map where they took the most, so the app can show it to you. From version 1.6,
     the ones about friend requests are on once you let the app send notifications, until you turn them off. Turning
     alerts off or logging out deletes your iPhone's address, language and time zone.</li>`
       : ''
@@ -149,6 +161,16 @@ you pick: the game isn't told who that was.</p>
 that you don't have to type their username. The app can tell that you've copied a link, but not which.
 It reads it only if you tap “Invited by a friend?”, your iPhone may ask you first, and it only uses it if
 it's an invitation: nothing else you've copied is kept or sent anywhere.</p>
+
+<h2>Your contacts</h2>
+<p>The app only looks at your iPhone's contacts if you turn on Friends from your contacts, and your iPhone
+asks you first. When you open Friends after that, the app makes a code from each email address in your
+contacts and sends the codes to the game's server. The address can't be read from its code, but the same
+address always gives the same code, so the server can tell which ones belong to players who have turned this
+on too. It answers with those players, and forgets the codes: they aren't stored, used for anything else or
+given to anyone. Names, phone numbers and everything else in your contacts stay on your iPhone, and nobody in
+your contacts gets a message. You can turn it off under Friends at any time. (If you only take the permission
+away in your iPhone's settings, the app stops looking, but others can find you until you turn it off there.)</p>
 
 <h2>On your device</h2>
 <p>The app keeps your login token, a few settings, the players you've blocked and the drawing trip in
@@ -173,7 +195,7 @@ anyone for them. The app sets no tracking cookies.</p>
 ${
     alerts
       ? `  <li><strong>Apple</strong> also delivers alerts, if you turn them on: it gets their text (such as
-    "Red took 312 of your pixels", or who wants to be your friend), never where that was. When you start playing, whoever looks after
+    "Red took 312 of your pixels", with a friend's username if it was one, or who wants to be your friend), never where that was. When you start playing, whoever looks after
     the game may get one too, with your username and team in it.</li>
 `
       : ''

@@ -110,6 +110,17 @@ of a yes. Saying no is quiet: the other one goes on seeing the request as sent, 
 Blocking someone ends the friendship and keeps their requests away. Only you see who your friends are.
 On the server: `/api/friends` (`server/app.ts`), and the `friends` table.
 
+**Friends from your contacts**, a switch under **Friends** (`client/src/ContactFriends.tsx`), suggests players
+whose confirmed email is in the iPhone's contacts. It works both ways or not at all: only players who have
+turned it on are found, and only by others who have too, as knowing someone's email would otherwise be enough
+to learn their username, and with it the neighborhood they play in. (Apple asks for this as well: guideline
+5.1.2 says an email given for signing in can't be used for something else without asking.) Each time **Friends**
+is opened, the app reads the contacts (`ios/App/App/ContactFriendsPlugin.swift`, `client/src/contacts.ts`), makes
+a code from each address (`shared/contacts.ts`) and sends only those; the names to show are matched on the
+phone. `POST /api/friends/contacts` compares them with the players in the `findable` table and keeps nothing.
+Someone there is anything between already (friends, a request, a no or a block) isn't suggested. Phone numbers
+aren't used: the game has none, and checking them by text message would cost money.
+
 **Inviting someone new.** **Invite**, at the bottom of **Friends**, opens the iPhone's share sheet with a message and a
 link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
 says who wants them on which team, and leads to the App Store. Its button there also copies the link: on the
@@ -393,7 +404,9 @@ to end and for friend requests: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the s
 settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
-and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
+and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). A friend who took some is named
+("maple_fox took 312 of your pixels", or "maple_fox and Red took…" if others did too), and that alert waits
+until an hour after they last took some: it leads to the place, and nobody is to be followed with it. Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
 alerts are on (`app.alerts`). The ones for friend requests are on without a tap once the iPhone lets the app
 send notifications at all (from version 1.6), with a switch to turn them off; they come at once, but wait for
@@ -534,7 +547,7 @@ listed in `.env.example`.
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), `streaks` (the first and last of
   each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), `friends` (who asked whom to be friends, the
-  answer, and who blocked whom), the caches of neighbourhood,
+  answer, and who blocked whom), `findable` (who looks for friends in their contacts), the caches of neighbourhood,
   city and country lookups, and the map itself in three compact tables, all updated in the same
   transaction as each change:
   - `blocks`: the map in blocks of 64×64 cells (`server/blocks.ts`). Each block is one row holding

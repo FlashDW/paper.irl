@@ -60,7 +60,7 @@ test('what iOS itself asks the player is in Spanish too', () => {
   const ios = (file: string) => readFileSync(join(root, 'ios/App', file), 'utf8');
   const plist = ios('App/Info.plist');
   const asks = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)].map((m) => [m[1], m[2]]);
-  assert.equal(asks.length, 3);
+  assert.equal(asks.length, 4);
   const es = new Map([...ios('App/es.lproj/InfoPlist.strings').matchAll(/^"(\w+)" = "([^"]+)";$/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual([...es.keys()].sort(), asks.map(([key]) => key).sort());
   for (const [key, english] of asks) {
@@ -380,6 +380,15 @@ test('notifications come in the language each phone has the game in', async () =
     ['a', 'Rojo te quitó 60 píxeles', 'Toca para ver dónde y ve a recuperarlos.'],
     ['b', 'Red took 60 of your pixels', 'Tap to see where, and go take them back.'],
   ]);
+  // A friend goes by their username, an hour after.
+  store.askFriend(eva.id, bob.id);
+  store.askFriend(bob.id, eva.id);
+  clock += 3 * 3600_000;
+  take(row(70).slice(60), 'green', eva.id);
+  take(row(70), 'red', bob.id);
+  clock += 3600_000;
+  await land.tick();
+  assert.deepEqual(told.splice(0).map((n) => n[1]).sort(), ['Bob te quitó 10 píxeles', 'Bob took 10 of your pixels']);
   // Changed on one of them: only there.
   store.speaks(eva.id, second, 'es');
   assert.deepEqual(store.pushDevices(eva.id).map((d) => d.lang), ['es', 'es']);

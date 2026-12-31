@@ -32,6 +32,9 @@ comparte con fines de publicidad.</p>
   <li>Desde la versión 1.6 de la app, puedes enviarle a otro jugador una solicitud de amistad. Esa persona ve
     que es tuya, con tu nombre de usuario, tu equipo y tu nivel, y si la acepta, los dos lo ven. Desde entonces
     apareces en la clasificación de amigos de cada persona que agregaste. Nadie más ve quiénes son tus amigos.</li>
+  <li>Si activas <strong>Amigos de tus contactos</strong> (desde la versión 1.6), los jugadores que también lo
+    activaron y tienen tu correo en sus contactos ven tu nombre de usuario, tu equipo y tu nivel, y pueden saber
+    que son tuyos. Mientras no lo actives, y en cuanto lo desactives, nadie puede encontrarte por tu correo.</li>
 </ul>
 <p>Cualquiera puede ver el mapa, la cámara rápida, las clasificaciones y los perfiles de los jugadores, con
 cuenta o sin ella: en la app y en el sitio web.</p>
@@ -94,7 +97,8 @@ plano.</p>
   <li><strong>Lo que dibujas:</strong> los píxeles que coloreas, con tu cuenta y la hora, y cuántos píxeles
     tienes en cada zona de más o menos 1 km según la hora en que los coloreaste. Así se cuentan tus píxeles
     para las clasificaciones y la cámara rápida; eso significa que los registros del juego incluyen los
-    rastros que dibujaste con el dibujo activado. Nunca se le muestran a nadie con tu nombre.</li>
+    rastros que dibujaste con el dibujo activado. No se le muestran a nadie con tu nombre${alerts ? `, salvo cuando le
+    quitas píxeles a alguien de tus amigos (mira Tus amigos en el juego)` : ''}.</li>
   <li><strong>Tu progreso:</strong> cifras para los niveles y los logros, como píxeles coloreados, distancia,
     circuitos cerrados y los días que jugaste, y cuándo empezó tu racha y cuándo continuó por última vez. Tus
     días empiezan y terminan según la zona horaria de tu teléfono, que el servidor solo guarda en su
@@ -102,7 +106,15 @@ plano.</p>
   <li><strong>Quién te invitó, si lo dices,</strong> cuándo, y si los dos ya recibieron los XP por eso.</li>
   <li><strong>Tus amigos en el juego:</strong> a quién le enviaste una solicitud, quién te envió una, cuál fue la
     respuesta y cuándo. Desde la versión 1.6, también a qué jugadores bloqueaste, para que no te puedan enviar
-    solicitudes. A ellos no se les avisa.</li>
+    solicitudes. A ellos no se les avisa.${
+      alerts
+        ? ` Si le quitas píxeles a alguien de tus amigos que tiene activada la
+    notificación de su territorio, esa notificación dice tu nombre de usuario, cuántos píxeles fueron y en qué
+    lugar del mapa. Llega una hora o más después de la última vez que le quitaste píxeles.`
+        : ''
+    }</li>
+  <li><strong>Si activaste Amigos de tus contactos,</strong> y desde cuándo. No se guarda nada de tus
+    contactos.</li>
   <li><strong>Reportes:</strong> si reportas a un jugador, a quién reportaste, por qué, tu nota y cuándo, para
     que lo lea quien administra el juego${ownerMail ? ', que también recibe un correo sobre eso' : ''}. Al
     jugador que reportas no se le dice quién lo envió. El juego borra los reportes cuando ya se han atendido,
@@ -112,7 +124,7 @@ plano.</p>
   <li><strong>Notificaciones, si las activas:</strong> la dirección que Apple le da a tu iPhone para
     recibirlas, sobre qué las quieres, y tu idioma y tu zona horaria, para que lleguen en el idioma correcto y
     a una hora adecuada. Con la de tu territorio activada, también cuántos de tus píxeles te quitaron otros
-    equipos desde la última, cuándo, y el punto del mapa donde te quitaron más, para que la app te lo pueda
+    equipos desde la última, cuántos de esos te quitó cada uno de tus amigos, cuándo, y el punto del mapa donde te quitaron más, para que la app te lo pueda
     mostrar. Desde la versión 1.6, las de solicitudes de amistad quedan activadas en cuanto permites que la app
     envíe notificaciones, hasta que las desactives. Al desactivar las notificaciones o cerrar sesión se borran la dirección, el idioma y la zona
     horaria de tu iPhone.</li>`
@@ -137,6 +149,17 @@ no tengas que escribir el nombre de usuario. La app puede saber que copiaste un 
 lee si tocas “¿Alguien te invitó?”, tu iPhone puede preguntarte antes, y solo lo usa si es una invitación:
 nada más de lo que hayas copiado se guarda ni se envía a ningún lado.</p>
 
+<h2>Tus contactos</h2>
+<p>La app solo mira los contactos de tu iPhone si activas Amigos de tus contactos, y tu iPhone te pregunta
+antes. Desde entonces, cuando abres Amigos, la app crea un código a partir de cada dirección de correo de
+tus contactos y envía los códigos al servidor del juego. La dirección no se puede leer a partir de su código,
+pero la misma dirección siempre da el mismo código, así que el servidor puede saber cuáles son de jugadores que
+también activaron esta opción. Responde con esos jugadores y olvida los códigos: no se guardan, no se usan para
+nada más ni se le dan a nadie. Los nombres, los números de teléfono y todo lo demás de tus contactos se queda en
+tu iPhone, y nadie de tus contactos recibe un mensaje. Puedes desactivarlo en Amigos en cualquier momento. (Si
+solo quitas el permiso en los ajustes de tu iPhone, la app deja de buscar, pero pueden encontrarte hasta que lo
+desactives ahí.)</p>
+
 <h2>En tu dispositivo</h2>
 <p>La app guarda en tu teléfono tu código de inicio de sesión, algunos ajustes, los jugadores que bloqueaste y
 el recorrido que estás dibujando. Desde la versión 1.5, también guarda el código de inicio de sesión en el
@@ -160,7 +183,7 @@ de rastreo.</p>
 ${
     alerts
       ? `  <li><strong>Apple</strong> también entrega las notificaciones, si las activas: recibe su texto (como “Rojo
-    te quitó 312 píxeles”, o quién te envió una solicitud de amistad), nunca dónde fue. Cuando empiezas a jugar, puede que quien administra el juego
+    te quitó 312 píxeles”, con el nombre de usuario si fue alguien de tus amigos, o quién te envió una solicitud de amistad), nunca dónde fue. Cuando empiezas a jugar, puede que quien administra el juego
     también reciba una, con tu nombre de usuario y tu equipo.</li>
 `
       : ''

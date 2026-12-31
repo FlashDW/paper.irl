@@ -248,6 +248,8 @@ jobs:
             echo "::error::The page doesn't find the app's reminder (ReminderPlugin.swift)."; failed=1
           elif grep -q "the app's invitations: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find how the app takes invitations (InvitationPlugin.swift)."; failed=1
+          elif grep -q "the app's contacts: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find how the app reads contacts (ContactFriendsPlugin.swift)."; failed=1
           elif [ -n "$(language console)" ] && [ "$(language console)" != "iPhone en, page en" ]; then
             echo "::error::On an iPhone in English the game isn't in English: $(language console)."; failed=1
           elif [ -n "$(language console-spanish)" ] && [ "$(language console-spanish)" != "iPhone es, page es" ]; then

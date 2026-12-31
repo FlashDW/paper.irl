@@ -66,6 +66,8 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>Paper.irl finds friends who play, if you turn that on. It sends codes made from your contacts' email addresses to its server, which compares them with players who want to be found and doesn't keep them.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Paper.irl adds the picture of what you drew to your photos, only when you choose Save Image.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

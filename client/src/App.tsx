@@ -42,6 +42,7 @@ import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/lev
 import { planReplay, sameMoment, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
+import { canReadContacts } from './contacts';
 import { FriendsPanel, useFriends } from './FriendList';
 import { invite, inviteOffer } from './Friends';
 import { canTakeInvitations, keptInvitation, onInvitation } from './invitation';
@@ -641,6 +642,7 @@ export function App() {
           startupMark(`the app's phone settings: ${canReadSettings ? 'there' : 'missing'}`);
           startupMark(`the app's reminder: ${canRemind ? 'there' : 'missing'}`);
           startupMark(`the app's invitations: ${canTakeInvitations ? 'there' : 'missing'}`);
+          startupMark(`the app's contacts: ${canReadContacts ? 'there' : 'missing'}`);
           startupTry("the iPhone's Keychain", tryKeychain);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
@@ -1137,7 +1139,7 @@ export function App() {
       setFollow(false);
       const [lng, lat] = gridToLngLat(alert.x + 0.5, alert.y + 0.5, config.gridLevel);
       cm.current?.flyTo(lng, lat);
-      setLandCard({ text: takenText(alert.taken, t), at: alert.at });
+      setLandCard({ text: takenText(alert.taken, t, alert.friends), at: alert.at });
     } catch (e) {
       flewHome.current = flew;
       say((e as Error).message, 'error');

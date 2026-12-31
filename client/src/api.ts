@@ -10,6 +10,7 @@ import type {
   History,
   FriendAsked,
   Friends,
+  FromContacts,
   Invites,
   Leaderboard,
   LoginProvider,
@@ -176,6 +177,10 @@ export const api = {
     /** Blocked here (or not any more): they aren't friends then, and can't ask. */
     block: (token: string, player: Meant, on: boolean) =>
       post('/api/friends/block', { ...meant(player), on }, token).then((r) => json<Friends>(r)),
+    /** Whether you look for friends in your contacts, and can be found in others'. */
+    lookInContacts: (token: string, on: boolean) => post('/api/friends/contacts/on', { on }, token).then((r) => json<Friends>(r)),
+    /** Who of them plays, by the codes of their addresses (see contacts.ts). */
+    contacts: (token: string, codes: string[]) => post('/api/friends/contacts', { codes }, token).then((r) => json<FromContacts>(r)),
   },
   /** Alerts on this phone (see alerts.ts). */
   alerts: {
