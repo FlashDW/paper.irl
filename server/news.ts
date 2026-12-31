@@ -88,7 +88,7 @@ export const NEWS: readonly News[] = [
       subject: 'Ya salió Paper.irl 1.5',
       preview: 'Mira tu puesto en el barrio después de dibujar, e invita con solo un enlace.',
       shows: 'Un mapa donde se acaba de dibujar “1.5” con los colores de los equipos.',
-      title: 'Novedades de la versión 1.5',
+      title: 'Novedades de la 1.5',
       intro: 'hay una nueva versión de Paper.irl en el App Store.',
       body: [
         [
