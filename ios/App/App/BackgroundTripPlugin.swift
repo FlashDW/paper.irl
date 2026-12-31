@@ -17,7 +17,8 @@ import UserNotifications
  * itself, and sends it. iOS shows the app is using location (the blue indicator) all the while. It
  * stops by itself once the player hasn't moved for an hour, or after 10 hours. The player gets a
  * notification then, and when the app was closed while drawing, unless they turned that off
- * (`setNotices`): the phone's own, so it comes without a signal too.
+ * (`setNotices`): the phone's own, so it comes without a signal too. All the while, the lock screen
+ * shows the drawing and its count (`showProgress`; DrawingOnLockScreen.swift).
  *
  * What it records is kept in a file until it is sent or the page takes it, so a walk survives iOS
  * closing the app. The player's login, for sending, is only kept in memory.
@@ -31,7 +32,8 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "handOver", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setNotices", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setNotices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showProgress", returnType: CAPPluginReturnPromise)
     ]
 
     /// A fix is kept if it is at least this precise (metres; the server draws with ±40 m)...
@@ -108,6 +110,10 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     private var putOffTimer: Timer?
     private var nextPutOff = Date.distantPast
 
+    /// The drawing on the lock screen, and what it says when drawing stops by itself, by the reason.
+    private let lockScreen = DrawingOnLockScreen()
+    private var lockScreenReasons: [String: String] = [:]
+
     // Sending to the server.
     /// Where to send fixes (the server's TRIP_UPLOAD_PATH), and the player's login: from `start`.
     private var uploadURL: URL?
@@ -144,12 +150,19 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         fixes = readFixes()
         // (Opened again after it was closed: the page says so itself.)
         takeBackNotices()
+        lockScreen.clearLeftovers()
+        #if DEBUG
+        lockScreen.showDemoIfAsked()
+        #endif
         NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(willTerminate),
                                                name: UIApplication.willTerminateNotification, object: nil)
+        for change in [UIApplication.willResignActiveNotification, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: change, object: nil)
+        }
     }
 
     deinit {
@@ -175,6 +188,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             if id != self.trip {
                 // A new trip: anything recorded for another one goes.
                 self.clear()
+                self.lockScreen.end()
                 self.trip = id
                 self.defaults.set(id, forKey: Keys.trip)
             }
@@ -196,6 +210,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.end()
+            self.lockScreen.end()
             self.clear()
             self.trip = 0
             self.defaults.removeObject(forKey: Keys.trip)
@@ -219,6 +234,32 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             self.noticeTexts = texts
             if texts.isEmpty { self.takeBackNotices() }
             call.resolve()
+        }
+    }
+
+    /**
+     * What the lock screen shows of trip `trip` while it is recorded: what the player has drawn
+     * (`painted` pixels, `meters`, `loops`), the team's `color` (0xRRGGBB) and, in color-blind mode, the
+     * `shape` of the `team`, the `locale` numbers are written in, the `words` on it, and the `reasons`
+     * it gives when drawing stops by itself (as for `setNotices`).
+     */
+    @objc func showProgress(_ call: CAPPluginCall) {
+        let words = call.getObject("words") ?? [:]
+        func word(_ key: String) -> String { words[key] as? String ?? "" }
+        let id = call.getDouble("trip") ?? 0
+        let reasons = (call.getObject("reasons") ?? [:]).compactMapValues { $0 as? String }
+        let now = DrawingNow(
+            words: .init(title: word("title"), stopped: word("stopped"), closed: reasons["closed"] ?? "",
+                         pixels: word("pixels"), distance: word("distance"), loops: word("loops")),
+            color: call.getInt("color") ?? 0, shape: call.getString("shape"), locale: call.getString("locale") ?? "en-US",
+            // (The page's id for a trip is when it started.)
+            since: min(Date(), Date(timeIntervalSince1970: id / 1000)),
+            painted: call.getInt("painted") ?? 0, meters: call.getDouble("meters") ?? 0, loops: call.getInt("loops") ?? 0)
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            guard self.recording, id > 0, id == self.trip else { return }
+            self.lockScreenReasons = reasons
+            self.lockScreen.show(now, trip: id)
         }
     }
 
@@ -274,6 +315,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         fixes = []
         remove(file)
         remove(drawnFile)
+        lockScreen.taken()
         call.resolve(result)
     }
 
@@ -326,6 +368,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         // (On screen, the page has the location itself, and says what is wrong with it.)
         if UIApplication.shared.applicationState == .background { tellStopped(reason) }
         end()
+        lockScreen.stopped(why: lockScreenReasons[reason] ?? "")
         setStopped(reason)
         // What is left goes now (the app soon stops running, without location updates).
         nextUpload = .distantPast
@@ -356,13 +399,21 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
         takeBackNotices()
     }
 
-    /// The app is being closed while drawing: the notification comes once it is gone.
+    @objc private func screenChanged() {
+        lockScreen.screenChanged()
+    }
+
+    /// The app is being closed while drawing: the lock screen says so, and the notification comes once
+    /// it is gone.
     @objc private func willTerminate() {
         guard recording else { return }
-        let set = DispatchSemaphore(value: 0)
-        notify(Notices.closed, reason: "closed", after: Self.closedSoon) { set.signal() }
-        // (Nothing runs after this, so it waits for iOS to have taken it. The answer comes on another
-        // thread.)
+        let set = DispatchGroup()
+        set.enter()
+        notify(Notices.closed, reason: "closed", after: Self.closedSoon) { set.leave() }
+        set.enter()
+        lockScreen.closing { set.leave() }
+        // (Nothing runs after this, so it waits for iOS to have taken both. The answers come on other
+        // threads.)
         _ = set.wait(timeout: .now() + 1)
         recording = false
     }
@@ -557,6 +608,7 @@ public class BackgroundTripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManage
             if let data = data, let reply = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let drawn = reply["drawn"] as? [Any], !drawn.isEmpty {
                 appendDrawn(drawn)
+                lockScreen.add(drawn)
             }
             let times = Set(batch.map { $0[3] })
             fixes.removeAll { times.contains($0[3]) }

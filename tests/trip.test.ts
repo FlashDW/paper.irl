@@ -12,12 +12,15 @@ import {
   lateFixes,
   parseRecorded,
   parseTrip,
+  LOCK_SCREEN,
   STOPPED_NOTICE,
   STOPPED_TEXT,
   type Fix,
   type SavedTrip,
 } from '../client/src/trip.js';
-import { LATE_FIX_MAX_MS } from '../shared/protocol.js';
+import { ES } from '../client/src/es.js';
+import { fill, LANGS } from '../shared/i18n.js';
+import { LATE_FIX_MAX_MS, TEAM_NAMES, TEAMS } from '../shared/protocol.js';
 
 const fix = (t: number, trip = 7): Fix => ({ lat: 41.39 + t / 1e9, lng: 2.16, accuracy: 6, simulated: false, t, trip });
 
@@ -90,6 +93,18 @@ test('a notification for every way drawing can stop by itself, short enough to b
     assert.ok(text.length <= 110, `${reason}: ${text.length} letters`);
     assert.match(text, /\bopen\b/i, `${reason} says what to do`);
     assert.doesNotMatch(text, /walk/i, 'they may have been on a bike or in a car');
+  }
+});
+
+test('the words on the lock screen fit on one line, in both languages', () => {
+  for (const lang of LANGS) {
+    const words = (text: keyof typeof ES) => (lang === 'es' ? ES[text] : text);
+    for (const team of TEAMS) {
+      const title = fill(words(LOCK_SCREEN.title), { team: words(TEAM_NAMES[team]) }, 'en-US');
+      assert.ok(title.length <= 24, `${title}: ${title.length} letters`);
+    }
+    assert.ok(words(LOCK_SCREEN.stopped).length <= 24);
+    for (const what of [LOCK_SCREEN.pixels, LOCK_SCREEN.distance, LOCK_SCREEN.loops]) assert.ok(words(what).length <= 10, what);
   }
 });
 
