@@ -92,9 +92,10 @@ export interface LeaderboardEntry {
 /** Leaderboard areas: your neighbourhood, city, country, or the whole world. Or you and your friends, wherever they play. */
 export type BoardScope = 'hood' | 'city' | 'country' | 'world' | 'friends';
 export const BOARD_SCOPES: BoardScope[] = ['hood', 'city', 'country', 'world', 'friends'];
-/** Leaderboard time frames: pixels held now that were drawn in the past day, week, … */
+/** Leaderboard time frames: pixels held now that were drawn today, this week (from Monday), this month, this year, or ever. */
 export type Period = 'day' | 'week' | 'month' | 'year' | 'all';
 export const PERIODS: Period[] = ['day', 'week', 'month', 'year', 'all'];
+/** What they were up to version 1.5 of the app, and still are for it: the past 24 hours, 7 days, … */
 export const PERIOD_MS: Record<Period, number> = {
   day: 24 * 3600_000,
   week: 7 * 24 * 3600_000,

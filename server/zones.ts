@@ -1,3 +1,4 @@
+import type { Period } from '../shared/protocol.js';
 import { dayNumber } from '../shared/streak.js';
 
 /** Time zones: what the clock and the calendar say where a player's phone is. */
@@ -37,3 +38,39 @@ export function timeIn(zone: string, at: number): { day: number; hour: number } 
 
 /** The day at a moment, going by the sun at this longitude: good enough when the time zone isn't known. */
 export const dayBySun = (lng: number, at: number) => Math.floor((at + (lng / 360) * 86_400_000) / 86_400_000);
+
+const DAY = 86_400_000;
+const QUARTER = 15 * 60_000;
+
+/**
+ * The moment a day (a day number) begins in a time zone: midnight, or whenever its clocks go on to if
+ * they skip that. (Found by halving: days begin on a quarter hour, 14 hours before London's to 12 after.)
+ */
+function dayStart(zone: string, day: number): number {
+  let before = (day * DAY) / QUARTER - 15 * 4;
+  let from = (day * DAY) / QUARTER + 13 * 4;
+  while (from - before > 1) {
+    const mid = Math.floor((before + from) / 2);
+    if (timeIn(zone, mid * QUARTER).day >= day) from = mid;
+    else before = mid;
+  }
+  return from * QUARTER;
+}
+
+/**
+ * When a leaderboard's time frame began, in a time zone: today, this week (from Monday), this month or
+ * this year. (All time: 0.)
+ */
+export function periodStart(period: Period, zone: string, at: number): number {
+  if (period === 'all') return 0;
+  const { day } = timeIn(zone, at);
+  const date = new Date(day * DAY);
+  const [year, month] = [date.getUTCFullYear(), date.getUTCMonth() + 1];
+  const first = {
+    day,
+    week: day - ((date.getUTCDay() + 6) % 7),
+    month: dayNumber(year, month, 1),
+    year: dayNumber(year, 1, 1),
+  }[period];
+  return dayStart(zone, first);
+}

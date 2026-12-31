@@ -25,6 +25,7 @@ import type {
 } from '../../shared/protocol';
 
 import type { AlertKind, LandAlert } from '../../shared/alerts';
+import { localZone } from '../../shared/streak';
 import { forgetLogin, keepLogin, TOKEN_KEY } from './keptLogin';
 import { lang, t } from './lang';
 import { SERVER, viewOnly } from './native';
@@ -48,6 +49,9 @@ const unreachable = (cause: unknown) => Object.assign(new Error(t(UNREACHABLE)),
 /** The player a report or one of the owner's tools is about (see PlayerStats.key). */
 type Meant = Pick<PlayerStats, 'username' | 'key'>;
 const meant = ({ username, key }: Meant) => ({ username, key });
+
+/** A leaderboard's time frame. Today, this week, … began at midnight here: by this device's time zone. */
+const during = (period: Period) => `period=${period}${period === 'all' ? '' : `&zone=${encodeURIComponent(localZone())}`}`;
 
 /** An address on the server, with the language to answer in. (Without one it's English, as for older apps.) */
 const inLang = (path: string) => (lang() === 'en' ? path : `${path}${path.includes('?') ? '&' : '?'}lang=${lang()}`);
@@ -237,7 +241,7 @@ export const api = {
     signal?: AbortSignal,
   ) => {
     const at = !where ? '' : 'area' in where ? `&area=${encodeURIComponent(where.area)}` : `&x=${where.x}&y=${where.y}`;
-    return request(`/api/leaderboard?scope=${scope}&period=${period}${at}`, {
+    return request(`/api/leaderboard?scope=${scope}&${during(period)}${at}`, {
       signal,
       headers: token ? { authorization: `Bearer ${token}` } : {},
     }).then((r) => json<Leaderboard>(r));
@@ -245,7 +249,7 @@ export const api = {
   /** Neighbourhoods or cities in a view (outlines except for `have`), and team totals per area. */
   areas: (scope: AreaScope, period: Period, view: number[], have: string[], signal?: AbortSignal) => {
     const [w, s, e, n] = view.map((v) => v.toFixed(5));
-    const q = `scope=${scope}&period=${period}&w=${w}&s=${s}&e=${e}&n=${n}&have=${have.map(encodeURIComponent).join(',')}`;
+    const q = `scope=${scope}&${during(period)}&w=${w}&s=${s}&e=${e}&n=${n}&have=${have.map(encodeURIComponent).join(',')}`;
     return request(`/api/areas?${q}`, { signal }).then((r) => json<AreaMap>(r));
   },
   /** The drawn pixels of a chunk, as runs: each pixel's team only, never who drew it. */
