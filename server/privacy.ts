@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import { privacyInSpanish } from './privacy.es.js';
 import type { Site } from './site.js';
 
-const UPDATED = '2026-12-30';
+const UPDATED = '2026-12-31';
 
 export interface PrivacyFacts {
   /** A link to the address for questions (missing: there is none). */
@@ -65,9 +65,9 @@ pixels you pass. It is kept only in the server's memory, while the game is conne
 draw, the last place drawn for up to a day after, so the trip can carry on from there: it is never
 saved and never shown to anyone. If the connection drops while you draw, the places you pass are kept
 on your device until it's back (for up to a day), so they can still be drawn.</p>
-<p>The server also keeps the shape of what you're drawing in its memory, so that the app can show it to
-you afterwards: until an hour after you stop, or for up to a day if you lose the connection before that.
-Nobody else can see it.</p>
+<p>The server also keeps the shape of what you're drawing in its memory, and the loops you close while you
+draw it, with where they are, so that the app can show them to you afterwards: until an hour after you stop,
+or for up to a day if you lose the connection before that. Nobody else can see them there.</p>
 <p>Drawing also carries on with the screen locked or while you use other apps.
 While drawing is on, the app keeps using your location in the background (your iPhone shows that it
 does) and sends the places you pass to the game's server as you go, about every 10 seconds, where

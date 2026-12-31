@@ -175,6 +175,9 @@ test('a saved trip is read back while what it held back can still be sent', () =
   const { trail: _, ...older } = trip;
   assert.deepEqual(parseTrip(JSON.stringify(older), now), { ...trip, trail: [] });
   assert.deepEqual(parseTrip(JSON.stringify({ ...trip, last: null, held: [] }), now), { ...trip, last: null, held: [] });
+  // The last loop it has shown filling in, if any.
+  assert.deepEqual(parseTrip(JSON.stringify({ ...trip, loop: 12 }), now), { ...trip, loop: 12 });
+  assert.deepEqual(parseTrip(JSON.stringify({ ...trip, loop: 'x' }), now), trip);
   // Hours later (the app recorded the walk meanwhile, say): still there.
   assert.deepEqual(parseTrip(JSON.stringify({ ...trip, at: now - 5 * 3_600_000 }), now), { ...trip, at: now - 5 * 3_600_000 });
   // Too old, from the future, missing or broken.

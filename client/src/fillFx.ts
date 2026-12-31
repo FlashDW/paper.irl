@@ -18,6 +18,8 @@ export interface FxRegion {
   /** Where it floods from (grid coordinates, may be fractional). */
   origin: [number, number];
   color: string;
+  /** The grid its cells are on, if it's not the map's own (a time-lapse of a map zoomed out has bigger ones). */
+  level?: number;
 }
 
 /**
@@ -119,6 +121,8 @@ export class FillFx {
   private g: CanvasRenderingContext2D;
   private effects: Effect[] = [];
   private sparks: Spark[] = [];
+  /** The grid they are on (those of all the floods there are at a time). */
+  private sparkLevel: number;
   private replayItems: { shape: Shape; t: number; ms: number; fadeAt: number }[] = [];
   private replayShapes = new WeakMap<FxRegion, Shape | null>();
   private frame = 0;
@@ -130,6 +134,7 @@ export class FillFx {
     private map: MLMap,
     private level: number,
   ) {
+    this.sparkLevel = level;
     const c = this.canvas;
     c.className = 'fill-fx';
     Object.assign(c.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' });
@@ -153,16 +158,16 @@ export class FillFx {
    * Grid → screen (CSS px) around a cell (anchored there for precision); `s` is the larger of the
    * two scales (px a cell), and `hidden` says the cell is on the far side of the globe.
    */
-  private projection(ax: number, ay: number) {
-    const at = gridToLngLat(ax, ay, this.level);
+  private projection(ax: number, ay: number, level = this.level) {
+    const at = gridToLngLat(ax, ay, level);
     const a = this.map.project(at);
     // Cells about 50 px away (a whole number of them, at least one), toward the inside of the world.
     const zoom = this.map.getZoom();
-    const max = 2 ** this.level - 1;
-    const k = Math.max(1, Math.min(2 ** (this.level - 3), 2 ** Math.round(Math.log2((50 * 2 ** this.level) / (512 * 2 ** zoom)))));
+    const max = 2 ** level - 1;
+    const k = Math.max(1, Math.min(2 ** (level - 3), 2 ** Math.round(Math.log2((50 * 2 ** level) / (512 * 2 ** zoom)))));
     const dx = ax + k <= max ? k : -k, dy = ay + k <= max ? k : -k;
-    const b = this.map.project(gridToLngLat(ax + dx, ay, this.level));
-    const c = this.map.project(gridToLngLat(ax, ay + dy, this.level));
+    const b = this.map.project(gridToLngLat(ax + dx, ay, level));
+    const c = this.map.project(gridToLngLat(ax, ay + dy, level));
     const sx = (b.x - a.x) / dx, sy = (c.y - a.y) / dy;
     // Seen from the front, the place on screen there is the cell itself; behind the globe it is
     // whatever is in front of it.
@@ -175,22 +180,23 @@ export class FillFx {
 
   /** The projection around a shape's middle. */
   private around(s: Shape) {
-    return this.projection(Math.floor(s.mid[0]), Math.floor(s.mid[1]));
+    return this.projection(Math.floor(s.mid[0]), Math.floor(s.mid[1]), s.level);
   }
 
   /**
    * Floods a region in (live). Returns how long the flood takes (ms) and a handle, or null when it
    * is off screen or too small to see (nothing is drawn then). With `waitMax`, its color stays
    * until `settle` says the map has drawn the pixels underneath (at most that long after the flood).
+   * `slow`: with the map standing still to show it.
    */
-  play(region: FxRegion, label?: string, waitMax = 0): { ms: number; handle: FxHandle } | null {
+  play(region: FxRegion, label?: string, waitMax = 0, slow = false): { ms: number; handle: FxHandle } | null {
     const shape = toShape(region);
     if (!shape) return null;
     const p = this.around(shape);
     const w = this.canvas.width / this.dpr, h = this.canvas.height / this.dpr;
     const left = p.x(shape.x0), right = p.x(shape.x1), top = p.y(shape.y0), bottom = p.y(shape.y1);
     if (p.hidden || right < 0 || left > w || bottom < 0 || top > h || Math.max(right - left, bottom - top) < 3) return null;
-    const ms = Math.round(Math.max(550, Math.min(1400, 380 + 1.1 * shape.reach * p.s)));
+    const ms = Math.round(Math.max(550, Math.min(1400, 380 + 1.1 * shape.reach * p.s)) * (slow ? 1.5 : 1));
     const effect: Effect = { shape, start: performance.now(), ms, label, waitMax, drawnAt: null };
     this.effects.push(effect);
     this.kick();
@@ -326,6 +332,7 @@ export class FillFx {
   /** Sparkles along the flood's edge, inside the shape, drifting outward. */
   private spawn(s: Shape, progress: number, now: number) {
     if (this.sparks.length >= MAX_SPARKS) return;
+    this.sparkLevel = s.level ?? this.level;
     const p = this.around(s);
     if (p.hidden) return;
     const r = s.reach * ease(progress);
@@ -345,7 +352,7 @@ export class FillFx {
     if (!this.sparks.length) return;
     const g = this.g;
     const anchor = this.sparks[0];
-    const p = this.projection(Math.floor(anchor.x), Math.floor(anchor.y));
+    const p = this.projection(Math.floor(anchor.x), Math.floor(anchor.y), this.sparkLevel);
     this.sparks = this.sparks.filter((k) => now - k.born < k.life);
     if (p.hidden) return;
     for (const k of this.sparks) {

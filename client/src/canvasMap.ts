@@ -13,14 +13,16 @@ import {
   type MapSourceDataEvent,
   type StyleSpecification,
 } from 'maplibre-gl';
-import { CHUNK_SIZE, MAX_LAT, cellRing, chunkKey, gridToLngLat, lngLatToCell, type Cell } from '../../shared/grid';
+import { CHUNK_SIZE, MAX_LAT, cellRing, cellSizeMeters, chunkKey, gridToLngLat, haversine, lineCells, lngLatToCell, lngLatToGrid, type Cell } from '../../shared/grid';
 import { TEAM_CODE, teamOfCode, type ChunkRuns, type FillEvent, type ServerConfig, type Team } from '../../shared/protocol';
 import { FILL_SETTLE_MS, type ReplayFill, type ReplayPlan } from '../../shared/replay';
 import { CHUNK_PIXELS, applyRuns as writeRuns, chunkRects, clearRuns } from '../../shared/runs';
 import { api } from './api';
 import { lang, t } from './lang';
 import { buttonAt, settlePage } from './pageFix';
+import { Glide, growing, outerCorners, outline, settleIn, type Corners, type Spot } from './glide';
 import { FX_FADE, FX_HOLD, FillFx, type FxRegion, type ReplayFx } from './fillFx';
+import { TINY, lookedLike, loopBox, planScenes, type CellBox } from './loops';
 // MapLibre 6 ships its worker as a separate ES module; let Vite bundle it.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { MapParts } from './mapParts';
@@ -28,7 +30,7 @@ import { headingBeam } from './mapPictures';
 import { SERVER } from './native';
 import { startupMark } from './startupLog';
 import { colorBlind, teamHex, teamOfColor } from './teamColors';
-import { addMarks, areaMarks, marksMinZoom, pixelMarks, recolored, teamFill } from './teamMarks';
+import { addMarks, areaMarks, marksMinZoom, pixelMarks, recolored, teamFill, withoutLoops } from './teamMarks';
 import { num } from './text';
 
 setWorkerUrl(workerUrl);
@@ -162,12 +164,18 @@ interface ChunkState {
 /** Map sources a flood can wait on to be drawn (see afterDrawn). */
 type DrawnSource = 'pixels' | 'replay' | 'overview';
 
-/** A loop flooding in on the map (see fill). */
+/** A loop flooding in on the map (see fill), or about to. */
 interface LiveFill {
-  spans: number[];
-  step: number;
+  ev: FillEvent;
   code: number;
-  big: boolean;
+  /** What its pixels showed before (their team codes), as far as the server told. */
+  looked: (x: number, y: number) => number;
+  /** It was filled in earlier: the map has its pixels as they are since. */
+  missed: boolean;
+  /** To be shown whole (see showLoops): until it has flooded in, the overview tiles are without it. */
+  shown: boolean;
+  /** Its turn hasn't come yet. */
+  waiting: boolean;
   /** Big loops: its last pixels have been filled in ('fillDone'). */
   done: boolean;
   /** The flood has reached everywhere. */
@@ -181,6 +189,37 @@ interface LiveFill {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** Loops being shown whole, one part of the map after another (see showLoops). */
+interface Show extends ShowOptions {
+  /** Those whose turn hasn't come yet. */
+  waiting: LiveFill[];
+  /** It has ended, or something else has the map now. */
+  over: boolean;
+  /** Where the map was before. */
+  back?: { center: [number, number]; zoom: number };
+}
+export interface ShowOptions {
+  /** The part of the screen that's free for it: how much of each side isn't. */
+  room: () => Pad;
+  /** Where the map goes after it: where you are, if it was following you (null: where it was). */
+  home: () => [number, number] | null;
+  /** This loop starts flooding in (or isn't shown on its own after all). */
+  onFill: (loop: FillEvent, missed: boolean) => void;
+}
+/** Zooming out to a loop, flying to one elsewhere, and going back (ms). */
+const SHOW_ZOOM_MS = 900;
+const SHOW_FLY_MS = 1500;
+const SHOW_BACK_MS = 1200;
+/** Several in one view start this long after each other, all of them within SHOW_SPREAD_MS. */
+const SHOW_NEXT_MS = 450;
+const SHOW_SPREAD_MS = 2400;
+/** The view stays this long once they have flooded in. */
+const SHOW_HOLD_MS = 1200;
+/** The longest it waits for the map to load what's in view. */
+const SHOW_LOAD_MS = 1500;
+
+const pause = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+
 /** Big loops' pixels keep showing filled in at most this long while the server fills them in. */
 const BIG_FILL_WAIT_MS = 60_000;
 /**
@@ -190,6 +229,33 @@ const BIG_FILL_WAIT_MS = 60_000;
 const FX_WAIT_PIXELS = 2500;
 const FX_WAIT_TILES = 6000;
 const FX_WAIT_BIG_TILES = 20_000;
+
+/** What a time-lapse takes the place of. */
+const LIVE_LAYERS = ['pixels', 'fresh', 'overview', 'heat', 'trail', 'trail-edge', 'tip', 'tip-edge'];
+
+/** A pixel you draw grows in for this long (ms). */
+const GROW_MS = 260;
+/** Your dot doesn't glide further than this between two locations (m): it's there at once. */
+const GLIDE_MOST_M = 500;
+/** Between the locations that count, your dot follows ones at least this good (m)... */
+const WANDER_ACCURACY = 15;
+/** ...and only once they are this far from where it is (m), so it's still while you are. */
+const WANDER_LEAST_M = 1;
+/** From this zoom on, outer corners of the pixels are seen to be round (see tuneOverview). */
+const ROUND_MIN_ZOOM = 14.5;
+
+/** A pixel you have just drawn, on its way to be shown (see expect and grow). */
+interface FreshPixel extends Cell {
+  code: number;
+  /** The step to it from the pixel before. */
+  dx: number;
+  dy: number;
+  /** When your dot gets to it, and when it began to grow (performance.now; null: not yet). */
+  due: number;
+  start: number | null;
+  /** Grown: until the map has drawn it with its other pixels. */
+  over: boolean;
+}
 
 /** A chunk's pixels as shown: with the held ones' looks (see ChunkState.held). */
 function shown(teams: Uint8Array, held: Uint8Array) {
@@ -237,10 +303,23 @@ export class CanvasMap {
     this.level = cfg.gridLevel;
   }
 
+  /** The map has come to rest somewhere else (or, sliding along with you, has got on a bit). */
+  private viewChanged() {
+    this.viewAt = performance.now();
+    this.updateViewport();
+    this.ev.onMoveEnd?.();
+  }
+  private viewAt = 0;
+
   /** Drop all loaded pixels and fetch the visible ones again (after a reconnect). */
   reload() {
-    for (const f of this.liveFills.values()) clearTimeout(f.timer);
-    this.liveFills.clear();
+    this.fresh = [];
+    this.expected.clear();
+    for (const [id, f] of this.liveFills) {
+      if (f.waiting) continue; // (still to be shown filling in: what loads now is held back for it)
+      clearTimeout(f.timer);
+      this.liveFills.delete(id);
+    }
     this.fx?.clear();
     for (const c of this.loading.values()) c.abort();
     this.loading.clear();
@@ -312,14 +391,12 @@ export class CanvasMap {
     this.fx.onTop = (g) => this.clearDot(g);
     this.ready = true;
     this.showMarks();
-    this.map.on('moveend', () => {
-      this.updateViewport();
-      this.ev.onMoveEnd?.();
-    });
+    this.map.on('moveend', () => !this.sliding && this.viewChanged());
     // Keep the heat map's detail in step while zooming or flying (it only refetches when the block
     // size changes or the view leaves the area it already has).
     let heatTimer: ReturnType<typeof setTimeout> | null = null;
     this.map.on('move', () => {
+      this.tuneOverview();
       heatTimer ??= setTimeout(() => {
         heatTimer = null;
         if (!this.destroyed) this.updateHeat();
@@ -333,10 +410,17 @@ export class CanvasMap {
       this.tellLoading();
     });
     // Dragging the map (not zooming it) stops it following you.
-    this.map.on('dragstart', () => this.ev.onUserMove?.());
+    this.map.on('dragstart', () => {
+      this.camera = null;
+      this.ev.onUserMove?.();
+    });
+    const touches = (e: TouchEvent) => (this.touched = e.touches.length > 0);
+    for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) this.container.addEventListener(type, touches, { passive: true, signal: this.gone.signal });
     // Moving the map yourself on the world tab: leaving it then keeps your view (see leaveWorld).
     this.map.on('movestart', (e) => {
-      if (e.originalEvent) this.beforeWorld = null;
+      if (!e.originalEvent) return;
+      this.beforeWorld = null;
+      this.leaveShow();
     });
     this.map.on('click', (e) => {
       // A tap meant for one of the game's buttons that reached the map instead (the page had
@@ -495,7 +579,7 @@ export class CanvasMap {
       id: 'overview',
       type: 'raster',
       source: 'overview',
-      paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+      paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 150, delay: 0 } },
     });
     m.addSource('pixels', { type: 'geojson', data: fc(), buffer: 0, tolerance: 0 });
     m.addLayer({
@@ -505,8 +589,18 @@ export class CanvasMap {
       minzoom: LIVE_MIN_ZOOM,
       paint: { 'fill-color': teamFill(), 'fill-antialias': false },
     });
+    // The pixels you are drawing, growing in as you get to them (see grow).
+    m.addSource('fresh', { type: 'geojson', data: fc(), tolerance: 0 });
+    m.addLayer({
+      id: 'fresh',
+      type: 'fill',
+      source: 'fresh',
+      minzoom: LIVE_MIN_ZOOM,
+      paint: { 'fill-color': teamFill(), 'fill-antialias': false },
+    });
     const marks = { minzoom: marksMinZoom(this.level), layout: { visibility: 'none' }, paint: { 'fill-pattern': pixelMarks(this.level), 'fill-antialias': false } } as const;
     m.addLayer({ id: 'pixels-marks', type: 'fill', source: 'pixels', ...marks });
+    m.addLayer({ id: 'fresh-marks', type: 'fill', source: 'fresh', ...marks });
     m.addSource('grid', { type: 'geojson', data: fc() });
     m.addLayer({
       id: 'grid',
@@ -542,23 +636,17 @@ export class CanvasMap {
     m.addLayer({ id: 'replay-marks', type: 'fill', source: 'replay', ...marks });
     // This trip's trail since the last loop closed, through the middle of its pixels: a white line
     // with a dark edge, so the loop you are making shows on your team's own color too.
-    m.addSource('trail', { type: 'geojson', data: fc() });
-    m.addLayer({
-      id: 'trail-edge',
-      type: 'line',
-      source: 'trail',
-      minzoom: TRAIL_MIN_ZOOM,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#111111', 'line-opacity': 0.45, 'line-width': trailWidth(2.5) },
-    });
-    m.addLayer({
-      id: 'trail',
-      type: 'line',
-      source: 'trail',
-      minzoom: TRAIL_MIN_ZOOM,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': trailWidth(0) },
-    });
+    // Its end is apart ('tip'), as that moves on with you.
+    const line = { type: 'line', minzoom: TRAIL_MIN_ZOOM, layout: { 'line-join': 'round', 'line-cap': 'round' } } as const;
+    const [trailEdge, trailLine] = [
+      { 'line-color': '#111111', 'line-opacity': 0.45, 'line-width': trailWidth(2.5) },
+      { 'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': trailWidth(0) },
+    ];
+    for (const source of ['trail', 'tip']) m.addSource(source, { type: 'geojson', data: fc() });
+    m.addLayer({ id: 'trail-edge', source: 'trail', ...line, paint: trailEdge });
+    m.addLayer({ id: 'tip-edge', source: 'tip', ...line, paint: trailEdge });
+    m.addLayer({ id: 'trail', source: 'trail', ...line, paint: trailLine });
+    m.addLayer({ id: 'tip', source: 'tip', ...line, paint: trailLine });
     // You: how precise your location is, the pixel you are on, which way you face, and a dot.
     m.addSource('me', { type: 'geojson', data: fc() });
     if (!m.hasImage('heading')) m.addImage('heading', headingBeam(), { pixelRatio: 2 });
@@ -633,7 +721,7 @@ export class CanvasMap {
   setColors() {
     if (!this.ready) return;
     const parts = this.parts;
-    for (const id of ['pixels', 'replay', 'me-accuracy']) parts.setPaint(id, 'fill-color', teamFill());
+    for (const id of ['pixels', 'fresh', 'replay', 'me-accuracy']) parts.setPaint(id, 'fill-color', teamFill());
     parts.setPaint('areas-fill', 'fill-color', ['case', ['!=', ['get', 't'], ''], teamFill(), '#111111']);
     parts.setPaint('me-dot', 'circle-color', teamFill());
     if (this.worldTint) parts.setPaint('world-tint', 'fill-color', teamHex(this.worldTint));
@@ -648,11 +736,14 @@ export class CanvasMap {
     const on = (id: string, yes: boolean) => this.parts.setLayout(id, 'visibility', yes && colorBlind() ? 'visible' : 'none');
     on('areas-marks', true);
     on('pixels-marks', !this.replayPlan);
+    on('fresh-marks', !this.replayPlan);
     on('replay-marks', !!this.replayPlan);
   }
 
   private tileUrl() {
     const url = `${SERVER || location.origin}/tiles/{z}/{x}/{y}.png?v=${this.overviewVersion}`;
+    const without = [...this.liveFills.values()].filter((f) => f.shown && !f.flooded).map((f) => f.ev);
+    if (without.length) return withoutLoops(url, this.level, without);
     return colorBlind() ? recolored(url) : url;
   }
 
@@ -673,7 +764,12 @@ export class CanvasMap {
     if (!this.ready || !this.pendingOverview) return;
     if (this.map.getZoom() >= LIVE_MIN_ZOOM && !this.clearedUnder) return;
     // The new tiles have a loop filled in all the way: not while it is still flooding in.
-    for (const f of this.liveFills.values()) if (!f.flooded) return;
+    for (const f of this.liveFills.values()) if (!f.flooded && !f.shown) return;
+    this.newOverview();
+  }
+
+  /** Loads the overview tiles again, as they are now. */
+  private newOverview() {
     this.pendingOverview = false;
     this.clearedUnder = false;
     this.bumpOverview();
@@ -797,14 +893,44 @@ export class CanvasMap {
       for (const u of state.pending ?? []) writeUpdate(teams, u);
       state.teams = teams;
       state.pending = null;
-      state.features = null;
+      this.redraw(cx, cy);
+      for (const f of this.liveFills.values()) if (!f.flooded && this.hold(f, 'old', state)) f.held = true;
       this.queueRender();
     } catch {
       if (this.loading.get(key) === ctrl) this.chunks.delete(key); // retried on next move
     } finally {
       if (this.loading.get(key) === ctrl) this.loading.delete(key);
       this.tellLoading();
+      this.tuneOverview();
     }
+  }
+
+  /**
+   * Close up, the overview tiles beneath the pixels are only there for what hasn't loaded yet: they have
+   * square corners, and what is only now growing in.
+   */
+  private tuneOverview() {
+    if (!this.ready) return;
+    const opacity = this.flyingIn || this.covered() ? 0 : 1;
+    if (opacity === this.overviewOpacity) return;
+    this.overviewOpacity = opacity;
+    this.parts.setPaint('overview', 'raster-opacity', opacity);
+  }
+  private overviewOpacity = 1;
+  /** On the way in from far away (see prepareFlyIn). */
+  private flyingIn = false;
+
+  /** Whether all pixels in view have loaded, close up. */
+  private covered() {
+    if (this.map.getZoom() < ROUND_MIN_ZOOM) return false;
+    const { x0, y0, x1, y1 } = this.visibleCells();
+    for (let cy = Math.floor(y0 / CHUNK_SIZE); cy <= Math.floor(y1 / CHUNK_SIZE); cy++) {
+      for (let cx = Math.floor(x0 / CHUNK_SIZE); cx <= Math.floor(x1 / CHUNK_SIZE); cx++) {
+        const state = this.chunks.get(chunkKey(cx, cy));
+        if (!state || state.pending) return false;
+      }
+    }
+    return true;
   }
 
   private localIndex(x: number, y: number) {
@@ -815,12 +941,25 @@ export class CanvasMap {
     return this.chunks.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE)));
   }
 
+  /** A chunk is drawn anew, and those round it: whether a corner is round depends on the pixels next to it. */
+  private redraw(cx: number, cy: number) {
+    for (let y = cy - 1; y <= cy + 1; y++) {
+      for (let x = cx - 1; x <= cx + 1; x++) {
+        const state = this.chunks.get(chunkKey(x, y));
+        if (state) state.features = null;
+      }
+    }
+  }
+
   /** Pixels that changed, live from the server (for chunks on screen). */
   applyRuns(update: ChunkRuns) {
     const state = this.chunks.get(chunkKey(update.cx, update.cy));
-    if (!state || !writeUpdate(state.teams, update)) return;
+    if (!state) return;
+    const expected = this.expectedIn(update.cx, update.cy, state);
+    if (!writeUpdate(state.teams, update)) return;
     state.pending?.push(update);
-    state.features = null;
+    for (const e of expected) this.holdFresh(state, e);
+    this.redraw(update.cx, update.cy);
     if (update.cleared) this.clearedUnder = true;
     this.queueRender();
   }
@@ -833,34 +972,56 @@ export class CanvasMap {
    */
   fill(ev: FillEvent) {
     if (!this.ready || !this.fx || this.replayPlan || document.hidden || reducedMotion()) return;
-    const fx = this.fx;
-    const f: LiveFill = {
-      spans: ev.spans,
-      step: ev.step,
+    this.flood(this.newFill(ev, false));
+  }
+
+  private newFill(ev: FillEvent, missed: boolean): LiveFill {
+    return {
+      ev,
       code: TEAM_CODE[ev.team],
-      big: ev.big,
-      done: !ev.big,
+      looked: lookedLike(ev.before),
+      missed,
+      shown: false,
+      waiting: false,
+      done: !ev.big || missed,
       flooded: false,
       held: false,
       tilesDrawn: false,
       settle: () => {},
       timer: 0 as never,
     };
+  }
+
+  /** Floods a loop in where it is on the map now: how long that takes (0: it can't be seen from here). */
+  private flood(f: LiveFill): number {
+    const { ev } = f;
+    const fx = this.fx!;
+    f.waiting = false;
     f.held = this.hold(f, 'old');
-    const played = fx.play(
-      { spans: ev.spans, step: ev.step, origin: [ev.at[0] + 0.5, ev.at[1] + 0.5], color: teamHex(ev.team) },
-      ev.mine && ev.count ? `+${num(ev.count)}` : undefined,
-      f.held ? FX_WAIT_PIXELS : ev.big ? FX_WAIT_BIG_TILES : FX_WAIT_TILES,
-    );
+    const played =
+      !reducedMotion() &&
+      fx.play(
+        { spans: ev.spans, step: ev.step, origin: [ev.at[0] + 0.5, ev.at[1] + 0.5], color: teamHex(ev.team) },
+        ev.mine && ev.count ? `+${num(ev.count)}` : undefined,
+        f.held ? FX_WAIT_PIXELS : f.done ? FX_WAIT_TILES : FX_WAIT_BIG_TILES,
+        f.shown,
+      );
     if (!played) {
-      if (f.held) this.hold(f, 'release');
-      return;
+      this.liveFills.delete(ev.id);
+      this.hold(f, 'release');
+      if (f.shown) this.newOverview();
+      return 0;
     }
     f.settle = () => fx.settle(played.handle);
     this.liveFills.set(ev.id, f);
-    if (!f.held && f.done) this.waitForTiles(f);
+    if (!f.held && f.done && !f.shown) this.waitForTiles(f);
     f.timer = setTimeout(() => {
       f.flooded = true;
+      if (f.shown) {
+        // The overview tiles have been without it: now they are to have it.
+        if (!f.held && f.done) this.waitForTiles(f);
+        if (![...this.liveFills.values()].some((o) => o.shown && !o.waiting && !o.flooded)) this.newOverview();
+      }
       if (!f.held) {
         // Zoomed out: it fades once overview tiles with all of it are on screen.
         if (f.done && f.tilesDrawn) f.settle();
@@ -871,12 +1032,13 @@ export class CanvasMap {
       }
       // Its pixels show as they really are (a huge loop is only roughly known here: never held),
       // or filled in for now; the flood fades once the map has drawn them.
-      const changed = f.done || f.step > 1 ? this.endFill(ev.id) : this.hold(f, 'filled');
+      const changed = f.done || ev.step > 1 ? this.endFill(ev.id) : this.hold(f, 'filled');
       if (changed) this.afterDrawn('pixels', f.settle);
       else f.settle();
-      if (!f.done && f.step === 1) f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
+      if (!f.done && ev.step === 1) f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
       this.maybeReloadOverview();
     }, played.ms);
+    return played.ms;
   }
 
   /** Zoomed out: lets a flood fade once the next overview tiles (made after it) are drawn. */
@@ -928,6 +1090,7 @@ export class CanvasMap {
     const f = this.liveFills.get(id);
     if (!f) return;
     f.done = true;
+    if (f.shown && !f.flooded) return; // (its flood goes on from here)
     if (!f.held) {
       // (Still flooding in: its timer finishes it.)
       if (f.flooded) {
@@ -950,21 +1113,24 @@ export class CanvasMap {
    * Holds a fill's pixels (in loaded chunks) at their old look, shows them filled, or lets go.
    * Whether any loaded pixels were affected.
    */
-  private hold(f: LiveFill, how: 'old' | 'filled' | 'release') {
-    const { spans, step } = f;
-    const touched = new Set<ChunkState>();
+  private hold(f: LiveFill, how: 'old' | 'filled' | 'release', only?: ChunkState) {
+    const { spans, step } = f.ev;
+    /** What has just loaded has it filled in already, like all of the map for one from earlier. */
+    const late = f.missed || !!only;
+    const touched = new Map<ChunkState, [cx: number, cy: number]>();
     for (let k = 0; k < spans.length; k += 3) {
       const x0 = spans[k + 1], x1 = spans[k + 2];
       for (let y = spans[k]; y < spans[k] + step; y++) {
         for (let cx = Math.floor(x0 / CHUNK_SIZE); cx <= Math.floor(x1 / CHUNK_SIZE); cx++) {
           const state = this.chunks.get(chunkKey(cx, Math.floor(y / CHUNK_SIZE)));
-          if (!state || state.pending) continue; // not loaded (yet)
+          if (!state || state.pending || (only && state !== only)) continue; // not loaded (yet)
           if (how === 'release' && !state.held) continue;
           const held = (state.held ??= new Uint8Array(CHUNK_PIXELS));
           let count = state.heldCount ?? 0;
           const row = (y % CHUNK_SIZE) * CHUNK_SIZE;
           const from = Math.max(x0, cx * CHUNK_SIZE) - cx * CHUNK_SIZE;
           const to = Math.min(x1, cx * CHUNK_SIZE + CHUNK_SIZE - 1) - cx * CHUNK_SIZE;
+          const x = cx * CHUNK_SIZE - row;
           for (let i = row + from; i <= row + to; i++) {
             if (how === 'release') {
               if (held[i]) count--;
@@ -973,21 +1139,194 @@ export class CanvasMap {
               if (!held[i]) count++;
               held[i] = f.code + 1;
             } else if (!held[i]) {
-              held[i] = state.teams[i] + 1;
+              held[i] = (late ? f.looked(x + i, y) : state.teams[i]) + 1;
               count++;
             }
           }
           state.heldCount = count;
-          touched.add(state);
+          touched.set(state, [cx, Math.floor(y / CHUNK_SIZE)]);
         }
       }
     }
-    for (const state of touched) {
+    for (const [state, at] of touched) {
       if (!state.heldCount) state.held = null;
-      state.features = null;
+      this.redraw(...at);
     }
     if (touched.size) this.queueRender();
     return touched.size > 0;
+  }
+
+  // ---------- loops shown whole ----------
+  private show: Show | null = null;
+
+  /**
+   * Loops you closed, just now or while the game was away (`missed`): the map zooms out until each is
+   * in view as a whole, floods it in, and goes back to where it was, or to you. One that is in view
+   * already just floods in. Until its turn, a loop shows as it was before it filled in. Moving the map
+   * yourself ends it, and so does anything else that takes the map somewhere. False if the map can't.
+   */
+  showLoops(loops: FillEvent[], missed: boolean, o: ShowOptions): boolean {
+    if (!this.ready || !this.fx || this.replayPlan || document.hidden) return false;
+    const fills = loops.filter((ev) => ev.spans.length >= 3 && !this.liveFills.has(ev.id)).map((ev) => this.newFill(ev, missed));
+    if (!this.show && fills.every(({ ev }) => ev.count < TINY || this.inView(loopBox(ev), o.room()))) {
+      const go = (f: LiveFill) => {
+        o.onFill(f.ev, missed);
+        this.flood(f);
+      };
+      if (this.drawing()) {
+        // (Your dot is about to close it.)
+        for (const f of fills) {
+          f.waiting = true;
+          this.liveFills.set(f.ev.id, f);
+          f.held = this.hold(f, 'old');
+        }
+        void this.drawn().then(() => fills.forEach((f) => f.waiting && this.liveFills.get(f.ev.id) === f && go(f)));
+      } else fills.forEach(go);
+      return true;
+    }
+    for (const f of fills) {
+      f.shown = f.waiting = true;
+      this.liveFills.set(f.ev.id, f);
+      f.held = this.hold(f, 'old');
+    }
+    this.newOverview();
+    if (this.show) {
+      this.show.waiting.push(...fills);
+      return true;
+    }
+    this.show = { ...o, waiting: fills, over: false };
+    void this.runShow(this.show);
+    return true;
+  }
+
+  private async runShow(show: Show) {
+    const m = this.map;
+    // (A flight to you lands first, and so does the map sliding back from under a panel.)
+    for (let i = 0; i < 40 && (this.flight || (m.isMoving() && !show.home())); i++) await pause(100);
+    if (!show.over) await this.drawn(); // (your dot is about to close it)
+    if (show.over) return;
+    show.back = this.view();
+    let moved = false;
+    const top = Math.min(this.homeZoom(), Math.max(show.back.zoom, BRUSH_MIN_ZOOM));
+    while (show.waiting.length) {
+      const pad = show.room();
+      const { w, h } = this.screen();
+      const room = { w: w - pad.left - pad.right, h: h - pad.top - pad.bottom };
+      const [scene, ...rest] = planScenes(show.waiting.map((f) => f.ev), room, 512 * 2 ** (top - this.level));
+      const now = new Set(scene?.loops);
+      const later = new Set(rest.flatMap((s) => s.loops));
+      const turn = show.waiting.filter((f) => now.has(f.ev));
+      const others = show.waiting.filter((f) => !now.has(f.ev) && !later.has(f.ev));
+      show.waiting = show.waiting.filter((f) => later.has(f.ev));
+      // (Tiny ones, or more than there's time for: they fill in where they are.)
+      for (const f of others) this.showFill(show, f);
+      if (!scene) break;
+      if (!this.inView(scene.box, pad)) {
+        moved = true;
+        const there = await this.showBox(scene.box, pad, top);
+        if (show.over) return this.showRest(show, turn);
+        if (!there) {
+          this.leaveShow();
+          return this.showRest(show, turn);
+        }
+      }
+      await this.loaded(SHOW_LOAD_MS);
+      if (reducedMotion()) await pause(SHOW_NEXT_MS); // (it appears all at once: with a moment to see it without)
+      let end = 0;
+      const gap = Math.min(SHOW_NEXT_MS, SHOW_SPREAD_MS / turn.length);
+      for (const [i, f] of turn.entries()) {
+        if (i) await pause(gap);
+        if (show.over) return this.showRest(show, turn.slice(i));
+        end = Math.max(end, performance.now() + this.showFill(show, f));
+      }
+      await pause(end + SHOW_HOLD_MS - performance.now());
+      if (show.over) return;
+    }
+    show.over = true;
+    this.show = null;
+    if (moved) this.goBack(show);
+  }
+
+  /** A loop of the show floods in: how long that takes. */
+  private showFill(show: Show, f: LiveFill) {
+    if (!f.waiting) return 0; // (put away: see stopShow)
+    show.onFill(f.ev, f.missed);
+    return this.flood(f);
+  }
+
+  /** The show has ended before these had their turn: they fill in where they are. */
+  private showRest(show: Show, fills: LiveFill[]) {
+    for (const f of fills) this.showFill(show, f);
+  }
+
+  /** From the show back to you, or to where the map was. */
+  private goBack({ back, home }: Show) {
+    if (!back) return;
+    const center = home() ?? back.center;
+    if (reducedMotion()) this.map.jumpTo({ center, zoom: back.zoom });
+    else this.fly(center, back.zoom, { duration: SHOW_BACK_MS });
+  }
+
+  /** The map goes somewhere else: the show ends there. */
+  private leaveShow() {
+    const show = this.show;
+    if (!show) return;
+    show.over = true;
+    this.show = null;
+    this.showRest(show, show.waiting);
+    show.waiting = [];
+  }
+
+  /** The game goes away in the middle of a show: what it hasn't shown yet can be shown again (they don't get their `onFill`). */
+  stopShow() {
+    const show = this.show;
+    if (!show) return;
+    show.over = true;
+    this.show = null;
+    for (const [id, f] of [...this.liveFills]) {
+      if (!f.waiting) continue;
+      f.waiting = false;
+      this.endFill(id);
+    }
+    this.newOverview();
+    const center = show.home() ?? show.back?.center;
+    if (show.back && center) this.map.jumpTo({ center, zoom: show.back.zoom });
+  }
+
+  /** Whether all of a box of pixels shows in the free part of the screen, big enough to see. */
+  private inView(box: CellBox, pad: Pad) {
+    if (this.map.getZoom() < 5) return false; // (on the globe, it may be round the back)
+    const { w, h } = this.screen();
+    const a = this.cellToScreen(box.x0, box.y0), b = this.cellToScreen(box.x1 + 1, box.y1 + 1);
+    if (Math.max(b.x - a.x, b.y - a.y) < 40) return false;
+    return a.x >= pad.left - 4 && a.y >= pad.top - 4 && b.x <= w - pad.right + 4 && b.y <= h - pad.bottom + 4;
+  }
+
+  /** Moves the map to show a box of pixels. False if it was stopped on the way (a finger on the map). */
+  private async showBox(box: CellBox, padding: Pad, maxZoom: number) {
+    const m = this.map;
+    const [w, n] = this.cellToLngLat(box.x0, box.y0);
+    const [e, s] = this.cellToLngLat(box.x1 + 1, box.y1 + 1);
+    const to = m.cameraForBounds([[w, s], [e, n]], { padding, maxZoom, bearing: 0 });
+    if (!to) return false;
+    if (reducedMotion()) m.jumpTo(to);
+    else {
+      // Out from where the map is, or over to it, if it's somewhere else.
+      const { lng, lat } = m.getCenter();
+      const near = lng > w - (e - w) && lng < e + (e - w) && lat > s - (n - s) && lat < n + (n - s);
+      if (near) m.easeTo({ ...to, duration: SHOW_ZOOM_MS, essential: true });
+      else m.flyTo({ ...to, duration: SHOW_FLY_MS, essential: true });
+      await new Promise((res) => m.once('moveend', res));
+    }
+    return Math.abs(m.getZoom() - (to.zoom ?? 0)) < 0.05;
+  }
+
+  /** Waits until what's in view has loaded, for so long (ms) at most. */
+  private async loaded(most: number) {
+    for (const until = performance.now() + most; performance.now() < until; ) {
+      await pause(60);
+      if (this.destroyed || (!this.loading.size && this.map.isSourceLoaded('overview'))) return;
+    }
   }
 
   /** The team holding a cell, if anyone has drawn it (and it is loaded). */
@@ -999,12 +1338,31 @@ export class CanvasMap {
 
   /** A chunk's pixels as GeoJSON: one rectangle per stretch of alike pixels, not one square each. */
   private chunkFeatures(key: string, teams: Uint8Array): GeoJSON.Feature[] {
-    const [cx, cy] = key.split(':').map(Number);
-    return chunkRects(teams).map(([x, y, w, h, code]) => ({
-      type: 'Feature',
-      properties: { t: teamOfCode(code) },
-      geometry: { type: 'Polygon', coordinates: [cellRing(cx * CHUNK_SIZE + x, cy * CHUNK_SIZE + y, this.level, w, h)] },
-    }));
+    return this.pixelFeatures(key, teams, this.level, (x, y) => this.shownAt(x, y));
+  }
+
+  /**
+   * The same for a chunk of any grid. The outer corners of what is drawn are round; `beside` says what a
+   * pixel of another chunk shows (undefined: not known, so it's taken to be drawn).
+   */
+  private pixelFeatures(key: string, teams: Uint8Array, level: number, beside: (x: number, y: number) => number | undefined): GeoJSON.Feature[] {
+    const [left, top] = key.split(':').map((c) => Number(c) * CHUNK_SIZE);
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < CHUNK_SIZE && y < CHUNK_SIZE ? teams[y * CHUNK_SIZE + x] : (beside(left + x, top + y) ?? 1));
+    return chunkRects(teams).map(([x, y, w, h, code]) => {
+      const round = outerCorners(x, y, w, h, at);
+      const ring = round.some(Boolean)
+        ? outline(left + x, top + y, w, h, round).map(([gx, gy]) => gridToLngLat(gx, gy, level))
+        : cellRing(left + x, top + y, level, w, h);
+      return { type: 'Feature', properties: { t: teamOfCode(code) }, geometry: { type: 'Polygon', coordinates: [ring] } };
+    });
+  }
+
+  /** The team code a pixel shows now (0: not drawn; undefined: not loaded). */
+  private shownAt(x: number, y: number): number | undefined {
+    const state = this.chunkFor(x, y);
+    if (!state || state.pending) return undefined;
+    const i = this.localIndex(x, y);
+    return state.held?.[i] ? state.held[i] - 1 : state.teams[i];
   }
 
   private queueRender() {
@@ -1046,36 +1404,67 @@ export class CanvasMap {
     this.parts.setData('grid', fc([{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }]));
   }
 
-  /**
-   * Highlights the trail you are drawing (null: none): its stretches, each the pixels it went through
-   * in order, as x, y, x, y…
-   */
-  setTrail(stretches: number[][] | null) {
-    this.trail = stretches;
-    if (!this.ready) return;
-    const lines: [number, number][][] = [];
-    for (const s of stretches ?? []) {
-      if (s.length < 4) continue; // a single pixel: you are standing on it
-      const line: [number, number][] = [];
-      for (let i = 0; i < s.length; i += 2) line.push(this.cellToLngLat(s[i] + 0.5, s[i + 1] + 0.5));
-      lines.push(line);
-    }
-    this.parts.setData('trail', fc(lines.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }] : []));
-  }
+  // ---------- you, and what you draw ----------
+  /** How your dot moves: gliding from one location to the next (see glide.ts). */
+  private glide = new Glide();
+  /** Where it was last drawn. */
+  private dot: Spot | null = null;
+  private running = 0;
 
-  /** Shows where you are (null: hidden). */
-  setMe(me: MePosition | null) {
+  /**
+   * Shows where you are (null: hidden). `glides`: your dot goes there at an even pace, and what you draw
+   * on the way shows as it gets there; otherwise it's there at once.
+   */
+  setMe(me: MePosition | null, glides = false) {
+    const was = this.me;
     this.me = me;
     if (!this.ready) return;
+    const now = performance.now();
+    const before = this.glide.target;
+    if (!me) {
+      this.glide.jump(null);
+      this.expected.clear();
+    } else if (!before || !was || was.lng !== me.lng || was.lat !== me.lat) {
+      const to = lngLatToGrid(me.lng, me.lat, this.level);
+      const jumps = !glides || !before || !was || document.hidden || reducedMotion() || haversine(was.lat, was.lng, me.lat, me.lng) > GLIDE_MOST_M;
+      if (jumps) this.glide.jump(to);
+      else {
+        this.glide.go(to, now);
+        if (me.drawing) this.expect(lngLatToGrid(was.lng, was.lat, this.level), to, now);
+      }
+    }
+    this.drawMe(this.glide.at(now));
+    this.run();
+  }
+
+  /**
+   * Where the phone says you are between the locations that count (small moves don't, or standing still
+   * would draw scribbles): your dot goes along. Nothing is drawn by it. Whether it moves.
+   */
+  wander(at: { lat: number; lng: number; accuracy: number }): boolean {
+    const to = this.glide.target;
+    if (!this.ready || !this.me || !to || at.accuracy > WANDER_ACCURACY || document.hidden || reducedMotion()) return false;
+    const { x, y } = lngLatToGrid(at.lng, at.lat, this.level);
+    if (Math.hypot(x - to.x, y - to.y) * cellSizeMeters(at.lat, this.level) < WANDER_LEAST_M) return false;
+    // (Halfway each time: they waver.)
+    this.glide.go({ x: (x + to.x) / 2, y: (y + to.y) / 2 }, performance.now());
+    this.run();
+    return true;
+  }
+
+  private drawMe(at: Spot | null) {
+    this.dot = at;
+    const me = this.me;
     const features: GeoJSON.Feature[] = [];
-    if (me) {
+    if (me && at) {
       const props = { t: me.team, drawing: me.drawing };
-      if (me.accuracy > 8) features.push({ type: 'Feature', properties: { ...props, k: 'accuracy' }, geometry: circle(me.lng, me.lat, me.accuracy) });
-      const cell = lngLatToCell(me.lng, me.lat, this.level);
-      features.push({ type: 'Feature', properties: { ...props, k: 'brush' }, geometry: { type: 'Polygon', coordinates: [cellRing(cell.x, cell.y, this.level)] } });
-      const at: GeoJSON.Point = { type: 'Point', coordinates: [me.lng, me.lat] };
-      if (me.heading !== null) features.push({ type: 'Feature', properties: { ...props, k: 'heading', heading: me.heading }, geometry: at });
-      features.push({ type: 'Feature', properties: { ...props, k: 'dot' }, geometry: at });
+      const [lng, lat] = this.cellToLngLat(at.x, at.y);
+      if (me.accuracy > 8) features.push({ type: 'Feature', properties: { ...props, k: 'accuracy' }, geometry: circle(lng, lat, me.accuracy) });
+      const cell = [Math.floor(at.x), Math.floor(at.y)] as const;
+      features.push({ type: 'Feature', properties: { ...props, k: 'brush' }, geometry: { type: 'Polygon', coordinates: [cellRing(...cell, this.level)] } });
+      const point: GeoJSON.Point = { type: 'Point', coordinates: [lng, lat] };
+      if (me.heading !== null) features.push({ type: 'Feature', properties: { ...props, k: 'heading', heading: me.heading }, geometry: point });
+      features.push({ type: 'Feature', properties: { ...props, k: 'dot' }, geometry: point });
     }
     this.parts.setData('me', fc(features));
   }
@@ -1085,25 +1474,284 @@ export class CanvasMap {
    * the map's own dot shows.
    */
   private clearDot(g: CanvasRenderingContext2D) {
-    const me = this.me;
-    if (!me) return;
-    const { x, y } = this.map.project([me.lng, me.lat]);
+    if (!this.me || !this.dot) return;
+    const { x, y } = this.cellToScreen(this.dot.x, this.dot.y);
     g.globalCompositeOperation = 'destination-out';
     g.beginPath();
-    g.arc(x, y, (me.drawing ? 13.5 : 11.5) + 1, 0, Math.PI * 2);
+    g.arc(x, y, (this.me.drawing ? 13.5 : 11.5) + 1, 0, Math.PI * 2);
     g.fill();
     g.globalCompositeOperation = 'source-over';
   }
 
+  /** Moves on what glides, frame by frame, until all of it has arrived. */
+  private run() {
+    if (!this.running && this.ready && !this.destroyed) this.running = requestAnimationFrame(this.step);
+  }
+  private step = () => {
+    this.running = 0;
+    if (this.destroyed) return;
+    const now = performance.now();
+    const at = this.glide.at(now);
+    const there = !this.glide.left(now);
+    // (No finer than the screen's own pixels, so a walk costs the phone little.)
+    const px = this.cellPx();
+    const least = 1 / Math.min(3, window.devicePixelRatio || 1) / px;
+    const off = at && this.dot ? Math.hypot(at.x - this.dot.x, at.y - this.dot.y) : 0;
+    if (off >= least || (there && off)) this.drawMe(at);
+    const busy = [this.slide(at, there, least, now), this.grow(now), this.moveTip(now)];
+    if (!there || busy.some(Boolean)) this.run();
+  };
+
+  /** How big a pixel of the map is on screen (CSS pixels). */
+  private cellPx() {
+    return 512 * 2 ** (this.map.getZoom() - this.level);
+  }
+
+  // ---- the map following you ----
+  /** Following you: how far its middle still is from your dot, as of when (null: it isn't). */
+  private camera: { off: Spot; last: number } | null = null;
+  /** The map is being moved along with you, just now. */
+  private sliding = false;
+  /** Fingers are on the map. */
+  private touched = false;
+  /** Lets go of what it listens to on the page, with the map. */
+  private gone = new AbortController();
   /** On the way to you (see flyTo), with where you've gone on to meanwhile (`next`). */
   private flight: { next: [number, number] | null } | null = null;
 
   /** Keeps you in the middle of the map (while drawing), without changing the zoom. */
   follow(lng: number, lat: number) {
-    if (!this.ready) return;
+    if (!this.ready || this.show) return; // (it comes back to you after: see showLoops)
     // (A flight isn't cut short, which would leave the map halfway: it goes on to you after landing.)
-    if (this.flight) this.flight.next = [lng, lat];
-    else this.map.easeTo({ center: [lng, lat], duration: 600 });
+    if (this.flight) return void (this.flight.next = [lng, lat]);
+    const now = performance.now();
+    const off = this.cameraOff(this.glide.at(now) ?? lngLatToGrid(lng, lat, this.level));
+    const { w, h } = this.screen();
+    if (reducedMotion() || Math.hypot(off.x, off.y) * this.cellPx() > 1.5 * Math.max(w, h)) {
+      this.camera = null;
+      this.map.easeTo({ center: [lng, lat], duration: 600 });
+      return;
+    }
+    this.camera = { off, last: now };
+    this.run();
+  }
+
+  /** How far the middle of the map is from a place on the grid. */
+  private cameraOff(at: Spot): Spot {
+    const c = this.map.getCenter();
+    const { x, y } = lngLatToGrid(c.lng, c.lat, this.level);
+    return { x: x - at.x, y: y - at.y };
+  }
+
+  /** Moves the map along with your dot (if it follows you): whether there's more to come. */
+  private slide(at: Spot | null, there: boolean, least: number, now: number): boolean {
+    const camera = this.camera;
+    if (!camera || !at) return false;
+    if (this.flight || this.show) {
+      this.camera = null;
+      return false;
+    }
+    // (Not against your fingers, as you zoom, nor something else that moves the map: on from there after.)
+    if (this.touched || this.map.isMoving()) {
+      camera.off = this.cameraOff(at);
+      camera.last = now;
+      return true;
+    }
+    const left = Math.exp(-(now - camera.last) / 150);
+    camera.off = { x: camera.off.x * left, y: camera.off.y * left };
+    camera.last = now;
+    const done = there && Math.hypot(camera.off.x, camera.off.y) < least;
+    const to = done ? at : { x: at.x + camera.off.x, y: at.y + camera.off.y };
+    const from = this.cameraOff(to);
+    if (done || Math.hypot(from.x, from.y) >= least) {
+      this.sliding = true;
+      this.map.jumpTo({ center: this.cellToLngLat(to.x, to.y) });
+      this.sliding = false;
+    }
+    if (done) this.camera = null;
+    if (done || now - this.viewAt > 700) this.viewChanged();
+    return !done;
+  }
+
+  // ---- the pixels you draw ----
+  /** Those your dot goes through on its way to your last location, by when it gets there. */
+  private expected = new Map<string, Pick<FreshPixel, 'due' | 'dx' | 'dy'>>();
+  private fresh: FreshPixel[] = [];
+
+  private expect(from: Spot, to: Spot, now: number) {
+    for (const [key, e] of this.expected) if (e.due < now - 8000) this.expected.delete(key);
+    const whole = (s: Spot): Cell => ({ x: Math.floor(s.x), y: Math.floor(s.y) });
+    const cells = lineCells(whole(from), whole(to));
+    const due = this.glide.reaches(from, cells, now);
+    cells.forEach((c, i) => {
+      const before = cells[i - 1] ?? c;
+      this.expected.set(chunkKey(c.x, c.y), { due: now + due[i], dx: c.x - before.x, dy: c.y - before.y });
+    });
+  }
+
+  /** The pixels expected in a chunk (before its news is written in), with what they show so far. */
+  private expectedIn(cx: number, cy: number, state: ChunkState) {
+    if (!this.me || !this.expected.size || state.pending || document.hidden) return [];
+    const code = TEAM_CODE[this.me.team];
+    const out: { key: string; pixel: FreshPixel; old: number }[] = [];
+    for (const [key, e] of this.expected) {
+      const [x, y] = key.split(':').map(Number);
+      if (Math.floor(x / CHUNK_SIZE) !== cx || Math.floor(y / CHUNK_SIZE) !== cy) continue;
+      const i = this.localIndex(x, y);
+      if (state.teams[i] !== code && !state.held?.[i]) out.push({ key, old: state.teams[i], pixel: { x, y, code, ...e, start: null, over: false } });
+    }
+    return out;
+  }
+
+  /** You drew it: it keeps its old look until your dot is there, and grows in then. */
+  private holdFresh(state: ChunkState, { key, pixel, old }: { key: string; pixel: FreshPixel; old: number }) {
+    const i = this.localIndex(pixel.x, pixel.y);
+    if (state.teams[i] !== pixel.code) return;
+    this.expected.delete(key);
+    (state.held ??= new Uint8Array(CHUNK_PIXELS))[i] = old + 1;
+    state.heldCount = (state.heldCount ?? 0) + 1;
+    this.fresh.push(pixel);
+    this.run();
+  }
+
+  /** Grows them in: whether there's more to come. */
+  private grow(now: number): boolean {
+    let changed = false;
+    for (const f of this.fresh) {
+      if (f.over || f.due > now) continue;
+      changed = true;
+      f.start ??= now;
+      if (now - f.start < GROW_MS) continue;
+      // Grown: from here on the map has it, with its other pixels.
+      f.over = true;
+      const state = this.chunkFor(f.x, f.y);
+      const i = this.localIndex(f.x, f.y);
+      if (state?.held?.[i]) {
+        state.held[i] = 0;
+        if (!--state.heldCount!) state.held = null;
+        this.redraw(Math.floor(f.x / CHUNK_SIZE), Math.floor(f.y / CHUNK_SIZE));
+      }
+      this.afterDrawn('pixels', () => {
+        this.fresh = this.fresh.filter((o) => o !== f);
+        this.drawFresh(performance.now());
+      });
+    }
+    if (changed) this.drawFresh(now);
+    return this.fresh.some((f) => !f.over);
+  }
+
+  private drawFresh(now: number) {
+    const started = this.fresh.filter((f) => f.start !== null);
+    const there = new Map(started.map((f) => [chunkKey(f.x, f.y), f.code]));
+    const at = (x: number, y: number) => there.get(chunkKey(x, y)) ?? this.shownAt(x, y) ?? 1;
+    this.parts.setData(
+      'fresh',
+      fc(
+        started.map((f) => {
+          const ring = growing(f, f.dx, f.dy, settleIn((now - f.start!) / GROW_MS), outerCorners(f.x, f.y, 1, 1, at));
+          return { type: 'Feature', properties: { t: teamOfCode(f.code) }, geometry: { type: 'Polygon', coordinates: [ring.map(([x, y]) => this.cellToLngLat(x, y))] } };
+        }),
+      ),
+    );
+  }
+
+  /** Your dot is still on its way to pixels you have drawn. */
+  private drawing() {
+    const now = performance.now();
+    return this.fresh.some((f) => !f.over) || [...this.expected.values()].some((e) => e.due > now);
+  }
+  private async drawn() {
+    for (const until = performance.now() + 2000; this.drawing() && performance.now() < until && !document.hidden; ) await pause(40);
+  }
+
+  // ---- your trail ----
+  /** The stretch of it you are on, and how much of that shows (in pixels from its first; it grows on with you). */
+  private tip: { line: number[]; at: number; last: number } | null = null;
+  /** A loop has closed, or drawing has begun afresh: it starts again once your dot is there. */
+  private trailEnds = false;
+
+  /**
+   * Highlights the trail you are drawing (null: none): its stretches, each the pixels it went through
+   * in order, as x, y, x, y…
+   */
+  setTrail(stretches: number[][] | null) {
+    this.trail = stretches;
+    if (!this.ready) return;
+    const line = stretches?.[stretches.length - 1];
+    const { tip } = this;
+    if (line && tip && line.length > 2 && line.length >= tip.line.length && line[0] === tip.line[0] && line[1] === tip.line[1]) {
+      if (!this.trailEnds) tip.line = line;
+      return this.run();
+    }
+    if (line?.length === 2 && tip && tip.line.length > 2 && this.drawing()) {
+      this.trailEnds = true;
+      return this.run();
+    }
+    this.restartTip();
+  }
+
+  /** All of the trail shows, as it is. */
+  private restartTip() {
+    const line = this.trail?.[this.trail.length - 1];
+    this.trailEnds = false;
+    this.tip = line ? { line, at: line.length / 2 - 1, last: performance.now() } : null;
+    this.drawTrail();
+    this.drawTip();
+  }
+
+  /** The end of the trail moves on, as far as your dot has got: whether there's more to come. */
+  private moveTip(now: number): boolean {
+    const { tip } = this;
+    if (!tip) return false;
+    if (this.trailEnds) {
+      if (this.drawing()) return true;
+      this.restartTip();
+      return false;
+    }
+    const waiting = (i: number) => {
+      const [x, y] = [tip.line[2 * i], tip.line[2 * i + 1]];
+      return (this.expected.get(chunkKey(x, y))?.due ?? 0) > now || this.fresh.some((f) => f.start === null && f.x === x && f.y === y);
+    };
+    const end = tip.line.length / 2 - 1;
+    let to = end;
+    while (to > tip.at && waiting(to)) to--;
+    const was = Math.floor(tip.at);
+    const at = to - (to - tip.at) * Math.exp(-(now - tip.last) / 90);
+    tip.last = now;
+    if (to > tip.at) {
+      tip.at = to - at < 0.02 ? to : at;
+      if (Math.floor(tip.at) !== was) this.drawTrail();
+      this.drawTip();
+    }
+    return tip.at < end;
+  }
+
+  private drawTrail() {
+    const stretches = this.trail ?? [];
+    const lines: [number, number][][] = [];
+    stretches.forEach((s, k) => {
+      const most = k === stretches.length - 1 && this.tip ? 2 * Math.floor(this.tip.at) + 2 : s.length;
+      if (most < 4) return; // a single pixel: you are standing on it
+      const line: [number, number][] = [];
+      for (let i = 0; i < Math.min(s.length, most); i += 2) line.push(this.cellToLngLat(s[i] + 0.5, s[i + 1] + 0.5));
+      lines.push(line);
+    });
+    this.parts.setData('trail', fc(lines.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }] : []));
+  }
+
+  /** The last bit of it: over the end of the rest, as the two aren't drawn at the same moment. */
+  private drawTip() {
+    const { line, at } = this.tip ?? { line: [], at: 0 };
+    const whole = Math.floor(at);
+    const points: Spot[] = [];
+    for (let i = Math.max(0, whole - 1); i <= whole && 2 * i < line.length; i++) points.push({ x: line[2 * i], y: line[2 * i + 1] });
+    const next = 2 * (whole + 1);
+    if (at > whole && next < line.length) {
+      const [x, y] = [line[next - 2], line[next - 1]];
+      points.push({ x: x + (line[next] - x) * (at - whole), y: y + (line[next + 1] - y) * (at - whole) });
+    }
+    const coordinates = points.map((p) => this.cellToLngLat(p.x + 0.5, p.y + 0.5));
+    this.parts.setData('tip', fc(points.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] : []));
   }
 
   private pendingFly: [number, number, number] | null = null;
@@ -1118,9 +1766,13 @@ export class CanvasMap {
       this.pendingFly = [lng, lat, zoom]; // performed once the map has loaded
       return;
     }
+    this.leaveShow();
+    this.fly([lng, lat], Math.max(zoom, Math.min(this.map.getZoom(), this.level - 1.5)), { speed: 1.6 });
+  }
+
+  private fly([lng, lat]: [number, number], target: number, how: { speed: number } | { duration: number }) {
     const from = this.map.getZoom();
-    const target = Math.max(zoom, Math.min(from, this.level - 1.5));
-    this.map.flyTo({ center: [lng, lat], zoom: target, speed: 1.6, essential: true });
+    this.map.flyTo({ center: [lng, lat], zoom: target, ...how, essential: true });
     // (Only now: a movement this one cut short has ended by here, so what ends next is this flight.)
     if (target - from > 1.5) this.prepareFlyIn(lngLatToCell(lng, lat, this.level));
     const flight: NonNullable<CanvasMap['flight']> = { next: null };
@@ -1158,12 +1810,14 @@ export class CanvasMap {
     this.flyChunks = keys;
     this.setVisible(keys);
     this.parts.setZooms('pixels', FLY_PIXELS_MIN_ZOOM, 24);
-    this.parts.setPaint('overview', 'raster-opacity', 0);
+    this.flyingIn = true;
+    this.tuneOverview();
     let shown = false;
     const show = () => {
       if (shown || this.destroyed || id !== this.flyIns) return; // (the next one shows it, once that has landed)
       shown = true;
-      this.parts.setPaint('overview', 'raster-opacity', 1);
+      this.flyingIn = false;
+      this.tuneOverview();
     };
     m.once('moveend', () => {
       if (this.destroyed) return;
@@ -1206,6 +1860,7 @@ export class CanvasMap {
    */
   fitArea([w, s, e, n]: [number, number, number, number], maxZoom: number) {
     if (!this.ready) return;
+    this.leaveShow();
     this.map.fitBounds([[w, s], [e, n]], { padding: this.panelPadding(), absolutePadding: true, maxZoom, duration: 900 });
   }
 
@@ -1218,6 +1873,7 @@ export class CanvasMap {
    */
   fitWorld(toward: [number, number] | null) {
     if (!this.ready) return;
+    this.leaveShow();
     this.beforeWorld ??= { center: this.map.getCenter().toArray(), zoom: this.map.getZoom(), padding: this.padding() };
     const [lng, lat] = toward ?? this.map.getCenter().toArray();
     const padding = this.panelPadding();
@@ -1306,12 +1962,29 @@ export class CanvasMap {
     this.worldTint = team;
   }
 
-  /** Cell rectangle currently on screen (for time-lapse requests). */
-  visibleCells() {
+  /** Cell rectangle currently on screen. */
+  private visibleCells() {
     const b = this.map.getBounds();
     const nw = lngLatToCell(b.getWest(), b.getNorth(), this.level);
     const se = lngLatToCell(b.getEast(), b.getSouth(), this.level);
-    return { x0: nw.x, y0: nw.y, x1: se.x, y1: se.y };
+    const max = 2 ** this.level - 1;
+    // A globe turned to show the antimeridian: all the way round.
+    const lngs = b.getEast() - b.getWest();
+    if (lngs >= 360 || lngs < 0 || b.getWest() < -180 || b.getEast() > 180) [nw.x, se.x] = [0, max];
+    const clamp = (v: number) => Math.max(0, Math.min(max, v));
+    return { x0: clamp(nw.x), y0: clamp(nw.y), x1: clamp(se.x), y1: clamp(se.y) };
+  }
+
+  /**
+   * What a time-lapse of the map as it is now has to show: the pixels in view, and how many of them a
+   * side its squares are to be (a power of two), so that they can be seen: about 2 screen pixels, and
+   * up to twice that far out, where a town is only a few of them.
+   */
+  replayView() {
+    const zoom = this.map.getZoom();
+    const px = Math.max(1.5, Math.min(4.5, 1.5 + (11 - zoom) / 2));
+    const step = 2 ** Math.max(0, Math.ceil(Math.log2((px * 2 ** this.level) / (512 * 2 ** zoom))));
+    return { area: this.visibleCells(), step };
   }
 
   centerCell(): Cell {
@@ -1332,23 +2005,33 @@ export class CanvasMap {
   /** Fills whose pixels the replay layer has drawn, with the time-lapse's clock then. */
   private replayDrawn = new Map<ReplayFill, number>();
 
-  startReplay(plan: ReplayPlan) {
+  /** The grid the time-lapse's squares are on: the map's, or one of bigger squares for a map zoomed out. */
+  private replayLevel = 0;
+
+  /** Shows a time-lapse, in squares of `step` pixels a side, from `ms` into it. */
+  startReplay(plan: ReplayPlan, step = 1, ms = 0) {
     if (!this.ready) return;
+    this.leaveShow();
     for (const id of [...this.liveFills.keys()]) this.endFill(id);
     this.fx?.clear();
+    clearTimeout(this.replayTimer);
+    this.replayTimer = 0;
     this.replayPlan = plan;
+    this.replayLevel = this.level - Math.log2(step);
     this.replayChunks.clear();
     this.replayRegions.clear();
     for (const f of plan.fills) {
-      this.replayRegions.set(f, { spans: f.spans.flat(), step: 1, origin: f.origin, color: this.fillHex(f) });
+      this.replayRegions.set(f, { spans: f.spans.flat(), step: 1, origin: f.origin, color: this.fillHex(f), level: this.replayLevel });
     }
     this.replayShown = 0;
-    this.replayClock = 0;
+    this.replayClock = ms;
     this.replayDrawn.clear();
-    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.parts.setLayout(id, 'visibility', 'none');
+    // (What had flooded in by then already has.)
+    for (const f of plan.fills) if (f.at + f.ms <= ms) this.replayDrawn.set(f, 0);
+    for (const id of LIVE_LAYERS) this.parts.setLayout(id, 'visibility', 'none');
     this.parts.setLayout('replay', 'visibility', 'visible');
     this.showMarks();
-    this.drawReplay(0);
+    this.drawReplay(plan.countAt(ms));
   }
 
   /** The color a fill floods in with. */
@@ -1412,7 +2095,14 @@ export class CanvasMap {
     }
     for (let i = this.replayShown; i < count; i++) {
       const [x, y, color] = edits[i];
-      const key = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE));
+      const [cx, cy] = [Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE)];
+      const key = chunkKey(cx, cy);
+      // (At the edge of a chunk, corners in the next one may change too: see pixelFeatures.)
+      const [dx, dy] = [x, y].map((v) => (v % CHUNK_SIZE === 0 ? -1 : v % CHUNK_SIZE === CHUNK_SIZE - 1 ? 1 : 0));
+      for (const beside of dx || dy ? [[dx, 0], [0, dy], [dx, dy]] : []) {
+        const next = this.replayChunks.get(chunkKey(cx + beside[0], cy + beside[1]));
+        if (next) next.features = null;
+      }
       let chunk = this.replayChunks.get(key);
       if (!chunk) this.replayChunks.set(key, (chunk = { codes: new Uint8Array(CHUNK_PIXELS), features: null }));
       const team = teamOfColor(color);
@@ -1421,16 +2111,10 @@ export class CanvasMap {
     }
     this.replayShown = count;
     this.replayDrawnAt = performance.now();
+    const at = (x: number, y: number) => this.replayChunks.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE)))?.codes[this.localIndex(x, y)] ?? 0;
     const features: GeoJSON.Feature[] = [];
     for (const [key, chunk] of this.replayChunks) {
-      if (!chunk.features) {
-        const [cx, cy] = key.split(':').map(Number);
-        chunk.features = chunkRects(chunk.codes).map(([x, y, w, h, code]) => ({
-          type: 'Feature',
-          properties: { t: teamOfCode(code) },
-          geometry: { type: 'Polygon', coordinates: [cellRing(cx * CHUNK_SIZE + x, cy * CHUNK_SIZE + y, this.level, w, h)] },
-        }));
-      }
+      chunk.features ??= this.pixelFeatures(key, chunk.codes, this.replayLevel, at);
       for (const f of chunk.features) features.push(f);
     }
     this.parts.setData('replay', fc(features));
@@ -1451,7 +2135,7 @@ export class CanvasMap {
     clearTimeout(this.replayTimer);
     this.replayTimer = 0;
     this.fx?.clear();
-    for (const id of ['pixels', 'overview', 'heat', 'trail', 'trail-edge']) this.parts.setLayout(id, 'visibility', 'visible');
+    for (const id of LIVE_LAYERS) this.parts.setLayout(id, 'visibility', 'visible');
     this.parts.setLayout('replay', 'visibility', 'none');
     this.parts.setData('replay', fc());
     this.replayPlan = null;
@@ -1503,6 +2187,9 @@ export class CanvasMap {
 
   destroy() {
     this.destroyed = true;
+    this.gone.abort();
+    cancelAnimationFrame(this.running);
+    if (this.show) this.show.over = true;
     for (const f of this.liveFills.values()) clearTimeout(f.timer);
     this.fx?.destroy();
     for (const c of this.loading.values()) c.abort();

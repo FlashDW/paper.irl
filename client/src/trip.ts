@@ -108,6 +108,8 @@ export interface SavedTrip {
   last: Fix | null;
   /** The trail since the last loop closed (see extendTrail). */
   trail: number[][];
+  /** The last loop shown filling in (see useLoops.ts): later ones are still to be shown. */
+  loop?: number;
 }
 
 /** Whether a saved trip is this player's. */
@@ -298,7 +300,8 @@ export function parseTrip(raw: string | null, now: number): SavedTrip | null {
     // (Trips saved before the trail highlight have none.)
     const trail = Array.isArray(t.trail) && t.trail.every((s) => Array.isArray(s) && s.length % 2 === 0 && s.every(isNum)) ? t.trail : [];
     const key = typeof t.key === 'string' && { key: t.key };
-    return { user: t.user, ...key, at: t.at, trip: t.trip, walk: { painted: w.painted, meters: w.meters, loops: w.loops }, held: t.held, last: t.last, trail };
+    const loop = isNum(t.loop) && { loop: t.loop };
+    return { user: t.user, ...key, at: t.at, trip: t.trip, walk: { painted: w.painted, meters: w.meters, loops: w.loops }, held: t.held, last: t.last, trail, ...loop };
   } catch {
     return null;
   }
