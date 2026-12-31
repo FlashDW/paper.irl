@@ -4,7 +4,8 @@
 
 A real-world territory game for the iPhone. The whole planet is one map of pixels (each about 13 m across), and
 four teams, **Red**, **Blue**, **Green** and **Yellow**, race to color it. Each new player joins the
-team with the fewest players (a random one of those, if several tie), so the teams stay even.
+team with the fewest players (a random one of those, if several tie), so the teams stay even. (Someone a
+friend invited picks: that friend's team, or a different one. See **Friends**.)
 
 **Drawing.** Press **Start drawing** and get moving, at any speed: on foot, by bike, or as a passenger
 in a car, bus or train. Your trail, 1 pixel wide, turns your team's color, pixels other teams drew
@@ -102,9 +103,10 @@ says who wants them on which team, and leads to the App Store. Its button there 
 app's first screen, **Invited by a friend?** pastes it (iOS asks first), and your username is filled in. With
 the app already installed, the link opens it, with your username filled in as well. (Both from version 1.5;
 older ones take the username typed in, or the link pasted.) It can still be done in their profile as long as
-they haven't drawn. They join
-your team, whatever its size, and once they've drawn 100 pixels you both get 100 XP. Your profile lists
-the friends who joined; nobody else sees that.
+they haven't drawn. Then they pick (`client/src/TeamChoice.tsx`): your team, whatever its size, or a different one,
+which is the smallest of the other three (or the one they're on, if they have started already). Older versions
+don't ask, and put them on your team. Either way, once they've drawn 100 pixels you both get 100 XP. Your
+profile lists the friends who joined; nobody else sees that.
 
 **Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
 loops, and your place in the neighborhood you ended in ("You're #2 in your neighborhood"; where none is

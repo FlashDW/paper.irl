@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { inviterIn } from '../../shared/links';
-import type { AuthResult, LoginProvider, ServerConfig } from '../../shared/protocol';
-import { api, type ServerError, type SignInProof } from './api';
+import type { AuthResult, Friend, LoginProvider, ServerConfig } from '../../shared/protocol';
+import { api, type Invited, type ServerError, type SignInProof } from './api';
 import { IconClose, Logo } from './icons';
 import { pasteInvitation } from './invitation';
 import { pageLink, t } from './lang';
 import { rich } from './rich';
 import { ProviderButtons } from './SignInButtons';
+import { TeamChoice } from './TeamChoice';
 import { isApp, SERVER } from './native';
 
 type View = 'create' | 'login' | 'forgot' | 'sent' | 'pick';
@@ -49,8 +50,12 @@ export function Onboarding({
   const [login, setLogin] = useState('');
   /** Who invited them (null until they say someone did). */
   const [friend, setFriend] = useState(invitedBy);
+  /** Who that is, once the rest is filled in: then they pick a team, which makes the account. */
+  const [found, setFound] = useState<Friend | null>(null);
   useEffect(() => {
-    if (invitedBy) setFriend(invitedBy);
+    if (!invitedBy) return;
+    setFriend(invitedBy);
+    setFound(null);
   }, [invitedBy]);
   const [error, setError] = useState('');
   const [taken, setTaken] = useState(false);
@@ -83,24 +88,21 @@ export function Onboarding({
     }
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** Makes the account. (If something is wrong with it, they are back at the form, which says what.) */
+  const create = (invited?: Invited) => {
     if (view === 'create') {
       run(
-        async () => onDone(await api.register(name.trim(), password, { email: email.trim() || undefined, friend: friend?.trim() || undefined }), true),
-        (err) => setTaken(err.status === 409 && err.field !== 'email'),
-      );
-    } else if (view === 'login') {
-      run(async () => onDone(await api.login(name.trim(), password, from), false));
-    } else if (view === 'forgot') {
-      run(async () => {
-        await api.forgotPassword(login.trim());
-        go('sent');
-      });
-    } else if (view === 'pick' && newcomer) {
-      run(
-        async () => onDone(await api.finishSignIn(newcomer.ticket, name.trim(), friend?.trim() || undefined), true),
+        async () => onDone(await api.register(name.trim(), password, email.trim() || undefined, invited), true),
         (err) => {
+          setFound(null);
+          setTaken(err.status === 409 && err.field !== 'email');
+        },
+      );
+    } else if (newcomer) {
+      run(
+        async () => onDone(await api.finishSignIn(newcomer.ticket, name.trim(), invited), true),
+        (err) => {
+          setFound(null);
           // The ticket lasts 15 minutes: after that, start again from the provider's button.
           if (err.expired) {
             setNewcomer(null);
@@ -108,6 +110,21 @@ export function Onboarding({
           }
         },
       );
+    }
+  };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (view === 'create' || view === 'pick') {
+      const inviter = friend?.trim();
+      if (inviter) run(async () => setFound(await api.inviter(inviter)));
+      else create();
+    } else if (view === 'login') {
+      run(async () => onDone(await api.login(name.trim(), password, from), false));
+    } else if (view === 'forgot') {
+      run(async () => {
+        await api.forgotPassword(login.trim());
+        go('sent');
+      });
     }
   };
 
@@ -137,6 +154,24 @@ export function Onboarding({
             ? name.trim().length >= 3
             : false;
 
+  if (found) {
+    return (
+      <div className="modal-backdrop">
+        <div className="modal" role="dialog" aria-labelledby="which-team">
+          <button className="icon-btn ghost modal-close" onClick={onClose} aria-label={t('Close')}>
+            <IconClose />
+          </button>
+          <h2 id="which-team" className="modal-title">
+            {t('Which team do you want?')}
+          </h2>
+          <TeamChoice friend={found} busy={busy} onPick={(apart) => create({ friend: found.username, apart })} />
+          <button className="link" onClick={() => setFound(null)}>
+            {t('Back')}
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="modal-backdrop">
       <form className="modal" onSubmit={submit} aria-label={label}>
@@ -299,7 +334,7 @@ export function Onboarding({
                 spellCheck={false}
               />
               <span className="field-note">
-                {t('You’ll join their team. Once you’ve drawn {n} pixels, you both get {xp} XP.', { n: INVITE_PIXELS, xp: FRIEND_XP })}
+                {t('Next, you pick their team or a different one. Once you’ve drawn {n} pixels, you both get {xp} XP.', { n: INVITE_PIXELS, xp: FRIEND_XP })}
               </span>
             </label>
           ))}

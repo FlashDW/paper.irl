@@ -50,7 +50,8 @@ en que tu racha esté por terminar.</p>
 <p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Esa persona
 descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu
 nombre de usuario aparece solo (puede que su iPhone pregunte si la app puede pegar: es tu invitación), y si ya
-tiene la app, tu enlace la abre. Si no, escribe tu nombre de usuario. Entra en tu equipo, y cuando haya
+tiene la app, tu enlace la abre. Si no, escribe tu nombre de usuario. Desde la versión 1.6, después elige tu
+equipo u otro (el más pequeño de los otros tres); antes, entra en tu equipo. En los dos casos, cuando haya
 dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
 perfil mientras no empiece a dibujar.</p>
 
