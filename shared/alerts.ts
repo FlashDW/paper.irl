@@ -3,11 +3,12 @@ import type { Translate } from './i18n.js';
 import { TEAMS, TEAM_NAMES, type Team } from './protocol.js';
 
 /**
- * What a player can get alerts about, each turned on by itself: another team taking their land, and
- * their streak about to end. And for whoever looks after the game: someone making an account.
+ * What a player can get alerts about, each turned on by itself: another team taking their land,
+ * their streak about to end, and friend requests. And for whoever looks after the game: someone making
+ * an account.
  */
-export type AlertKind = 'land' | 'streak' | 'joined';
-export const ALERT_KINDS: AlertKind[] = ['land', 'streak', 'joined'];
+export type AlertKind = 'land' | 'streak' | 'friend' | 'joined';
+export const ALERT_KINDS: AlertKind[] = ['land', 'streak', 'friend', 'joined'];
 /** Only whoever looks after the game gets these, and sees their switch. */
 export const OWNER_ALERTS: AlertKind[] = ['joined'];
 
@@ -37,6 +38,16 @@ export const listText = (words: string[], t: Translate<SharedKey>): string =>
 export const streakEndText = (days: number, t: Translate<SharedKey>) => ({
   title: t('Your {days}-day streak ends at midnight', { days }),
   body: t('Draw something today to make it {days} days.', { days: days + 1 }),
+});
+
+/** Someone asks a player to be friends, or has said yes to them. */
+export const friendAskText = (username: string, t: Translate<SharedKey>) => ({
+  title: t('{name} wants to be your friend', { name: username }),
+  body: t('Tap to answer.'),
+});
+export const friendYesText = (username: string, t: Translate<SharedKey>) => ({
+  title: t('{name} accepted your friend request', { name: username }),
+  body: t('See who’s ahead on your friends leaderboard.'),
 });
 
 /** This many new players are named in one alert: with more, the rest are only counted. */

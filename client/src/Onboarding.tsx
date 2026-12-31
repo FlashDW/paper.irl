@@ -284,8 +284,8 @@ export function Onboarding({
             </p>
             <p className="small muted">
               {signIn.google || signIn.apple
-                ? t('No email on your account? Add one in your profile on a device where you’re still logged in, or sign in with Google or Apple if you connected them.')
-                : t('No email on your account? Add one in your profile on a device where you’re still logged in.')}
+                ? t('No email on your account? Add one in your profile’s settings on a device where you’re still logged in, or sign in with Google or Apple if you connected them.')
+                : t('No email on your account? Add one in your profile’s settings on a device where you’re still logged in.')}
             </p>
           </>
         )}

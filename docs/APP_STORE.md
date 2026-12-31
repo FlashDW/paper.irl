@@ -209,7 +209,7 @@ doesn't take it, the app has no Apple button, and the deploy's log says what to 
 
 Then **upload again** (step 7, same version) and update the app in TestFlight. Check: making an
 account with each button, logging out and in again, connecting one to an account you already have
-(profile → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
+(profile → the gear → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
 from your iPhone's **Settings → your name → Sign in with Apple**.
 
 ## 8c. Alerts when land is taken
@@ -234,7 +234,7 @@ stops at the first step below if that one is missing.
 | `APNS_PRIVATE_KEY` | everything in this key's `.p8` file (open with Notepad)    |
 
 The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
-version (step 7), update the app in TestFlight, and try it: profile → **Notifications** → turn a switch
+version (step 7), update the app in TestFlight, and try it: profile → the gear → **Notifications** → turn a switch
 on → **Send a test notification** (only you see that one), then lock your phone. It comes about 5
 seconds later.
 
@@ -324,7 +324,7 @@ these but the promotional text can only be changed together with a new version.
 
   WHAT'S IN THE GAME
   • One live map, shared by everyone in the world
-  • Leaderboards for your neighborhood, city, country, and the world
+  • Leaderboards for your neighborhood, city, country, the world, and your friends
   • Streaks for drawing day after day
   • Invite friends to play with you or against you: you both earn XP
   • Pictures of your drawings to share
@@ -374,6 +374,8 @@ for tracking**:
   sign-in and password reset). Before the first email with news goes out to players (*Emailing all
   players* in the README), tick **Developer's Advertising or Marketing** for it as well: Apple counts
   emails you send to your players there. You can change these answers at any time, without a new version.
+- Contacts → **Contacts**, from version 1.6 (who a player's friends in the game are: Apple counts a "social
+  graph" as contacts. The app never looks at the iPhone's own contacts.)
 - Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
@@ -428,8 +430,9 @@ tracking**.
   Deleting an account made with Apple also revokes its Sign in with Apple token.
 
   Players can report or block another player from their profile (tap a name on the leaderboard).
-  The account owner reviews reports daily and can rename or remove players. Account deletion is at
-  the bottom of the player's own profile.
+  The account owner reviews reports daily and can rename or remove players. Account deletion is in
+  the settings: the button at the top right opens the profile, and the gear there opens Settings, with
+  "Delete account..." near the bottom.
   ```
 
   For an update, put what is new on top (Apple's rule 2.3.1). For 1.2:
@@ -481,14 +484,26 @@ tracking**.
 
   ```
   New in 1.6:
+  - Settings have a screen of their own: tap the button at the top right (your initial and pixel count) to open your profile, then the gear. Notifications, color-blind mode, the language, the ways to log in, logging out, "Delete account..." and the links to the privacy policy, terms and help moved there from the profile.
+  - Friends: on another player's profile (tap a name on the leaderboard), "Add friend" sends a request, which that player can accept or decline. "Friends" in the profile has the requests, the friends and a box to ask by username, and the leaderboard has a Friends tab. Players can't write to each other. Blocking a player also ends a friendship and keeps their requests away.
+  - A notification tells of a friend request. It only comes with notifications allowed, and has a switch in Settings.
+  - The app doesn't ask for the iPhone's contacts. App Privacy now lists Contacts because of the friends list in the game.
   - While the player draws, a Live Activity shows it on the lock screen and in the Dynamic Island: their team, the time, and the pixels, distance and loops so far. It starts with "Start drawing" and ends with "Stop". It shows no places, and doesn't use push notifications.
+  - When a loop fills in, the map zooms out to show all of it, then goes back to the player. Loops closed while the phone was locked are shown when the player comes back.
+  - A player who was invited picks a team: their friend's, or a different one.
   - The app uses location exactly as before.
   ```
 
 - **What's New in This Version** (players see it; for 1.6):
 
   ```
+  • Friends: send requests, and see who's ahead on your own friends leaderboard.
   • See your drawing on the lock screen: the time, your pixels, the distance and your loops, live while you move.
+  • Close a loop, and the map zooms out to show all of it filling in. Loops you missed play when you come back.
+  • Drawing is smoother: the map and your trail glide along with you.
+  • Invited by a friend? Join their team, or play against them.
+  • The time-lapse works at any zoom, up to the whole globe.
+  • Settings have a screen of their own.
   ```
 
   For 1.5:
@@ -538,7 +553,7 @@ while a new version is being prepared, and goes out with it:
 
   QUÉ TRAE EL JUEGO
   • Un solo mapa en vivo, el mismo para todo el mundo
-  • Clasificaciones de tu barrio, tu ciudad, tu país y el mundo
+  • Clasificaciones de tu barrio, tu ciudad, tu país, el mundo y tus amigos
   • Rachas por dibujar día tras día
   • Invita a tus amigos a jugar contigo o contra ti: los dos ganan XP
   • Imágenes de tus dibujos para compartir
@@ -556,7 +571,13 @@ while a new version is being prepared, and goes out with it:
 - What's New in This Version (for 1.6):
 
   ```
+  • Amigos: envía solicitudes y mira quién va ganando en tu propia clasificación de amigos.
   • Mira tu dibujo en la pantalla bloqueada: el tiempo, tus píxeles, la distancia y tus circuitos, en vivo mientras te mueves.
+  • Cierra un circuito y el mapa se aleja para mostrar cómo se rellena entero. Los que te perdiste se ven cuando vuelves.
+  • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.
+  • ¿Te invitó alguien? Entra en su equipo o juega en su contra.
+  • La cámara rápida funciona con cualquier zoom, hasta el globo entero.
+  • Los ajustes tienen su propia pantalla.
   ```
 
   For 1.5:

@@ -70,22 +70,27 @@ seconds or so, and other players see it as it happens. Where you have no signal,
 do, or when you open Paper.irl again; back in the app, the bar counts what you drew meanwhile. It
 stops by itself after an hour without moving or after 10 hours, and if you swipe Paper.irl away in
 the app switcher. From version 1.3, a notification tells you when it does: there's a switch for it in
-your profile. Location allowed <strong>While Using the App</strong> is all it needs.</p>
+your <a href="#settings">settings</a>. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
 <h2>Streaks</h2>
 <p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
 drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
-where you are. In your profile, you can turn on a reminder for the evening your streak is about to
+where you are. In your <a href="#settings">settings</a>, you can turn on a reminder for the evening your streak is about to
 end.</p>
 
 <h2>Playing with friends</h2>
-<p>Tap <strong>Invite</strong> in your profile to send a friend a link.${page} They get the app
+<p>From version 1.6, you can have friends in the game. Tap <strong>Friends</strong> in your profile and enter
+someone's username, or tap a player on a leaderboard and then <strong>Add friend</strong>. They find your request
+under Friends, and once they accept it, the <strong>Friends</strong> tab of the leaderboard shows both of you who's
+ahead, wherever you each play. To remove a friend, open their profile. They aren't told.</p>
+<p>To bring someone new to the game, tap <strong>Invite</strong> under Friends (before version 1.6, right in your
+profile) and send them a link.${page} They get the app
 with the button there, open it and tap “Invited by a friend?”. From version 1.5, your username fills
 itself in (their iPhone may ask whether the app may paste: that's your invitation), and if they have the
 app already, your link opens it. Otherwise they enter your username. From version 1.6, they then pick your
 team or a different one (the smallest of the other three); before, they join your team. Either way, once
-they've drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP. If they forgot, they can still do it in
-their profile until they start drawing.</p>
+they've drawn ${INVITE_PIXELS} pixels, you both get ${FRIEND_XP} XP, and you're friends in the game from the start.
+If they forgot, they can still do it in their profile (from version 1.6, under Friends) until they start drawing.</p>
 
 <h2>Sharing what you drew</h2>
 <p>After you tap <strong>Stop</strong>, a card shows what you drew. Tap <strong>Share</strong> to send a
@@ -93,8 +98,13 @@ picture of it, or save it to your photos. It has the shape, your username and ho
 map or place names. Someone who knows the area well might still recognize the shape, so think twice before
 posting one that starts at your door.</p>
 
+<h2 id="settings">Settings</h2>
+<p>From version 1.6, the gear at the top of your profile opens your settings: notifications, color-blind
+mode, the language, your ways to log in, logging out and deleting your account. In earlier versions, all of
+that is further down in your profile.</p>
+
 <h2>Telling the teams' colors apart</h2>
-<p>From version 1.4, there's a <strong>Color-blind mode</strong> under Display in your profile. It uses
+<p>From version 1.4, there's a <strong>Color-blind mode</strong> under Display in your <a href="#settings">settings</a>. It uses
 colors that are easier to tell apart, and gives each team a shape too, in the lists and on the map:
 a triangle for Red, a square for Blue, a circle for Green and a diamond for Yellow. It's on from the
 start if your iPhone is set to Differentiate Without Color. On the website, the switch is at the bottom
@@ -102,7 +112,7 @@ of the leaderboard.</p>
 
 <h2>Language</h2>
 <p>From version 1.4, Paper.irl comes in English and in Spanish. It goes by your iPhone's language, and you
-can pick another one under Display in your profile. On the website, it goes by your browser's.</p>
+can pick another one under Display in your <a href="#settings">settings</a>. On the website, it goes by your browser's.</p>
 
 <h2>My location isn't working</h2>
 <ul>
@@ -129,14 +139,15 @@ can pick another one under Display in your profile. On the website, it goes by y
     log in with it, and invitations you sent with it still work. If the game's owner gave you a plain
     name because yours broke the
     <a href="/terms">rules</a>, you can't change it yourself; get in touch (below).</li>
-  <li><strong>Delete your account:</strong> open your profile and tap “Delete account…” at the bottom.
+  <li><strong>Delete your account:</strong> open your profile, tap the gear at the top (from version 1.6) and then
+    “Delete account…”, near the bottom.
     Your account and everything it drew are removed right away.</li>
 </ul>
 
 <h2>Someone is being offensive</h2>
 <p>Tap their name on a leaderboard to open their profile. There you can <strong>Report</strong>
 them (reports are looked at, usually within a day) or <strong>Block</strong> them, which hides their
-name from you.</p>
+name from you. From version 1.6, someone you've blocked can't send you friend requests either.</p>
 
 <h2>Contact</h2>
 <p>${

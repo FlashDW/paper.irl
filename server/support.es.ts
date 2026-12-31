@@ -37,23 +37,30 @@ Actividades en vivo). Tu rastro se dibuja sobre la marcha, más o menos cada 10 
 jugadores lo ven en ese momento. Donde no tengas señal, se dibuja en cuanto vuelva, o cuando abras Paper.irl de
 nuevo; al volver a la app, la barra cuenta lo que dibujaste mientras tanto. Se detiene solo tras una hora sin
 moverte o tras 10 horas, y también si cierras Paper.irl en el selector de apps. Desde la versión 1.3, una
-notificación te avisa cuando pasa: tiene su interruptor en tu perfil. Basta con permitir la ubicación
+notificación te avisa cuando pasa: tiene su interruptor en tu <a href="#settings">configuración</a>. Basta con permitir la ubicación
 <strong>Al usar la app</strong>.</p>
 
 <h2>Rachas</h2>
 <p>Dibuja varios días seguidos y la llama que está junto a tu equipo los cuenta. Un día cuenta en cuanto
 dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a
-medianoche, según la hora del lugar donde estés. En tu perfil puedes activar un recordatorio para la noche
+medianoche, según la hora del lugar donde estés. En tu <a href="#settings">configuración</a> puedes activar un recordatorio para la noche
 en que tu racha esté por terminar.</p>
 
 <h2>Jugar con amigos</h2>
-<p>Toca <strong>Invitar</strong> en tu perfil para enviarle un enlace a alguien.${page} Esa persona
+<p>Desde la versión 1.6, puedes tener amigos en el juego. Toca <strong>Amigos</strong> en tu perfil y escribe un
+nombre de usuario, o toca a alguien en una clasificación y luego <strong>Agregar a amigos</strong>. Esa persona
+encuentra tu solicitud en Amigos, y cuando la acepta, la pestaña <strong>Amigos</strong> de la clasificación les
+muestra a los dos quién va ganando, sin importar dónde juegue cada uno. Para quitar a alguien de tus amigos, abre su
+perfil. No se le avisa.</p>
+<p>Para traer a alguien nuevo al juego, toca <strong>Invitar</strong> en Amigos (antes de la versión 1.6,
+directamente en tu perfil) y envíale un enlace.${page} Esa persona
 descarga la app con el botón que hay ahí, la abre y toca “¿Alguien te invitó?”. Desde la versión 1.5, tu
 nombre de usuario aparece solo (puede que su iPhone pregunte si la app puede pegar: es tu invitación), y si ya
 tiene la app, tu enlace la abre. Si no, escribe tu nombre de usuario. Desde la versión 1.6, después elige tu
 equipo u otro (el más pequeño de los otros tres); antes, entra en tu equipo. En los dos casos, cuando haya
-dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP. Si se le olvidó, todavía puede hacerlo en su
-perfil mientras no empiece a dibujar.</p>
+dibujado ${INVITE_PIXELS} píxeles, los dos ganan ${FRIEND_XP} XP, y desde el principio cada uno está entre los amigos
+del otro. Si se le olvidó, todavía puede hacerlo en su perfil (desde la versión 1.6, en Amigos) mientras no empiece a
+dibujar.</p>
 
 <h2>Compartir lo que dibujaste</h2>
 <p>Después de tocar <strong>Detener</strong>, una tarjeta muestra lo que dibujaste. Toca
@@ -61,8 +68,13 @@ perfil mientras no empiece a dibujar.</p>
 y cuánto dibujaste, sin mapa ni nombres de lugares. Aun así, alguien que conozca bien la zona podría reconocer
 la forma, así que piénsalo dos veces antes de publicar una que empiece en la puerta de tu casa.</p>
 
+<h2 id="settings">Configuración</h2>
+<p>Desde la versión 1.6, el engranaje que está arriba en tu perfil abre tu configuración: las notificaciones, el
+modo para daltonismo, el idioma, tus formas de iniciar sesión, cerrar sesión y eliminar tu cuenta. En versiones
+anteriores, todo eso está más abajo en tu perfil.</p>
+
 <h2>Distinguir los colores de los equipos</h2>
-<p>Desde la versión 1.4, hay un <strong>Modo para daltonismo</strong> en tu perfil, en Pantalla. Usa colores más
+<p>Desde la versión 1.4, hay un <strong>Modo para daltonismo</strong> en tu <a href="#settings">configuración</a>, en Pantalla. Usa colores más
 fáciles de distinguir y además le da a cada equipo una figura, en las listas y en el mapa: un triángulo para el
 Rojo, un cuadrado para el Azul, un círculo para el Verde y un rombo para el Amarillo. Está activado desde el
 principio si tu iPhone tiene activada la opción Diferenciar sin color. En el sitio web, el interruptor está al
@@ -70,7 +82,7 @@ final de la clasificación.</p>
 
 <h2>Idioma</h2>
 <p>Desde la versión 1.4, Paper.irl está en inglés y en español. Usa el idioma de tu iPhone, y puedes elegir otro
-en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
+en tu <a href="#settings">configuración</a>, en Pantalla. En el sitio web, usa el de tu navegador.</p>
 
 <h2>Mi ubicación no funciona</h2>
 <ul>
@@ -97,13 +109,14 @@ en tu perfil, en Pantalla. En el sitio web, usa el de tu navegador.</p>
     todavía puedes iniciar sesión con él, y las invitaciones que enviaste con él siguen funcionando. Si quien
     administra el juego te puso un nombre sencillo porque el tuyo incumplía las
     <a href="/terms">reglas</a>, no puedes cambiarlo tú; escríbenos (abajo).</li>
-  <li><strong>Eliminar tu cuenta:</strong> abre tu perfil y toca “Eliminar cuenta…” al final. Tu cuenta y todo
-    lo que dibujó se eliminan al momento.</li>
+  <li><strong>Eliminar tu cuenta:</strong> abre tu perfil, toca el engranaje de arriba (desde la versión 1.6) y
+    luego “Eliminar cuenta…”, casi al final. Tu cuenta y todo lo que dibujó se eliminan al momento.</li>
 </ul>
 
 <h2>Si alguien ofende</h2>
 <p>Toca su nombre en una clasificación para abrir su perfil. Ahí puedes <strong>reportar</strong> la cuenta (los
-reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre.</p>
+reportes se revisan, normalmente en menos de un día) o <strong>bloquearla</strong>, para no ver su nombre. Desde la versión 1.6, quien bloqueaste
+tampoco te puede enviar solicitudes de amistad.</p>
 
 <h2>Contacto</h2>
 <p>${

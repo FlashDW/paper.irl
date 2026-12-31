@@ -9,12 +9,12 @@ import { t, useLang } from './lang';
 import { isApp } from './native';
 
 /**
- * Notifications in the iPhone app, each kind with a switch in your profile. Alerts come from the
- * server (server/alerts.ts): when another team takes your land, when your streak is about to end, and
- * for whoever looks after the game, when someone makes an account. Each is off until you turn it on,
- * there or on the card after drawing; the first time, the iPhone then asks too. The one for drawing
- * that stopped by itself is the phone's own (backgroundTrip.ts): it comes once the iPhone lets the app
- * send notifications, unless you turn it off.
+ * Notifications in the iPhone app, each kind with a switch in your settings. Alerts come from the
+ * server (server/alerts.ts): when another team takes your land, when your streak is about to end, for
+ * friend requests, and for whoever looks after the game, when someone makes an account. Each is off until
+ * you turn it on, there or on the card after drawing; the first time, the iPhone then asks too. Two come
+ * once the iPhone lets the app send notifications, unless you turn them off: the ones for friend requests,
+ * and the one for drawing that stopped by itself, which is the phone's own (backgroundTrip.ts).
  *
  * What you chose is kept on this phone; the iPhone's own permission can change any time in its
  * Settings. So the two are put together whenever the app opens, and the phone's address for alerts
@@ -25,16 +25,20 @@ const CHOICE_KEY: Record<NoticeKind, string> = {
   land: 'paperirl.alerts',
   streak: 'paperirl.alerts.streak',
   stopped: 'paperirl.alerts.stopped',
+  friend: 'paperirl.alerts.friend',
   joined: 'paperirl.alerts.joined',
 };
 /** In the order of their switches. */
-const NOTICE_KINDS: NoticeKind[] = ['land', 'streak', 'stopped', 'joined'];
+const NOTICE_KINDS: NoticeKind[] = ['land', 'streak', 'friend', 'stopped', 'joined'];
+/** On without a word from you, once the iPhone lets the app send notifications. */
+const ON_BY_ITSELF: NoticeKind[] = ['friend', 'stopped'];
 type Choice = 'on' | 'no' | null;
 const canAlert = isApp && Capacitor.isPluginAvailable('PushNotifications');
 const choice = (kind: NoticeKind) => (canAlert ? localStorage.getItem(CHOICE_KEY[kind]) : null) as Choice;
 const choices = () => Object.fromEntries(NOTICE_KINDS.map((k) => [k, choice(k)])) as Record<NoticeKind, Choice>;
+const wants = (kind: NoticeKind) => choice(kind) === 'on' || (choice(kind) === null && ON_BY_ITSELF.includes(kind));
 /** The server's kinds that are turned on. */
-const wanted = () => ALERT_KINDS.filter((k) => choice(k) === 'on');
+const wanted = () => ALERT_KINDS.filter(wants);
 
 /** blocked: you want them, but notifications are off for the app in the iPhone's Settings. */
 export type AlertState = 'off' | 'on' | 'blocked';
@@ -123,7 +127,7 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
 
   const allowed = permission === null || permission === 'granted';
   const state = (kind: NoticeKind): AlertState => {
-    if (kind === 'stopped' && chosen[kind] === null) return permission === 'granted' ? 'on' : 'off';
+    if (ON_BY_ITSELF.includes(kind) && chosen[kind] === null) return permission === 'granted' ? 'on' : 'off';
     return chosen[kind] !== 'on' ? 'off' : allowed ? 'on' : 'blocked';
   };
   const canOffer = (kind: NoticeKind) =>
@@ -142,7 +146,7 @@ export function useAlerts(token: string | null, offered: boolean, owner: boolean
     async (kind: NoticeKind) => {
       const ok = await allow();
       if (ok) {
-        const about = ALERT_KINDS.filter((k) => k === kind || choice(k) === 'on');
+        const about = ALERT_KINDS.filter((k) => k === kind || wants(k));
         // (The phone's own needs no server. Alerts that were waiting for the iPhone's yes start too, if they can.)
         if (kind !== 'stopped') await register(about);
         else if (about.length) void register(about).catch(() => {});

@@ -156,10 +156,15 @@ button:disabled { cursor: default; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(-4px); } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 6px 18px; }
 .sheet-head h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.sheet-title { flex: 1; min-width: 0; }
 .sheet-actions { display: flex; align-items: center; gap: 2px; }
-.help-btn { color: var(--ink-2); }
-.help-btn:hover { color: var(--ink); }
-.help-btn svg { width: 22px; height: 22px; }
+/* (Opened from the profile: with a button back.) */
+.sheet-back { margin-right: 4px; }
+.sheet-head:has(.sheet-back) { padding-left: 8px; }
+.head-btn { position: relative; color: var(--ink-2); }
+.head-btn:hover { color: var(--ink); }
+.head-btn svg { width: 22px; height: 22px; }
+.head-btn .nudge-dot { top: 5px; left: 23px; }
 /* Turning location on */
 .location-help > p { margin: 0 0 8px; }
 .help-steps { margin: 10px 0 16px; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; }
@@ -170,7 +175,10 @@ button:disabled { cursor: default; }
 /* tabs */ .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 10px; padding: 3px; margin: 6px 0 10px; }
 .tabs button { height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .tabs button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-.tabs.scopes { grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+.tabs.scopes { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; margin-bottom: 8px; }
+/* (Five of them, once you play: each as wide as its word needs.) */
+.tabs.scopes:has(> :nth-child(5)) { grid-auto-columns: auto; justify-content: stretch; }
+.tabs.scopes button { padding: 0 4px; white-space: nowrap; }
 /* time frame: a row of small chips under the area tabs */
 .periods { display: grid; grid-template-columns: repeat(4, 1fr) 1.4fr; gap: 6px; margin: 0 0 12px; }
 .periods button {
@@ -250,7 +258,7 @@ button:disabled { cursor: default; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12.5px; margin: -2px 0; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
-/* your ways to log in (profile) */
+/* the settings: each part of them */
 .logins { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .logins h4 { margin: 0; font-size: 14px; }
 .logins > p { margin: 0; }
@@ -434,7 +442,7 @@ button:disabled { cursor: default; }
 .area-name { margin: 0 0 10px; font-size: 14px; }
 .area-title { font-weight: 650; font-size: 15px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
-.account { width: 100%; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.settings { padding-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .pw-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .pw-form input {
   height: 42px; border: 1px solid rgba(0,0,0,0.14); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 15px; outline: none;
@@ -464,7 +472,7 @@ button:disabled { cursor: default; }
   position: absolute; top: 4px; left: 28px; width: 10px; height: 10px; border-radius: 50%;
   background: #ffb300; border: 2px solid var(--surface);
 }
-.privacy-note { width: 100%; margin: 16px 0 0; text-align: left; }
+.privacy-note { margin: 0; }
 /* another player's profile: report, block; and the owner's tools */
 .blocked-name { color: var(--ink-2); font-style: italic; }
 .player-actions, .owner-tools { width: 100%; margin-top: 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
@@ -547,13 +555,46 @@ button:disabled { cursor: default; }
 .level-next { margin: 8px 0 0; }
 .streak-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; }
 .streak-card.on { background: #fff1e0; }
-/* Playing with friends, in your profile. */
+/* Friends: the button in your profile, their own panel, and how many want to be one. */
+.ask-count {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.tabs .ask-count { margin-left: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; vertical-align: 1px; }
+.me-chip .ask-count { position: absolute; top: -5px; right: -4px; border: 2px solid var(--surface); min-width: 22px; height: 22px; border-radius: 11px; }
+.friends-open { text-align: left; }
+.friends-open:hover { background: #dfebfb; }
+.friends-open .friends-head > svg:last-child { width: 18px; height: 18px; color: var(--ink-2); transform: scaleX(-1); }
+.friends-page { padding-top: 6px; display: flex; flex-direction: column; gap: 18px; }
+.friends-page h3 { margin: 0 0 8px; font-size: 14px; }
+.friends-page .friend-form h3 { margin: 0; }
+.friends-page .friends-card { margin: 0; }
+.friends-page section > p { margin: 0; }
+.friends-page section > .link { margin-top: 10px; }
+.friends-page .friend-list { border: 1px solid var(--line); }
+/* (A long name keeps the whole line, and what you can do about it goes below.) */
+.friend-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 10px; padding-right: 12px; }
+.friend-list .friend-who { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; padding-right: 0; }
+.friend-list .friend-name { flex: 0 1 auto; }
+.friend-does { flex: none; min-height: 42px; display: flex; align-items: center; gap: 10px; }
+.friend-does > .resume-btn, .friend-does > .link { width: auto; min-height: 0; }
+.friend-does > .resume-btn { margin-right: -4px; }
+.friend-alerts { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.friend-alerts > svg { flex: none; }
+.friend-alerts > span { flex: 1; min-width: 0; }
+.board-friends { display: block; margin: 12px auto 4px; height: 36px; }
+/* On another player's profile. */
+.friend-actions { width: 100%; margin: 2px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.friend-actions p { margin: 0; }
+.friend-actions .pw-actions { justify-content: center; }
+.friend-actions .resume-btn { height: 36px; }
+/* Inviting someone, among your friends. */
 .friends-card { width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #eaf2fd; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .friends-head { display: flex; align-items: center; gap: 12px; }
 .friends-head > svg { flex: none; width: 26px; height: 26px; color: #1e6fe5; }
 .friend-list { list-style: none; margin: 0; padding: 0; border-radius: 10px; background: var(--surface); overflow: hidden; }
 .friend-list li + li { border-top: 1px solid var(--line); }
-.friend-list button { width: 100%; min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; text-align: left; font-size: 14px; }
+.friend-list .friend-who { min-height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; text-align: left; font-size: 14px; }
 .friend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .friend-by, .friend-form p { margin: 0; }
 .friend-link { align-self: flex-start; }

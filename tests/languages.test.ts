@@ -290,7 +290,7 @@ test('an invitation in Spanish: its card, its picture and its steps', async () =
 test('the help page has the words that are on the app’s buttons', async () => {
   const { text } = await page('/support?lang=es');
   const flat = text.replace(/\s+/g, ' ');
-  for (const word of ['Start drawing', 'Stop', 'Invite', 'Share', 'Color-blind mode'] as const) assert.ok(flat.includes(`<strong>${ES[word]}</strong>`), word);
+  for (const word of ['Start drawing', 'Stop', 'Friends', 'Add friend', 'Invite', 'Share', 'Color-blind mode'] as const) assert.ok(flat.includes(`<strong>${ES[word]}</strong>`), word);
   for (const word of ['Forgot password?', 'Change username', 'Delete account…'] as const) assert.ok(flat.includes(`“${ES[word]}”`), word);
   assert.ok(flat.includes(`en ${ES.Display}.`));
 });

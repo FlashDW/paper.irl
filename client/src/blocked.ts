@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Players you've blocked: their names are hidden from you (on leaderboards and their profile, as
- * "Blocked player"), also once they change them. Kept on this device only; nobody is told.
+ * "Blocked player"), also once they change them. Kept on this device only; nobody is told. (The server
+ * hears of it to keep their friend requests away, whatever phone you're on: see MyFriends.block.)
  */
 const KEY = 'paperirl.blocked';
 
@@ -55,6 +56,8 @@ const save = (next: string[]) => {
   for (const l of listeners) l();
 };
 
+/** Whether you've blocked them, as it is now. */
+export const isHidden = (player: Blockable) => isBlocked(current(), player);
 export const setBlocked = (player: Blockable, on: boolean) => save(withBlocked(current(), player, on));
 
 /** Players seen just now: the ones blocked by their name alone are known by their key from now on. */
