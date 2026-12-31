@@ -577,7 +577,7 @@ while a new version is being prepared, and goes out with it:
   • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.
   • ¿Te invitó alguien? Entra en su equipo o juega en su contra.
   • La cámara rápida funciona con cualquier zoom, hasta el globo entero.
-  • Los ajustes tienen su propia pantalla.
+  • La configuración tiene su propia pantalla.
   ```
 
   For 1.5:
