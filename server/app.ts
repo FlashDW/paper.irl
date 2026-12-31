@@ -85,6 +85,7 @@ import {
   type TripUploadReply,
 } from '../shared/protocol.js';
 import { runsOf, spansOf } from '../shared/runs.js';
+import { streakOn } from '../shared/streak.js';
 import { lookBefore } from './before.js';
 import { TimeLapses } from './lapse.js';
 import { holesAlong, holesAt, inSpans, spanIndex, type SpanIndex } from './enclose.js';
@@ -442,6 +443,13 @@ export function createApp(opts: AppOptions) {
   const dayFor = (playerId: number, { lng, at }: PlayerLocation) => {
     const zone = zones.get(playerId);
     return zone ? timeIn(zone, at).day : dayBySun(lng, at);
+  };
+  /** A player's streak as others see it: it's over once a whole day went by without drawing, where they are. */
+  const streakDays = (playerId: number) => {
+    const zone = zones.get(playerId);
+    // (Without their zone: once it went by everywhere. West of the date line, a day ends 12 hours after London's.)
+    const today = zone ? timeIn(zone, clock()).day : Math.floor(clock() / 86_400_000 - 0.5);
+    return streakOn(store.streak(playerId), today).days;
   };
   const push = opts.push ?? null;
   const landAlerts = push && new LandAlerts(store, push, opts.alertTimings, clock);
@@ -1625,9 +1633,9 @@ export function createApp(opts: AppOptions) {
   });
 
   app.get('/api/players/:username', (req, res) => {
-    const s = store.stats(req.params.username);
-    if (!s) return res.status(404).json({ error: say(req)('No such player.') });
-    res.json(s);
+    const player = store.playerByName(req.params.username);
+    if (!player) return res.status(404).json({ error: say(req)('No such player.') });
+    res.json({ ...store.statsById(player.id), streakDays: streakDays(player.id) } satisfies PlayerStats);
   });
 
   /** World, all time: the live ownership counters (also pushed to every player as they change). */

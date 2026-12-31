@@ -327,6 +327,8 @@ export const ES = {
   '{xp} XP to level {n}.': 'Faltan {xp} XP para el nivel {n}.',
   'Top level. Well done!': 'Nivel máximo. ¡Qué bien!',
   'No streak right now': 'Sin racha por ahora',
+  Streak: 'Racha',
+  '<b>{n}</b> {n|day|days}': '<b>{n}</b> {n|día|días}',
   'Done for today. Draw tomorrow to make it {n}.': 'Listo por hoy. Dibuja mañana para llegar a {n}.',
   'Draw today to make it {n}. It ends at midnight.': 'Dibuja hoy para llegar a {n}. Termina a medianoche.',
   'Draw something every day to build one.': 'Dibuja algo cada día para empezar una.',

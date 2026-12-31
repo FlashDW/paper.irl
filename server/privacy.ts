@@ -39,8 +39,9 @@ There are no ads and no tracking, and nothing about you is sold or shared for ma
 <h2>What others see</h2>
 <ul>
   <li>Your username, team and level, and how many pixels you hold (on the leaderboards and your profile).
-    If you change your username, the new one shows everywhere, with the same team, level and pixels, so
-    players who know you may still recognize you.</li>
+    Your profile also shows your streak: how many days in a row you've drawn on, not at what times.
+    If you change your username, the new one shows everywhere, with the same team, level, pixels and streak,
+    so players who know you may still recognize you.</li>
   <li>The map shows each pixel's team, never who colored it. The time-lapse replays how an area was
     colored, in team colors, without names.</li>
   <li>Other players never see your dot or your name on the map. While you draw, the pixels you pass

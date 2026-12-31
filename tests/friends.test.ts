@@ -154,7 +154,7 @@ test('requests are checked, and only you see your lists', async () => {
   assert.equal(await says(''), 'Enter your friend’s username.');
   assert.match(await says('nobody'), /^There’s no player called nobody\. Check the spelling\.$/);
   // Nothing of it is on their public profile.
-  assert.deepEqual(Object.keys((await request('/api/players/Gus')).body).sort(), ['key', 'level', 'owned', 'rank', 'team', 'username']);
+  assert.deepEqual(Object.keys((await request('/api/players/Gus')).body).sort(), ['key', 'level', 'owned', 'rank', 'streakDays', 'team', 'username']);
   // By key, the player that was meant, whoever has the name by now.
   const hal = await signUp('Hal');
   app.store.rename(hal.id, 'Hally');

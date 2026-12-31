@@ -44,7 +44,7 @@ notificación te avisa cuando pasa: tiene su interruptor en tu <a href="#setting
 <p>Dibuja varios días seguidos y la llama que está junto a tu equipo los cuenta. Un día cuenta en cuanto
 dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a
 medianoche, según la hora del lugar donde estés. En tu <a href="#settings">configuración</a> puedes activar un recordatorio para la noche
-en que tu racha esté por terminar.</p>
+en que tu racha esté por terminar. Desde la versión 1.6, toca a un jugador en una clasificación para ver la suya.</p>
 
 <h2>Jugar con amigos</h2>
 <p>Desde la versión 1.6, puedes tener amigos en el juego. Toca <strong>Amigos</strong> en tu perfil y escribe un

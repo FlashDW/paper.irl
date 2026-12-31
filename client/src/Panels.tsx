@@ -16,7 +16,7 @@ import { ColorHelp } from './Display';
 import { FriendActions, FriendsButton, type MyFriends } from './FriendList';
 import { IconBack, IconClose, IconFriends, IconHelp, IconSettings, TeamDot } from './icons';
 import { countryName, t, type PlainKey } from './lang';
-import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
+import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard, StreakStat } from './Levels';
 import { rich } from './rich';
 import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
 import { viewOnly } from './native';
@@ -950,6 +950,7 @@ export function ProfilePanel({
                 <span className="stat-rank">{t('{n} {n|pixel|pixels} drawn', { n: me.progress.painted })}</span>
               </div>
             )}
+            {!isMe && s.streakDays !== undefined && <StreakStat days={s.streakDays} />}
           </div>
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
           {!isMe && !viewOnly && (
