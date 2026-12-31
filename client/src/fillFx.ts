@@ -232,8 +232,9 @@ export class FillFx {
     this.kick();
   }
 
-  clear() {
-    this.effects = [];
+  /** Takes them off the map: all, or (`others`) but for those of your own loops, which have a label. */
+  clear(others = false) {
+    this.effects = others ? this.effects.filter((e) => e.label) : [];
     this.sparks = [];
     this.replayItems = [];
     this.kick();

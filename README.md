@@ -466,7 +466,9 @@ listed in `.env.example`.
   those it hasn't shown when it's back from the background or a locked phone (`GET /api/loops?trip=…&after=…`),
   and plays them one after another as they were closed, near ones in one view and at most four views
   (`client/src/loops.ts`, `client/src/useLoops.ts`). Until its turn, a missed loop is taken back out of
-  what the map shows, pixels and overview tiles alike.
+  what the map shows, pixels and overview tiles alike. A phone that wakes up often connects anew just
+  then, or has had to open the page again: a flood goes on through that, and what can't be shown yet is
+  tried again until it can.
   It rejects imprecise (`MAX_ACCURACY_M`, 150 m) and
   implausible fixes (faster than `MAX_SPEED_MPS`, 120 m/s, over more than 250 m), draws nothing from
   fixes worse than `DRAW_ACCURACY_M` (40 m), and starts a new stretch after a 2-minute or 1 km gap.

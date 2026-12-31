@@ -1187,6 +1187,11 @@ export function App() {
   useEffect(() => {
     if (!drawing) return;
     let hiddenAt = 0;
+    if (document.hidden) {
+      // (iOS closed the page while the phone was locked, and it has opened again there.)
+      hiddenAt = Date.now();
+      if (inBackground) holdBack.current = true;
+    }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now();
@@ -1200,7 +1205,6 @@ export function App() {
         const seconds = Math.round((Date.now() - hiddenAt) / 1000);
         hiddenAt = 0;
         if (inBackground) return void takeBackground();
-        void loops.look();
         if (seconds >= 3) setPaused({ id: Date.now(), seconds });
       }
     };

@@ -151,6 +151,8 @@ interface ChunkState {
   teams: Uint8Array;
   /** While it loads: the live updates that came meanwhile, applied again on top of what loads. */
   pending: ChunkRuns[] | null;
+  /** It loads again (see reload), and shows what it did until it has. */
+  again?: boolean;
   /** Its drawn pixels as a few rectangles (see chunkRects), until it changes. */
   features: GeoJSON.Feature[] | null;
   /**
@@ -160,6 +162,9 @@ interface ChunkState {
   held?: Uint8Array | null;
   heldCount?: number;
 }
+
+/** Whether it has pixels to show: loaded, or loading again. */
+const isLoaded = (state: ChunkState | undefined): state is ChunkState => !!state && (!state.pending || !!state.again);
 
 /** Map sources a flood can wait on to be drawn (see afterDrawn). */
 type DrawnSource = 'pixels' | 'replay' | 'overview';
@@ -276,6 +281,8 @@ export class CanvasMap {
   private parts!: MapParts;
   private level: number;
   private chunks = new Map<string, ChunkState>();
+  /** Those being loaded again, as they were (see reload). */
+  private older = new Map<string, ChunkState>();
   private loading = new Map<string, AbortController>();
   /** Zoomed out: the view moved, and its overview tiles aren't all there yet. */
   private overviewDue = false;
@@ -317,26 +324,29 @@ export class CanvasMap {
   }
   private viewAt = 0;
 
-  /** Drop all loaded pixels and fetch the visible ones again (after a reconnect). */
+  /** Loads the pixels in view again (after a reconnect). What was there shows until they have loaded. */
   reload() {
     this.fresh = [];
     this.expected.clear();
     for (const [id, f] of this.liveFills) {
-      if (f.waiting) continue; // (still to be shown filling in: what loads now is held back for it)
+      // (Your own go on filling in, or are still to: what loads now is held back for them. A phone that
+      // was locked often connects anew just as they are shown.)
+      if (f.waiting || (f.ev.mine && !f.flooded)) continue;
       clearTimeout(f.timer);
       this.liveFills.delete(id);
     }
-    this.fx?.clear();
+    this.fx?.clear(true);
     for (const c of this.loading.values()) c.abort();
     this.loading.clear();
-    this.chunks.clear();
+    this.older = this.chunks;
+    this.chunks = new Map();
     this.heatArea = null;
     this.visible = [];
     if (!this.ready) return;
     this.bumpOverview();
     this.parts.setTiles('overview', this.tileUrl());
-    this.queueRender();
     this.updateViewport();
+    this.older.clear();
   }
 
   /** Who made the map (it has to be credited): the map's own control, but in a place of ours. */
@@ -899,7 +909,8 @@ export class CanvasMap {
     const [cx, cy] = key.split(':').map(Number);
     const ctrl = new AbortController();
     this.loading.set(key, ctrl);
-    const state: ChunkState = { teams: new Uint8Array(CHUNK_PIXELS), pending: [], features: null };
+    const older = this.older.get(key);
+    const state: ChunkState = isLoaded(older) ? { ...older, pending: [], again: true } : { teams: new Uint8Array(CHUNK_PIXELS), pending: [], features: null };
     this.chunks.set(key, state); // live updates arriving meanwhile are kept
     try {
       const { runs } = await api.chunk(cx, cy, ctrl.signal);
@@ -910,6 +921,7 @@ export class CanvasMap {
       for (const u of state.pending ?? []) writeUpdate(teams, u);
       state.teams = teams;
       state.pending = null;
+      if (state.again) Object.assign(state, { again: false, held: null, heldCount: 0 });
       this.redraw(cx, cy);
       for (const f of this.liveFills.values()) if (!f.flooded && this.hold(f, 'old', state)) f.held = true;
       this.queueRender();
@@ -944,7 +956,7 @@ export class CanvasMap {
     for (let cy = Math.floor(y0 / CHUNK_SIZE); cy <= Math.floor(y1 / CHUNK_SIZE); cy++) {
       for (let cx = Math.floor(x0 / CHUNK_SIZE); cx <= Math.floor(x1 / CHUNK_SIZE); cx++) {
         const state = this.chunks.get(chunkKey(cx, cy));
-        if (!state || state.pending) return false;
+        if (!isLoaded(state)) return false;
       }
     }
     return true;
@@ -1049,10 +1061,12 @@ export class CanvasMap {
       }
       // Its pixels show as they really are (a huge loop is only roughly known here: never held),
       // or filled in for now; the flood fades once the map has drawn them.
-      const changed = f.done || ev.step > 1 ? this.endFill(ev.id) : this.hold(f, 'filled');
+      // (Nor may the map have heard of one from earlier, with the connection only just coming back.)
+      const known = ev.step > 1 || (f.done && (!f.missed || this.knows(f)));
+      const changed = known ? this.endFill(ev.id) : this.hold(f, 'filled');
       if (changed) this.afterDrawn('pixels', f.settle);
       else f.settle();
-      if (!f.done && ev.step === 1) f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
+      if (!known) f.timer = setTimeout(() => this.endFill(ev.id), BIG_FILL_WAIT_MS);
       this.maybeReloadOverview();
     }, played.ms);
     return played.ms;
@@ -1118,6 +1132,19 @@ export class CanvasMap {
     } else if (f.flooded) this.endFill(id);
   }
 
+  /** Whether any loaded pixel of a loop is another than before it filled in. */
+  private knows({ ev: { spans, step }, looked }: LiveFill) {
+    for (let k = 0; k < spans.length; k += 3) {
+      for (let y = spans[k]; y < spans[k] + step; y++) {
+        for (let x = spans[k + 1]; x <= spans[k + 2]; x++) {
+          const state = this.chunkFor(x, y);
+          if (isLoaded(state) && state.teams[this.localIndex(x, y)] !== looked(x, y)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   private endFill(id: number) {
     const f = this.liveFills.get(id);
     if (!f) return false;
@@ -1140,7 +1167,7 @@ export class CanvasMap {
       for (let y = spans[k]; y < spans[k] + step; y++) {
         for (let cx = Math.floor(x0 / CHUNK_SIZE); cx <= Math.floor(x1 / CHUNK_SIZE); cx++) {
           const state = this.chunks.get(chunkKey(cx, Math.floor(y / CHUNK_SIZE)));
-          if (!state || state.pending || (only && state !== only)) continue; // not loaded (yet)
+          if (!isLoaded(state) || (only && state !== only)) continue; // not loaded (yet)
           if (how === 'release' && !state.held) continue;
           const held = (state.held ??= new Uint8Array(CHUNK_PIXELS));
           let count = state.heldCount ?? 0;
@@ -1177,6 +1204,26 @@ export class CanvasMap {
   private show: Show | null = null;
 
   /**
+   * Loops you closed while the game was away, about to be shown (see showLoops): until then, the map has
+   * them as they were before they filled in.
+   */
+  expectLoops(loops: FillEvent[]) {
+    if (!this.ready || this.replayPlan || document.hidden) return;
+    const fills = loops.filter((ev) => ev.spans.length >= 3 && !this.liveFills.has(ev.id)).map((ev) => this.newFill(ev, true));
+    if (fills.length) this.putOff(fills);
+  }
+
+  /** They show as they were before they filled in, until their turn comes. */
+  private putOff(fills: LiveFill[]) {
+    for (const f of fills) {
+      f.shown = f.waiting = true;
+      this.liveFills.set(f.ev.id, f);
+      f.held = this.hold(f, 'old');
+    }
+    this.newOverview();
+  }
+
+  /**
    * Loops you closed, just now or while the game was away (`missed`): the map zooms out until each is
    * in view as a whole, floods it in, and goes back to where it was, or to you. One that is in view
    * already just floods in. Until its turn, a loop shows as it was before it filled in. Moving the map
@@ -1184,7 +1231,9 @@ export class CanvasMap {
    */
   showLoops(loops: FillEvent[], missed: boolean, o: ShowOptions): boolean {
     if (!this.ready || !this.fx || this.replayPlan || document.hidden) return false;
-    const fills = loops.filter((ev) => ev.spans.length >= 3 && !this.liveFills.has(ev.id)).map((ev) => this.newFill(ev, missed));
+    const fills = loops
+      .filter((ev) => ev.spans.length >= 3 && (this.liveFills.get(ev.id)?.waiting ?? true))
+      .map((ev) => this.liveFills.get(ev.id) ?? this.newFill(ev, missed));
     if (!this.show && fills.every(({ ev }) => ev.count < TINY || this.inView(loopBox(ev), o.room()))) {
       const go = (f: LiveFill) => {
         o.onFill(f.ev, missed);
@@ -1201,12 +1250,7 @@ export class CanvasMap {
       } else fills.forEach(go);
       return true;
     }
-    for (const f of fills) {
-      f.shown = f.waiting = true;
-      this.liveFills.set(f.ev.id, f);
-      f.held = this.hold(f, 'old');
-    }
-    this.newOverview();
+    this.putOff(fills);
     if (this.show) {
       this.show.waiting.push(...fills);
       return true;
@@ -1294,20 +1338,19 @@ export class CanvasMap {
     show.waiting = [];
   }
 
-  /** The game goes away in the middle of a show: what it hasn't shown yet can be shown again (they don't get their `onFill`). */
+  /** The game goes away, in the middle of a show or before it: what hasn't been shown yet can be shown again (it doesn't get its `onFill`). */
   stopShow() {
     const show = this.show;
-    if (!show) return;
-    show.over = true;
+    if (show) show.over = true;
     this.show = null;
-    for (const [id, f] of [...this.liveFills]) {
-      if (!f.waiting) continue;
+    const waiting = [...this.liveFills.values()].filter((f) => f.waiting);
+    for (const f of waiting) {
       f.waiting = false;
-      this.endFill(id);
+      this.endFill(f.ev.id);
     }
-    this.newOverview();
-    const center = show.home() ?? show.back?.center;
-    if (show.back && center) this.map.jumpTo({ center, zoom: show.back.zoom });
+    if (show || waiting.length) this.newOverview();
+    const center = show?.home() ?? show?.back?.center;
+    if (show?.back && center) this.map.jumpTo({ center, zoom: show.back.zoom });
   }
 
   /** Whether all of a box of pixels shows in the free part of the screen, big enough to see. */
@@ -1377,7 +1420,7 @@ export class CanvasMap {
   /** The team code a pixel shows now (0: not drawn; undefined: not loaded). */
   private shownAt(x: number, y: number): number | undefined {
     const state = this.chunkFor(x, y);
-    if (!state || state.pending) return undefined;
+    if (!isLoaded(state)) return undefined;
     const i = this.localIndex(x, y);
     return state.held?.[i] ? state.held[i] - 1 : state.teams[i];
   }
