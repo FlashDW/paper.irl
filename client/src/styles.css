@@ -557,11 +557,31 @@ button:disabled { cursor: default; }
 .friend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .friend-by, .friend-form p { margin: 0; }
 .friend-link { align-self: flex-start; }
-.friend-form { display: flex; flex-direction: column; gap: 8px; }
+.friend-form { display: flex; flex-direction: column; gap: 8px; scroll-margin: 22px; }
 .friend-row { display: flex; gap: 8px; }
 .friend-row input { flex: 1; min-width: 0; height: 40px; border: 1px solid rgba(0,0,0,0.14); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 16px; background: var(--surface); outline: none; }
 .friend-row input:focus { border-color: var(--ink); }
 .friend-row .resume-btn { height: 40px; }
+/* Someone invited picks a team (TeamChoice.tsx). */
+.team-choice { display: flex; flex-direction: column; gap: 10px; }
+.team-choice p { margin: 0 0 2px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.team-choice p b { color: var(--ink); overflow-wrap: anywhere; }
+.team-choice button {
+  min-height: 64px; padding: 10px 14px; border-radius: 16px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; text-align: left;
+}
+.team-choice button:hover { background: #ebebea; }
+.team-choice button:disabled { opacity: 0.45; }
+.team-choice button > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; color: var(--ink-2); }
+.team-choice button b { font-size: 16px; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+/* (One dot, or three in a triangle.) */
+.team-choice-mark { flex: none; width: 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.team-choice-mark > * { width: 16px; height: 16px; border-radius: 5px; }
+.team-choice-mark > :only-child { width: 30px; height: 30px; border-radius: 9px; }
+.modal-backdrop.over-tour { z-index: 31; }
+@media (max-width: 340px) {
+  .team-choice button { gap: 10px; padding: 10px 12px; }
+  .team-choice button b { font-size: 14.5px; }
+}
 .streak-best { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .streak-best b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .bar { height: 8px; margin-top: 12px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }

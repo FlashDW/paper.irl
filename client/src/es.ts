@@ -151,8 +151,7 @@ export const ES = {
   '<b>Drawing stopped by itself.</b> Get a notification if that happens again?': '<b>El dibujo se detuvo solo.</b> ¿Quieres un aviso si vuelve a pasar?',
   '<b>{n} days in a row!</b> Get a reminder in the evening if you haven’t drawn yet?':
     '<b>¡{n} días seguidos!</b> ¿Quieres un recordatorio al final del día si aún no has dibujado?',
-  '<b>Play with a friend?</b> They join your team, and you both get {xp} XP.':
-    '<b>¿Invitas a alguien?</b> Entra en tu equipo y los dos ganan {xp} XP.',
+  '<b>Play with a friend?</b> Invite one, and you both get {xp} XP.': '<b>¿Invitas a alguien?</b> Los dos ganan {xp} XP.',
   'Turn on': 'Activar',
   Invite: 'Invitar',
   'The reminder is on.': 'El recordatorio está activado.',
@@ -347,27 +346,36 @@ export const ES = {
 
   // Friends.
   'Play with friends': 'Juega con amigos',
-  'They join your team, and you both get {xp} XP once they’ve drawn {n} pixels.':
-    'Entran en tu equipo, y ganan {xp} XP cada uno cuando la otra persona haya dibujado {n} píxeles.',
+  'They pick your team or a different one, and you both get {xp} XP once they’ve drawn {n} pixels.':
+    'La otra persona elige tu equipo u otro, y los dos ganan {xp} XP cuando haya dibujado {n} píxeles.',
   Joined: 'Ya juega',
   '{friend} invited you.': 'Te invitó {friend}.',
   'Draw {n} pixels, and you both get {xp} XP.': 'Dibuja {n} píxeles y los dos ganan {xp} XP.',
   'Invited by a friend?': '¿Alguien te invitó?',
   'Friend’s username': 'Su nombre de usuario',
   'Who invited you?': '¿Quién te invitó?',
-  'You’ll join their team. Once you’ve drawn {n} pixels, you both get {xp} XP.':
-    'Entrarás en su equipo. Cuando hayas dibujado {n} píxeles, los dos ganan {xp} XP.',
-  'Enter their username to join their team (you’re on Team {team} now).':
-    'Escribe su nombre de usuario para entrar en su equipo (ahora estás en el equipo {team}).',
-  Join: 'Entrar',
+  'Next, you pick their team or a different one. Once you’ve drawn {n} pixels, you both get {xp} XP.':
+    'Después eliges su equipo u otro. Cuando hayas dibujado {n} píxeles, los dos ganan {xp} XP.',
+  'Enter their username, then pick their team or a different one (you’re on Team {team} now).':
+    'Escribe su nombre de usuario y luego elige su equipo u otro (ahora estás en el equipo {team}).',
   'You’re on {name}’s team now!': '¡Ya estás en el equipo de {name}!',
-  'You’re on your friend’s team now!': '¡Ya estás en el equipo de quien te invitó!',
+  'You’re on Team {team}, and {name} is on Team {other}.': 'Estás en el equipo {team}, y {name}, en el equipo {other}.',
   '{name} joined your team!': '¡{name} entró en tu equipo!',
-  'Join my team on Paper.irl': 'Entra en mi equipo en Paper.irl',
-  'Join my team on Paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.':
-    '¡Entra en mi equipo en Paper.irl, el juego donde coloreas el mundo real moviéndote por él! Empieza con mi enlace y los dos ganamos {xp} XP.',
-  'Join my team on Paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.':
-    '¡Entra en mi equipo en Paper.irl, el juego donde coloreas el mundo real moviéndote por él! Al empezar, toca “¿Alguien te invitó?” y escribe mi nombre de usuario ({name}): los dos ganamos {xp} XP.',
+  '{name} joined with your invitation, on Team {team}!': '¡{name} entró con tu invitación, en el equipo {team}!',
+  'Come play Paper.irl with me': 'Juega conmigo en Paper.irl',
+  'Come play Paper.irl with me! It’s the game where you color in the real world by moving around it. Start with my link, and we both get {xp} XP.':
+    '¡Juega conmigo en Paper.irl! Es el juego donde coloreas el mundo real moviéndote por él. Empieza con mi enlace y los dos ganamos {xp} XP.',
+  'Come play Paper.irl with me! It’s the game where you color in the real world by moving around it. At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.':
+    '¡Juega conmigo en Paper.irl! Es el juego donde coloreas el mundo real moviéndote por él. Al empezar, toca “¿Alguien te invitó?” y escribe mi nombre de usuario ({name}): los dos ganamos {xp} XP.',
+
+  // Which team, for someone a friend has invited.
+  'Which team do you want?': '¿Qué equipo prefieres?',
+  'Whichever you pick, you both get {xp} XP once you’ve drawn {n} pixels.':
+    'Elijas el que elijas, los dos ganan {xp} XP cuando hayas dibujado {n} píxeles.',
+  'Same team as {friend}': 'El mismo que {friend}',
+  'A different team': 'Otro equipo',
+  'The smallest of the other three': 'El más pequeño de los otros tres',
+  'You stay on Team {team}': 'Te quedas en el equipo {team}',
 
   // Your account.
   'Change username': 'Cambiar nombre de usuario',
@@ -537,6 +545,7 @@ export const ES = {
   'Welcome to Paper.irl': 'Te damos la bienvenida a Paper.irl',
   'You’re on Team {team}': 'Estás en el equipo {team}',
   '{friend} invited you, so you’re on the same team.': 'Te invitó {friend}, así que están en el mismo equipo.',
+  '{friend} invited you, and is on Team {team}.': 'Te invitó {friend}, del equipo {team}.',
   '{team} is racing {others} to color the real world, one pixel at a time. Here’s how to play: it takes about 30 seconds.':
     'El equipo {team} compite con {others} por colorear el mundo real, píxel a píxel. Mira cómo se juega: son unos 30 segundos.',
   'Show me how': 'Ver cómo se juega',

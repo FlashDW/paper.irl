@@ -307,7 +307,7 @@ these but the promotional text can only be changed together with a new version.
   • One live map, shared by everyone in the world
   • Leaderboards for your neighborhood, city, country, and the world
   • Streaks for drawing day after day
-  • Friends you invite join your team, and you both earn XP
+  • Invite friends to play with you or against you: you both earn XP
   • Pictures of your drawings to share
   • Alerts when another team takes your land
   • Levels, achievements, and a time-lapse of how the map has changed
@@ -507,7 +507,7 @@ while a new version is being prepared, and goes out with it:
   • Un solo mapa en vivo, el mismo para todo el mundo
   • Clasificaciones de tu barrio, tu ciudad, tu país y el mundo
   • Rachas por dibujar día tras día
-  • Los amigos que invitas entran en tu equipo, y los dos ganan XP
+  • Invita a tus amigos a jugar contigo o contra ti: los dos ganan XP
   • Imágenes de tus dibujos para compartir
   • Avisos cuando otro equipo te quita territorio
   • Niveles, logros y una cámara rápida de cómo ha cambiado el mapa
