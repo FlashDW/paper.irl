@@ -1,9 +1,8 @@
 import { CHUNK_SIZE } from '../shared/grid.js';
 import { TEAM_COLORS, teamOfCode, type EditTuple } from '../shared/protocol.js';
 import { BLOCK_ROW, Reader } from './blocks.js';
+import { LAPSE_HOUR_MS } from '../shared/replay.js';
 import type { Store, StrokeRow } from './db.js';
-import { LAPSE_HOUR_MS as HOUR } from '../shared/replay.js';
-import { eachHour, hourOf, inOrder, toHours } from './hourly.js';
 
 /**
  * The time-lapse of any part of the map, up to the whole world: zoomed out, its history in squares of
@@ -11,18 +10,14 @@ import { eachHour, hourOf, inOrder, toHours } from './hourly.js';
  * tiles: see tiles.ts). A square's history is only the times it changed color, so however much was drawn,
  * it comes down to what can be seen. If that's still a lot, the squares get bigger.
  *
- * Whatever it's asked for, it tells nothing finer than the hour: see hourly.ts.
- *
  * All of the history may have to be read for it. That goes a slice at a time, one time-lapse after
  * another, so the game stays quick for everyone meanwhile.
  */
-export interface PixelArea {
+export interface LapseArea {
   x0: number;
   y0: number;
   x1: number;
   y1: number;
-}
-export interface LapseArea extends PixelArea {
   /** A power of two. */
   step: number;
 }
@@ -47,6 +42,27 @@ const KEPT = 8;
 
 const CHUNK_SHIFT = Math.log2(CHUNK_SIZE);
 
+/**
+ * What's sent of these changes (oldest first): in the order they were made, but each with only the hour it
+ * was made in, so that the time-lapse doesn't tell when someone was where. On top of the hour, each is given
+ * a made-up millisecond more than the one before, all of a loop the same: the app tells loops apart by it,
+ * and finds the pixel that closed one. (Version 1.0 takes trail pixels of the same moment for a loop if they
+ * hold a 2 × 2 square.)
+ */
+export function toHours(changes: EditTuple[]): EditTuple[] {
+  let hour = -1, n = 0;
+  return changes.map((e, i) => {
+    const [x, y, color, t, fill] = e;
+    const before = changes[i - 1];
+    const same = fill && before?.[4] && before[3] === t && before[2] === color;
+    const h = Math.floor(t / LAPSE_HOUR_MS);
+    if (h !== hour) [hour, n] = [h, 0];
+    else if (!same) n++;
+    const at = h * LAPSE_HOUR_MS + n;
+    return fill ? [x, y, color, at, 1] : [x, y, color, at];
+  });
+}
+
 export class TimeLapses {
   private made = new Map<string, { at: number; lapse: Promise<Lapse> }>();
   private last: Promise<unknown> = Promise.resolve();
@@ -58,36 +74,7 @@ export class TimeLapses {
     private stopped: () => boolean = () => false,
   ) {}
 
-  /** The time-lapse of a small rectangle, pixel by pixel (null: that's too many changes). */
-  pixels({ x0, y0, x1, y1 }: PixelArea): EditTuple[] | null {
-    const changes = this.store.edits(x0, y0, x1, y1, this.most);
-    return changes.length < this.most ? toHours(changes) : null;
-  }
-
-  /**
-   * The same for versions of the app before 1.6, which only play pixels: if it's too many changes, the most
-   * recent. Which of an hour's were its last mustn't show, so that's whole hours, or if there's more to see
-   * that way, the middle of the rectangle.
-   */
-  latest(area: PixelArea): { edits: EditTuple[]; truncated: boolean } {
-    const { x0, y0, x1, y1 } = area;
-    const changes = this.store.edits(x0, y0, x1, y1, this.most);
-    if (changes.length < this.most) return { edits: toHours(changes), truncated: false };
-    if (x0 === x1 && y0 === y1) return { edits: toHours(changes), truncated: true };
-    const cut = hourOf(changes[0][3]);
-    const edits = toHours(changes.filter((e) => hourOf(e[3]) > cut));
-    if (edits.length >= this.most / 2) return { edits, truncated: true };
-    const middle = (from: number, to: number) => {
-      const n = to - from + 1, half = Math.ceil(n / 2);
-      const start = from + ((n - half) >> 1);
-      return [start, start + half - 1];
-    };
-    const [[l, r], [t, b]] = [middle(x0, x1), middle(y0, y1)];
-    const inside = this.latest({ x0: l, y0: t, x1: r, y1: b }).edits;
-    return { edits: inside.length > edits.length ? inside : edits, truncated: true };
-  }
-
-  /** The time-lapse of a rectangle of pixels (corners included), in squares. */
+  /** The time-lapse of a rectangle of pixels (corners included). */
   of(area: LapseArea): Promise<Lapse> {
     const key = Object.values(area).join(':');
     const before = this.made.get(key);
@@ -179,26 +166,26 @@ export class TimeLapses {
     }
     const order = inTime(when);
     await new Promise((res) => setImmediate(res));
-    // By the hour, with bigger squares until it isn't too many.
+    // In the order drawn, with bigger squares until it isn't too many.
     for (let bigger = 0; ; bigger++, shift++) {
       const l = area.x0 >> shift, tp = area.y0 >> shift;
-      const wide = (area.x1 >> shift) - l + 1, squares = wide * ((area.y1 >> shift) - tp + 1);
-      const xy = (k: number): [number, number] => [(left + (at[k] % w)) >> bigger, (top + Math.floor(at[k] / w)) >> bigger];
-      const square = (k: number) => {
-        const [x, y] = xy(order[k]);
-        return (y - tp) * wide + x - l;
-      };
+      const wide = (area.x1 >> shift) - l + 1;
+      const now = new Uint8Array(wide * ((area.y1 >> shift) - tp + 1));
+      const all = now.length === 1; // (They can't get any bigger: its newest changes will do.)
       const edits: EditTuple[] = [];
-      eachHour(order.length, squares, square, (k) => when[order[k]], (k) => team[order[k]], (n, hour) => {
-        const k = order[n];
+      for (const k of order) {
+        const x = (left + (at[k] % w)) >> bigger, y = (top + Math.floor(at[k] / w)) >> bigger;
+        const i = (y - tp) * wide + x - l;
+        if (now[i] === team[k]) continue;
+        now[i] = team[k];
+        if (edits.length >= this.most) {
+          edits.splice(0, all ? this.most / 2 : edits.length);
+          if (!all) break;
+        }
         const color = TEAM_COLORS[teamOfCode(team[k])!];
-        edits.push(fill[k] ? [...xy(k), color, hour * HOUR, 1] : [...xy(k), color, hour * HOUR]);
-        if (edits.length <= this.most) return true;
-        // (One square can't get any bigger: its newest changes will do.)
-        if (squares === 1) edits.shift();
-        return squares === 1;
-      });
-      if (edits.length <= this.most) return { edits: inOrder(edits), step: 2 ** shift };
+        edits.push(fill[k] ? [x, y, color, when[k], 1] : [x, y, color, when[k]]);
+      }
+      if (edits.length || !order.length) return { edits: toHours(edits), step: 2 ** shift };
       await new Promise((res) => setImmediate(res));
     }
   }

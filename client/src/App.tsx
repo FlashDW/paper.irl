@@ -40,7 +40,7 @@ import { DevPanel } from './DevPanel';
 import { LanguageLink } from './Display';
 import { drawingPicture, DrawingThumb } from './drawingPicture';
 import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
-import { planReplay, type ReplayPlan } from '../../shared/replay';
+import { planReplay, sameMoment, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
 import { canReadContacts } from './contacts';
@@ -1169,7 +1169,7 @@ export function App() {
   /** Plays it in the part of the map that was loaded, from the start or (`from`) from where another part had got to. */
   const playLoss = ({ edits, loaded }: { edits: EditTuple[]; loaded: Lapse }, loss: Loss, from?: Replay) => {
     const { plan, before } = lossPlan(loss.pieces, loaded.area, loaded.step, loss.mine, edits);
-    const pos = from ? samePlace(from, plan) : 0;
+    const pos = from ? samePlace(from, plan, loaded.step) : 0;
     cm.current?.startReplay(plan, loaded.step, pos, before);
     setReplay({ plan, loaded, pos, playing: from?.playing ?? true, loss });
   };
@@ -1808,11 +1808,9 @@ export function App() {
       setReplayLoading(false);
     }
   };
-  /** Where another plan has got to by the moment one is at. */
-  const samePlace = ({ plan: was, pos }: Replay, plan: ReplayPlan) => {
-    const shown = was.countAt(pos);
-    return pos >= was.total ? plan.total : shown ? plan.whenAt(was.edits[shown - 1][3]) : 0;
-  };
+  /** Where another plan (in squares of `step`) has got to by the moment one is at. */
+  const samePlace = (now: Replay, plan: ReplayPlan, step: number) =>
+    now.pos >= now.plan.total ? plan.total : sameMoment({ plan, step }, { plan: now.plan, step: now.loaded.step }, now.plan.countAt(now.pos));
   const stopReplay = () => {
     lapseCtrl.current?.abort();
     cm.current?.endReplay();
@@ -1832,7 +1830,7 @@ export function App() {
       if (now.loss) return playLoss(got, now.loss, now);
       if (!got.edits.length) return;
       const plan = planReplay(got.edits);
-      const pos = samePlace(now, plan);
+      const pos = samePlace(now, plan, got.loaded.step);
       cm.current!.startReplay(plan, got.loaded.step, pos);
       setReplay({ ...now, plan, loaded: got.loaded, pos });
     }, LAPSE_WAIT_MS);

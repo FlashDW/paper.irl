@@ -770,7 +770,7 @@ export class Store {
       insertStroke: p('INSERT INTO strokes (chunk, player_id, team, kind, t, data) VALUES (?, ?, ?, ?, ?, ?)'),
       updateStroke: p('UPDATE strokes SET data = ? WHERE id = ?'),
       strokesIn: p(`SELECT chunk, team, kind, t, data FROM strokes
-                    WHERE chunk IN (SELECT value FROM json_each(?)) ORDER BY t DESC, id DESC`),
+                    WHERE chunk IN (SELECT value FROM json_each(?)) ORDER BY id DESC`),
       strokesAfter: p('SELECT id, chunk, team, kind, t, data FROM strokes WHERE id > ? ORDER BY id LIMIT ?'),
       strokesInChunks: p(`SELECT id, chunk, team, kind, t, data FROM strokes
                           WHERE (chunk, id) > (?, ?) AND chunk <= ? ORDER BY chunk, id LIMIT ?`),
@@ -2355,7 +2355,7 @@ export class Store {
 
   /**
    * The most recent `limit` changes in a rectangle, oldest first, each as its team's color. (With the time
-   * of each, so nothing to send as it is: see hourly.ts.)
+   * of each, so nothing to send as it is: see toHours in lapse.ts.)
    */
   edits(x0: number, y0: number, x1: number, y1: number, limit: number): EditTuple[] {
     const chunks: number[] = [];
@@ -2364,12 +2364,7 @@ export class Store {
     }
     const strokes: EditTuple[][] = [];
     let count = 0;
-    /** When the stroke began that made it enough: what's older than that isn't needed (nor more of the same loop). */
-    let enough = -Infinity;
     for (const r of this.q.strokesIn.iterate(JSON.stringify(chunks)) as Iterable<Omit<StrokeRow, 'id'>>) {
-      // (A trail goes on for a few minutes, so one begun earlier may have newer pixels; a loop is all at once.)
-      if (r.t < enough - STROKE_MS - 1000) break;
-      if (r.t <= enough && r.kind) continue;
       const team = teamOfCode(r.team);
       if (!team) continue;
       const color = TEAM_COLORS[team];
@@ -2400,7 +2395,7 @@ export class Store {
       if (list.length) {
         strokes.push(list);
         count += list.length;
-        if (count >= limit && enough < 0) enough = r.t;
+        if (count >= limit) break;
       }
     }
     // Newest strokes were read first; in the order drawn (a stroke spans a few minutes, so by time).

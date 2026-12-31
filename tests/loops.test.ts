@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
 import { io as connect, type Socket } from 'socket.io-client';
 import { createApp } from '../server/app.js';
 import { MOST_SCENES, lookedLike, loopBox, planScenes, takeOut } from '../client/src/loops.js';
 import { gridToLngLat, lineCells, lngLatToCell, type Cell } from '../shared/grid.js';
 import { TEAM_CODE, TEAM_COLORS, TRIP_UPLOAD_PATH, type EditTuple, type FillEvent, type History, type Team } from '../shared/protocol.js';
+import { LAPSE_HOUR_MS } from '../shared/replay.js';
 
 /**
  * Loops shown whole as they fill in, also those the app missed; and the time-lapse of any part of the map,
@@ -216,21 +216,15 @@ test('a loop is taken out of a zoomed-out map tile: what was there before shows,
 const box = (a: Cell, b: Cell) => `x0=${a.x}&y0=${a.y}&x1=${b.x}&y1=${b.y}`;
 const lapse = async (a: Cell, b: Cell, step: number) => (await get(`/api/edits?${box(a, b)}&step=${step}`)).body as History;
 
-/** Makes all that was drawn so far an hour older for the time-lapse, which is told by the hour (see hourly.test.ts). */
-function hourLater() {
-  const { db, openStrokes } = app.store as unknown as { db: DatabaseSync; openStrokes: Map<string, unknown> };
-  db.exec('UPDATE strokes SET t = t - 3600000');
-  openStrokes.clear();
-}
-
-test('the time-lapse of any part of the map, in squares: each change of color once, oldest hour first', async () => {
+test('the time-lapse of any part of the map, in squares: each change of color once, oldest first', async () => {
   const c = at(1000, 1000);
   const corner = { x: c.x & ~7, y: c.y & ~7 };
   const p = (dx: number, dy: number): Cell => ({ x: corner.x + dx, y: corner.y + dy });
+  // (Times are saved to a tenth of a second.)
   (await draw(red, 20, row(p(0, 0), 16))).close();
-  hourLater();
+  await new Promise((r) => setTimeout(r, 150));
   (await draw(blue, 21, row(p(4, 1), 8))).close();
-  hourLater();
+  await new Promise((r) => setTimeout(r, 150));
   const s = await draw(red, 22, ring(p(1, 9), 5, 5));
   s.close();
   const [a, b] = [p(-8, -8), p(31, 31)];
@@ -243,11 +237,12 @@ test('the time-lapse of any part of the map, in squares: each change of color on
   assert.equal(step, 8);
   const sq = (dx: number, dy: number) => [corner.x / 8 + dx, corner.y / 8 + dy];
   // Red goes through two squares; blue takes both; red closes a loop in the one below.
-  const hours = [...new Set(edits.map((e) => Math.floor(e[3] / 3_600_000)))];
-  assert.deepEqual(hours.map((h) => edits.filter((e) => Math.floor(e[3] / 3_600_000) === h).map((e) => e.slice(0, 3)).sort()), [
-    [[...sq(0, 0), TEAM_COLORS.red], [...sq(1, 0), TEAM_COLORS.red]],
-    [[...sq(0, 0), TEAM_COLORS.blue], [...sq(1, 0), TEAM_COLORS.blue]],
-    [[...sq(0, 1), TEAM_COLORS.red]],
+  assert.deepEqual(edits.map((e) => [...e.slice(0, 3)]), [
+    [...sq(0, 0), TEAM_COLORS.red],
+    [...sq(1, 0), TEAM_COLORS.red],
+    [...sq(0, 0), TEAM_COLORS.blue],
+    [...sq(1, 0), TEAM_COLORS.blue],
+    [...sq(0, 1), TEAM_COLORS.red],
   ]);
   assert.ok(edits.every((e, i) => !i || e[3] >= edits[i - 1][3]));
 
@@ -259,7 +254,7 @@ test('the time-lapse of any part of the map, in squares: each change of color on
   const one = await lapse({ x: 0, y: 0 }, { x: 2 ** L - 1, y: 2 ** L - 1 }, 2 ** 60);
   assert.equal(one.step, 2 ** L, 'at most one square');
   assert.ok(one.edits.every((e) => e[0] === 0 && e[1] === 0));
-  assert.deepEqual(one.edits.map((e) => e[2]).slice(0, 3), [TEAM_COLORS.red, TEAM_COLORS.blue, TEAM_COLORS.red], 'each time another team drew');
+  assert.deepEqual(one.edits.map((e) => e[2]).slice(0, 3), [TEAM_COLORS.blue, TEAM_COLORS.red, TEAM_COLORS.blue], 'each time another team drew');
 
   // Installed versions ask without squares, and are told as they were that it's too big an area.
   const old = await get(`/api/edits?${box({ x: 0, y: 0 }, { x: 10_000, y: 10 })}`);
@@ -283,7 +278,7 @@ test('a time-lapse with too many changes to play comes in bigger squares', async
   // Read by rows of the map or stroke by stroke, it is the same.
   const strip = await new TimeLapses(app.store, 1e6).of({ ...area, y0: c.y - 5000, y1: c.y + 5000, step: 256 });
   const whole = await new TimeLapses(app.store, 1e6).of({ ...area, step: 2048 });
-  const hours = (edits: EditTuple[]) => new Set(edits.map((e) => `${e[2]} ${Math.floor(e[3] / 3_600_000)}`));
+  const hours = (edits: EditTuple[]) => new Set(edits.map((e) => `${e[2]} ${Math.floor(e[3] / LAPSE_HOUR_MS)}`));
   assert.ok([...hours(whole.edits)].every((h) => hours(strip.edits).has(h)));
 });
 

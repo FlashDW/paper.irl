@@ -87,7 +87,7 @@ import {
 import { runsOf, spansOf } from '../shared/runs.js';
 import { streakOn } from '../shared/streak.js';
 import { lookBefore } from './before.js';
-import { TimeLapses } from './lapse.js';
+import { TimeLapses, toHours } from './lapse.js';
 import { holesAlong, holesAt, inSpans, spanIndex, type SpanIndex } from './enclose.js';
 
 export interface AppOptions {
@@ -1916,7 +1916,7 @@ export function createApp(opts: AppOptions) {
    * History of a rectangle for time-lapse replay. The app says how many pixels a side its squares are to
    * be (`step`: a power of two, more the further out its map is), and gets all of it: see lapse.ts. Without
    * that, as from versions before 1.6, a small one only: its most recent EDIT_REPLAY_LIMIT changes. Either
-   * way it's told to the hour only, for nobody to be followed with it: see hourly.ts.
+   * way the times are only the hour: see toHours.
    */
   const lapses = new TimeLapses(store, EDIT_REPLAY_LIMIT, () => closing);
   app.get('/api/edits', async (req, res) => {
@@ -1930,8 +1930,8 @@ export function createApp(opts: AppOptions) {
       let step = 1;
       while (step < least || side / step > MAX_REPLAY_SQUARES) step *= 2;
       if (step === 1) {
-        const edits = lapses.pixels({ x0, y0, x1, y1 });
-        if (edits) return res.json({ edits, step } satisfies History);
+        const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
+        if (edits.length < EDIT_REPLAY_LIMIT) return res.json({ edits: toHours(edits), step } satisfies History);
         step = 2;
       }
       return res.json((await lapses.of({ x0, y0, x1, y1, step })) satisfies History);
@@ -1939,7 +1939,8 @@ export function createApp(opts: AppOptions) {
     if (x1 - x0 > MAX_REPLAY_CELLS || y1 - y0 > MAX_REPLAY_CELLS) {
       return res.status(400).json({ error: say(req)('Zoom in further to replay this area.') });
     }
-    res.json(lapses.latest({ x0, y0, x1, y1 }));
+    const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
+    res.json({ edits: toHours(edits), truncated: edits.length >= EDIT_REPLAY_LIMIT });
   });
 
   /**
