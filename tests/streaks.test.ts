@@ -239,13 +239,23 @@ test('playing: days go by the clock on the phone, also for what it sends later',
     await old.emitWithAck('location', { ...spot(home), accuracy: 5 });
     const bens = (await (await fetch(`${url}/api/me`, { headers: { authorization: `Bearer ${ben}` } })).json()) as PlayerStats;
     assert.deepEqual(bens.streak, { days: 1, last: jan(11) });
-    // Nobody else sees any of it.
-    const seen = (await (await fetch(`${url}/api/players/Ann`)).json()) as PlayerStats;
-    assert.deepEqual([seen.streak, seen.progress], [undefined, undefined]);
+    // On their profile, others see how many days it is, but not the day they last drew, nor what else they did.
+    const seen = async (name: string) => (await (await fetch(`${url}/api/players/${name}`)).json()) as PlayerStats;
+    const anns = await seen('Ann');
+    assert.deepEqual([anns.streakDays, anns.streak, anns.progress], [0, undefined, undefined], 'over: last drawn on the 9th');
+    assert.equal((await me()).streakDays, undefined, 'your own comes with its last day');
+    // Ben's zone isn't known, so his lasts until the 12th is over everywhere: at noon on the 13th in London.
+    const bensOnThe = async (day: number, hour: number) => ((now = Date.UTC(2027, 0, day, hour)), (await seen('Ben')).streakDays);
+    assert.deepEqual([await bensOnThe(12, 3), await bensOnThe(13, 11), await bensOnThe(13, 12)], [1, 1, 0]);
+    await post('/api/register', { username: 'Cleo', password: 'secret123' });
+    assert.equal((await seen('Cleo')).streakDays, 0, 'never drew');
     // A made-up time zone is not used.
     const odd = await join1('Moon/Base');
     now += 10 * DAY;
-    assert.deepEqual(await drew(odd), { days: 1, last: jan(21) });
+    assert.deepEqual(await drew(odd), { days: 1, last: jan(23) });
+    // Ann's days end at midnight in New York, for whoever looks: until the 24th is over there.
+    const annsAt = async (at: number) => ((now = at), (await seen('Ann')).streakDays);
+    assert.deepEqual([await annsAt(Date.UTC(2027, 0, 25, 4, 59)), await annsAt(Date.UTC(2027, 0, 25, 5, 0))], [1, 0]);
   } finally {
     for (const s of sockets) s.close();
     await app.close();

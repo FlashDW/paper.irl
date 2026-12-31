@@ -98,6 +98,8 @@ your level on your profile and next to your name on the leaderboards. The list, 
 to keep it going and the longest you've had, and there are achievements for 3, 7, 30 and 100 days. A day
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
+Other players see how many days it is on your profile (from version 1.6 of the app, and on the website), but not
+the day you last drew.
 
 **Friends** (from version 1.6 of the app). **Friends** in your profile has the requests you got and sent, all
 your friends, and a box to ask someone by username; **Add friend** is on every other player's profile too

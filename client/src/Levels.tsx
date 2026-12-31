@@ -2,6 +2,7 @@ import { ACHIEVEMENTS, FRIEND_XP, GOAL_KEYS, STATS, goalText, hasEarned, levelIn
 import { streakOn, type Streak } from '../../shared/streak';
 import { Flame } from './icons';
 import { locale, t } from './lang';
+import { rich } from './rich';
 import { num } from './text';
 
 /** "Level 3", for anyone's profile. */
@@ -66,6 +67,19 @@ export function StreakCard({ streak, best, today }: { streak: Streak | null; bes
           <span className="small muted">{t('longest')}</span>
         </span>
       )}
+    </div>
+  );
+}
+
+/** Another player's streak, next to the pixels they hold: how many days (0: none right now). */
+export function StreakStat({ days }: { days: number }) {
+  return (
+    <div className="stat">
+      <span className="stat-value streak-days">
+        <Flame lit={days > 0} size={24} />
+        <span>{rich('<b>{n}</b> {n|day|days}', { n: days })}</span>
+      </span>
+      <span className="stat-label">{t('Streak')}</span>
     </div>
   );
 }

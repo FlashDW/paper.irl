@@ -50,6 +50,11 @@ export interface PlayerStats {
   progress?: Counts;
   /** The days in a row you've drawn on (null: never yet). Only present for your own account. */
   streak?: Streak | null;
+  /**
+   * Another player's streak as it stands: the days in a row they've drawn on, 0 if it's over. (Not the
+   * day they last drew.) Only present for a player looked up by name.
+   */
+  streakDays?: number;
   /** How you can sign in to your account: only present for your own. */
   account?: Account;
   /** Your account may set its location by hand (LOCATION_TESTERS): only present, and true, if so. */
