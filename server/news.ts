@@ -66,7 +66,7 @@ export const NEWS: readonly News[] = [
   },
   {
     id: 'version-1.5',
-    to: 'owner',
+    to: 'everyone',
     until: '2027-01-10',
     subject: 'Paper.irl 1.5 is out',
     preview: 'See your place in the neighborhood after you draw, and invite friends with just a link.',
