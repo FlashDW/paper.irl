@@ -145,6 +145,7 @@ export function demoScene(at: Cell, team: Team, rival: Team): DemoScene {
       return lo;
     },
     fillAt: (ms) => (ms >= fill.at && ms < fill.at + fill.ms ? fill : null),
+    whenAt: (t) => times.find((_, i) => edits[i][3] > t) ?? total,
   };
 
   /** The time the trail reaches path[i]. */

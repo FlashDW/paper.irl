@@ -1,12 +1,14 @@
 import { addProtocol, type ExpressionSpecification, type Map as MLMap } from 'maplibre-gl';
-import { CLEAR_COLORS, TEAM_COLORS, TEAMS, type Team } from '../../shared/protocol';
+import { CLEAR_COLORS, TEAM_COLORS, TEAMS, teamOfCode, type Team } from '../../shared/protocol';
+import { takeOut } from './loops';
 import { teamShape, type Rgb } from './mapPictures';
-import { teamHex } from './teamColors';
+import { colorBlind, teamHex } from './teamColors';
 
 /**
  * What color-blind mode adds to the map (see teamColors.ts): each team's shape in the middle of its
  * pixels, once they are big enough; the same shapes spread over the areas of an open leaderboard; and
- * the zoomed-out view, which the server draws in the usual colors, recolored here on the phone.
+ * the zoomed-out view, which the server draws in the usual colors, recolored here on the phone. (There,
+ * loops about to be shown filling in are taken out of it too: see CanvasMap.showLoops.)
  */
 
 /** The team a feature is for (`t`), as a color. */
@@ -64,11 +66,9 @@ function clearPixel(px: number): number {
   return clear;
 }
 
-/** The address of a map tile to be recolored (see below). */
-export const recolored = (tileUrl: string) => `recolor://${tileUrl}`;
-
-addProtocol('recolor', async ({ url }, abort) => {
-  const r = await fetch(url.slice('recolor://'.length), { signal: abort.signal });
+/** A map tile from the server, with its picture changed here (a number for each pixel: see pixelOf). */
+async function changedTile(url: string, abort: AbortController, change: (px: Uint32Array) => void) {
+  const r = await fetch(url, { signal: abort.signal });
   if (!r.ok) throw new Error(`Map tile: ${r.status}`);
   const tile = await createImageBitmap(await r.blob());
   const canvas = document.createElement('canvas');
@@ -77,7 +77,33 @@ addProtocol('recolor', async ({ url }, abort) => {
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(tile, 0, 0);
   const picture = g.getImageData(0, 0, tile.width, tile.height);
-  const px = new Uint32Array(picture.data.buffer);
-  for (let i = 0; i < px.length; i++) if (px[i]) px[i] = clearPixel(px[i]); // (0: nothing drawn there)
+  change(new Uint32Array(picture.data.buffer));
   return { data: await createImageBitmap(picture) };
+}
+const recolor = (px: Uint32Array) => {
+  for (let i = 0; i < px.length; i++) if (px[i]) px[i] = clearPixel(px[i]); // (0: nothing drawn there)
+};
+
+/** The address of a map tile to be recolored. */
+export const recolored = (tileUrl: string) => `recolor://${tileUrl}`;
+addProtocol('recolor', ({ url }, abort) => changedTile(url.slice('recolor://'.length), abort, recolor));
+
+/** Loops to take out of map tiles, by a number of their own in the tiles' address: the latest few. */
+const out = new Map<number, { level: number; loops: Parameters<typeof takeOut>[3] }>();
+let outs = 0;
+/** The address of map tiles that show these loops not filled in yet (in the colors shown now). */
+export function withoutLoops(tileUrl: string, level: number, loops: Parameters<typeof takeOut>[3]) {
+  out.set(++outs, { level, loops });
+  out.delete(outs - 4);
+  return `loops://${outs}/${tileUrl}`;
+}
+const usual = (code: number) => pixelOf(TEAM_COLORS[teamOfCode(code) ?? 'red']);
+addProtocol('loops', ({ url }, abort) => {
+  const [, id, tileUrl] = /^loops:\/\/(\d+)\/(.*)$/.exec(url)!;
+  const [z, x, y] = /\/tiles\/(\d+)\/(\d+)\/(\d+)\.png/.exec(tileUrl)!.slice(1).map(Number);
+  const o = out.get(Number(id));
+  return changedTile(tileUrl, abort, (px) => {
+    if (o) takeOut(px, { z, x, y }, o.level, o.loops, usual);
+    if (colorBlind()) recolor(px);
+  });
 });

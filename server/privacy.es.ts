@@ -45,9 +45,10 @@ conectado y, mientras dibujas, el último lugar dibujado durante un día como m�
 pueda continuar desde ahí: nunca se guarda de forma permanente ni se le muestra a nadie. Si se corta la
 conexión mientras dibujas, los lugares por los que pasas se guardan en tu dispositivo hasta que vuelva
 (durante un día como máximo), para que todavía se puedan dibujar.</p>
-<p>El servidor también guarda en su memoria la forma de lo que estás dibujando, para que la app te la pueda
-mostrar después: hasta una hora después de que te detengas, o durante un día como máximo si pierdes la
-conexión antes. Nadie más puede verla.</p>
+<p>El servidor también guarda en su memoria la forma de lo que estás dibujando y los circuitos que cierras
+mientras dibujas, con el lugar donde están, para que la app te los pueda mostrar después: hasta una hora
+después de que te detengas, o durante un día como máximo si pierdes la conexión antes. Nadie más puede
+verlos ahí.</p>
 <p>El dibujo también continúa con la pantalla bloqueada o mientras usas otras apps. Mientras está activado, la
 app sigue usando tu ubicación en segundo plano (tu iPhone muestra que lo hace) y envía los lugares por los que
 pasas al servidor del juego sobre la marcha, más o menos cada 10 segundos, donde se usan de la misma manera:

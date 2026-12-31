@@ -21,16 +21,23 @@ export function clampLat(lat: number) {
   return Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
 }
 
-/** Longitude/latitude → integer cell. */
-export function lngLatToCell(lng: number, lat: number, level: number): Cell {
+/** Longitude/latitude → where that is on the grid, in cells from its top left (not whole ones). */
+export function lngLatToGrid(lng: number, lat: number, level: number): { x: number; y: number } {
   const n = cellsPerSide(level);
   const wrapped = ((((lng + 180) % 360) + 360) % 360) - 180;
   const rad = (clampLat(lat) * Math.PI) / 180;
   const fx = (wrapped + 180) / 360;
   const fy = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+  return { x: fx * n, y: fy * n };
+}
+
+/** Longitude/latitude → integer cell. */
+export function lngLatToCell(lng: number, lat: number, level: number): Cell {
+  const n = cellsPerSide(level);
+  const { x, y } = lngLatToGrid(lng, lat, level);
   return {
-    x: Math.min(n - 1, Math.max(0, Math.floor(fx * n))),
-    y: Math.min(n - 1, Math.max(0, Math.floor(fy * n))),
+    x: Math.min(n - 1, Math.max(0, Math.floor(x))),
+    y: Math.min(n - 1, Math.max(0, Math.floor(y))),
   };
 }
 

@@ -446,6 +446,16 @@ interface Loss {
   piece: number;
 }
 
+/** A piece of the history, as in the table `strokes`. */
+export interface StrokeRow {
+  id: number;
+  chunk: number;
+  team: number;
+  kind: number;
+  t: number;
+  data: Uint8Array;
+}
+
 /** A stored block, with or without its pixels. */
 interface BlockRow {
   id: number;
@@ -649,6 +659,9 @@ export class Store {
       updateStroke: p('UPDATE strokes SET data = ? WHERE id = ?'),
       strokesIn: p(`SELECT chunk, team, kind, t, data FROM strokes
                     WHERE chunk IN (SELECT value FROM json_each(?)) ORDER BY id DESC`),
+      strokesAfter: p('SELECT id, chunk, team, kind, t, data FROM strokes WHERE id > ? ORDER BY id LIMIT ?'),
+      strokesInChunks: p(`SELECT id, chunk, team, kind, t, data FROM strokes
+                          WHERE (chunk, id) > (?, ?) AND chunk <= ? ORDER BY chunk, id LIMIT ?`),
       hoodsAt: p(`SELECT * FROM neighbourhoods WHERE west <= ? AND east >= ? AND south <= ? AND north >= ?`),
       hoodsIn: p(`SELECT * FROM neighbourhoods WHERE east >= ? AND west <= ? AND north >= ? AND south <= ?`),
       upsertHood: p(`INSERT INTO neighbourhoods (id, name, kind, area, west, south, east, north, rings, fetched_at)
@@ -1988,6 +2001,16 @@ export class Store {
     }
   }
 
+  /** The first `n` strokes after the one with this id. */
+  strokesAfter(id: number, n: number): StrokeRow[] {
+    return this.q.strokesAfter.all(id, n) as unknown as StrokeRow[];
+  }
+
+  /** The first `n` strokes after (chunk, id), by chunk and then by id, up to chunk `last`. */
+  strokesInChunks(chunk: number, id: number, last: number, n: number): StrokeRow[] {
+    return this.q.strokesInChunks.all(chunk, id, last, n) as unknown as StrokeRow[];
+  }
+
   /** The most recent `limit` changes in a rectangle, oldest first, each as its team's color. */
   edits(x0: number, y0: number, x1: number, y1: number, limit: number): EditTuple[] {
     const chunks: number[] = [];
@@ -1996,8 +2019,7 @@ export class Store {
     }
     const strokes: EditTuple[][] = [];
     let count = 0;
-    type StrokeRow = { chunk: number; team: number; kind: number; t: number; data: Uint8Array };
-    for (const r of this.q.strokesIn.iterate(JSON.stringify(chunks)) as Iterable<StrokeRow>) {
+    for (const r of this.q.strokesIn.iterate(JSON.stringify(chunks)) as Iterable<Omit<StrokeRow, 'id'>>) {
       const team = teamOfCode(r.team);
       if (!team) continue;
       const color = TEAM_COLORS[team];

@@ -354,6 +354,7 @@ export interface ChunkRuns {
  * before the pixels themselves ('runs').
  */
 export interface FillEvent {
+  /** Goes up with each loop, also after the server has restarted. */
   id: number;
   team: Team;
   /** The cell that closed the loop. */
@@ -368,6 +369,19 @@ export interface FillEvent {
   big: boolean;
   /** Only to the player who closed it. */
   mine?: true;
+  /**
+   * Only to them: what was drawn inside before (left out: nothing), as flat runs [y, x0, x1, team code, …]
+   * of squares `step` cells a side (y and x in squares from the grid's top left; x1 included).
+   */
+  before?: { step: number; runs: number[] };
+}
+
+/**
+ * The loops you closed on a trip (GET /api/loops), in the order you did: for the app to play again those
+ * it missed while the phone was locked, say.
+ */
+export interface TripLoops {
+  loops: FillEvent[];
 }
 
 /**
@@ -375,3 +389,14 @@ export interface FillEvent {
  * pixels of a filled-in loop (all of a loop's pixels have the same time).
  */
 export type EditTuple = [x: number, y: number, color: number, t: number, fill?: 1];
+
+/**
+ * The history of a part of the map (GET /api/edits), oldest first. Zoomed out, x and y don't count
+ * pixels but squares of `step` × `step` of them, from the grid's top left: each with the color of the
+ * newest pixel drawn in it.
+ */
+export interface History {
+  edits: EditTuple[];
+  /** A power of two (1: pixels). */
+  step: number;
+}

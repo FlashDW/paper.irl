@@ -6,7 +6,7 @@ import type {
   BoardScope,
   ChunkRuns,
   Drawing,
-  EditTuple,
+  History,
   Invites,
   Leaderboard,
   LoginProvider,
@@ -17,6 +17,7 @@ import type {
   ReportReason,
   ServerConfig,
   SignInReply,
+  TripLoops,
 } from '../../shared/protocol';
 
 import type { AlertKind, LandAlert } from '../../shared/alerts';
@@ -89,7 +90,7 @@ const post = (path: string, body: object, token?: string | null) =>
     body: JSON.stringify(body),
   });
 
-type Area = { x0: number; y0: number; x1: number; y1: number };
+export type Area = { x0: number; y0: number; x1: number; y1: number };
 const box = (a: Area) => `x0=${a.x0}&y0=${a.y0}&x1=${a.x1}&y1=${a.y1}`;
 
 /** What Google or Apple give when a player signs in with them. */
@@ -141,6 +142,9 @@ export const api = {
   /** The shape of what you drew on a trip (its id), while the server has it. */
   drawing: (token: string, trip: number) =>
     request(`/api/drawing?trip=${trip}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Drawing>(r)),
+  /** The loops you closed on a trip after the one with id `after`, while the server has them. */
+  loops: (token: string, trip: number, after: number) =>
+    request(`/api/loops?trip=${trip}&after=${after}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<TripLoops>(r)),
   /** Who invited you, and who you invited. */
   invites: (token: string) => request('/api/invites', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Invites>(r)),
   /** Says who invited you after all, and joins their team (only before drawing anything). */
@@ -220,5 +224,6 @@ export const api = {
     request(`/api/chunks/${cx}/${cy}`, { signal }).then((r) => json<ChunkRuns>(r)),
   heat: (level: number, a: Area, signal?: AbortSignal) =>
     request(`/api/heat?level=${level}&${box(a)}`, { signal }).then((r) => json<{ level: number; cells: number[] }>(r)),
-  edits: (a: Area) => request(`/api/edits?${box(a)}`).then((r) => json<{ edits: EditTuple[]; truncated: boolean }>(r)),
+  /** The history of a part of the map, in squares of about `step` pixels a side. */
+  edits: (a: Area, step: number, signal?: AbortSignal) => request(`/api/edits?${box(a)}&step=${step}`, { signal }).then((r) => json<History>(r)),
 };

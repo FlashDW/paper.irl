@@ -48,8 +48,6 @@ export const ES = {
   'Time-lapse position': 'Momento de la cámara rápida',
   'Close time-lapse': 'Cerrar la cámara rápida',
   '{n} / {total} edits': '{n} / {total} cambios',
-  '(latest only)': '(solo los últimos)',
-  'Zoom in closer to replay an area.': 'Acércate más para ver una zona en cámara rápida.',
   'Nothing has been drawn here yet.': 'Aquí todavía no hay nada dibujado.',
 
   // Someone new: the first screen, and the one with their team.

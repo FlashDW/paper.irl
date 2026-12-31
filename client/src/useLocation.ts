@@ -155,8 +155,15 @@ export const allowLocation = async () => source.available() && (await source.ask
 export function useLocation(
   enabled: boolean,
   simulated: { lat: number; lng: number } | null,
+  /** Told of the fixes that don't count as a move (see isJitter). */
+  onWander?: (fix: { lat: number; lng: number; accuracy: number }) => void,
 ): [GeoState, () => Promise<GeoState>] {
+  const wander = useRef(onWander);
+  wander.current = onWander;
+  /** The last fix that counted. */
+  const kept = useRef<GeoState>({ status: 'idle' });
   const [real, setReal] = useState<GeoState>({ status: 'idle' });
+  kept.current = real;
   const [watchRun, setWatchRun] = useState(0);
   const stopWatch = useRef<(() => void) | null>(null);
   // In the app, the watch stops while Paper.irl is in the background, where the page is paused and
@@ -187,7 +194,10 @@ export function useLocation(
     }
     setReal((s) => (s.status === 'ok' ? s : { status: 'locating' }));
     const stop = source.watch(
-      (next) => setReal((prev) => (isJitter(prev, next) ? prev : { status: 'ok', ...next, simulated: false })),
+      (next) => {
+        if (isJitter(kept.current, next)) wander.current?.(next);
+        setReal((prev) => (isJitter(prev, next) ? prev : { status: 'ok', ...next, simulated: false }));
+      },
       (trouble) => {
         if (trouble === 'denied') return setReal({ status: 'denied' });
         // A slow or missed update (common indoors) is not fatal: the watch keeps trying, so keep the

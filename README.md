@@ -21,6 +21,8 @@ areas cost the server almost nothing to keep: a loop round a 50 km square (16 mi
 in about 5 seconds and takes about 1 MB on disk, history included. When a loop closes, its new
 color floods out across the map from where you closed it, with a glowing edge and sparkles, then
 flashes once as it settles (and "+N pixels" rises for you); everyone watching that spot sees the flood.
+Your map zooms out so that you see all of it fill in, then goes back to you. Loops that closed while the
+phone was locked or you were in another app fill in when you're back.
 
 While you draw, a white line over your trail shows the part you've drawn since your last loop
 closed, so you can see the ring you're making; it starts again from where you are each time a loop
@@ -130,7 +132,8 @@ Neighbourhood borders come from a free, shared map server, so the first look at 
 can take a minute or two (the panel says when it is still loading); the server looks them up ahead
 of time wherever players have been or drawn, and after that they are kept and appear at once. The
 **time-lapse** button replays how the area on screen was colored: trails pixel by pixel, and each
-filled-in loop as one flood from where it closed.
+filled-in loop as one flood from where it closed. It works at any zoom, up to the whole globe, where it
+plays in bigger squares, and the map can be moved and zoomed while it's open.
 
 **Color-blind mode** (your profile, under **Display**) swaps the teams' colors for shades that every
 kind of color blindness can tell apart, and gives each team a shape: a triangle for Red, a square for
@@ -433,6 +436,14 @@ listed in `.env.example`.
   sends `fillDone` when the background fill is finished. The map floods it in on a canvas over the
   map (`client/src/fillFx.ts`), holding the affected pixels at their old look until the flood
   reaches them, and fades once the map has drawn the new pixels (zoomed out: the new overview tiles).
+  The player who closed it sees it whole (`CanvasMap.showLoops`): the map zooms out, or moves, until all
+  of it is in the free part of the screen, floods it in and goes back to where it was; moving the map
+  ends that. Theirs says what was drawn in there before (`server/before.ts`), to show until the flood
+  comes. The server keeps the loops of a trip in memory, as long as its shape, and the app asks for
+  those it hasn't shown when it's back from the background or a locked phone (`GET /api/loops?trip=…&after=…`),
+  and plays them one after another as they were closed, near ones in one view and at most four views
+  (`client/src/loops.ts`, `client/src/useLoops.ts`). Until its turn, a missed loop is taken back out of
+  what the map shows, pixels and overview tiles alike.
   It rejects imprecise (`MAX_ACCURACY_M`, 150 m) and
   implausible fixes (faster than `MAX_SPEED_MPS`, 120 m/s, over more than 250 m), draws nothing from
   fixes worse than `DRAW_ACCURACY_M` (40 m), and starts a new stretch after a 2-minute or 1 km gap.
@@ -503,6 +514,11 @@ listed in `.env.example`.
     cell to the next with the time between (merged over up to 10 minutes or 2,000 cells), and filled
     loops as their rows of cells (first and last cell per row). `/api/edits` marks a loop's pixels,
     and the time-lapse (`shared/replay.ts`) plays each loop as one flood rather than row by row.
+    Zoomed out, the app asks for squares of `step` pixels a side that are big enough to see, and gets
+    each change of a square's color (`server/lapse.ts`), in bigger squares still if that's more than
+    50,000. All of the history may have to be read for that, so it goes a slice at a time, one time-lapse
+    after another, and the game carries on meanwhile. Versions before 1.6 don't say `step`, and are
+    refused more than 4,096 pixels a side.
 
   A walked trail costs about 12 bytes a pixel in all (it was about 150 before version 5); a filled
   loop, a few bytes per 64×64 block. Older databases are upgraded automatically on start (see
@@ -547,7 +563,13 @@ listed in `.env.example`.
   on the globe, fading out between z7.5 and z11 as the pixels themselves come into view. Your
   own position is a dot in your team's color with the pixel you're on outlined (dashed while drawing
   is off) and a dark beam turned to the compass heading (`client/src/useHeading.ts`), shown once the
-  globe has flattened into the flat map (from zoom 12).
+  globe has flattened into the flat map (from zoom 12). Locations come about once a second, so the dot
+  glides from each to the next at an even pace, and the map with it while it follows you; the pixels
+  the server says you drew grow in as the dot gets to them, and the trail's line with them
+  (`client/src/glide.ts`, `CanvasMap.setMe`). Moves too small to count (under 10 m) move the dot too,
+  but draw nothing. Close up, the outer corners of what is drawn are round: only a look, a pixel is
+  still a square (the overview tiles beneath, with their square corners, are hidden there once the
+  pixels have loaded).
   iOS may take an app's graphics away while it is in the background. MapLibre gets them back and sets
   the map up as it was, but has no sources or layers until then, so everything that changes those goes
   through `client/src/mapParts.ts`, which holds the changes back meanwhile. The map's small pictures

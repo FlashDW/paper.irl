@@ -26,7 +26,7 @@ import {
 } from '../../shared/protocol';
 import { takenText } from '../../shared/alerts';
 import { onAlerts, useAlerts, type AlertNote, type NoticeKind } from './alerts';
-import { api, clearToken, getToken, setToken, type ServerError } from './api';
+import { api, clearToken, getToken, setToken, type Area, type ServerError } from './api';
 import { CanvasMap, LIVE_MIN_ZOOM, type AreaProps } from './canvasMap';
 import { homeCountry } from './homeCountry';
 import { hintFor, isNew, isStill, STILL_AFTER_MS, type Later } from './coach';
@@ -49,6 +49,7 @@ import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { MeetTeam, StartCard } from './Start';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
+import { useLoops } from './useLoops';
 import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
 import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
@@ -92,7 +93,9 @@ type Offer = NoticeKind | 'friend';
 /** Land another team took, told while playing (`at` null), or shown on the map after tapping the alert. */
 type LandCard = { text: string; at: number | null };
 /** A time-lapse playing: `pos` is how far into it (ms; see shared/replay.ts). */
-type Replay = { plan: ReplayPlan; truncated: boolean; pos: number; playing: boolean };
+type Replay = { plan: ReplayPlan; loaded: Lapse; pos: number; playing: boolean };
+/** The part of the map it is of, in squares of `step` pixels a side (`asked`: as asked for; the server's may be bigger). */
+type Lapse = { area: Area; asked: number; step: number };
 /** What you drew, once it is over: a card shows it, to share (`rows`: its shape, once the server has told; empty: it doesn't have it; `where`: the cell you ended in). */
 type Done = { trip: number; team: Team; at: number; rows: string[] | null; where: { x: number; y: number } | null };
 /** The server reuses a leaderboard's count for 10 seconds: this long after a drawing, the new one is in. */
@@ -114,6 +117,8 @@ const PERIOD_KEY = 'paperirl.period';
 const OPENED_KEY = 'paperirl.opened';
 /** With the whole globe on screen, how long the map's credits stay open (OpenStreetMap asks for at least five seconds). */
 const CREDIT_MS = 8000;
+/** With a time-lapse open, it's loaded for another part of the map once that has been still this long. */
+const LAPSE_WAIT_MS = 250;
 /** The scale ("1 pixel ≈ 15 m") shows from this zoom on. */
 const SCALE_MIN_ZOOM = 15.5;
 /** The leaderboard area last picked ("nearby" was the name of the neighbourhood board). The website starts with the world. */
@@ -315,6 +320,8 @@ export function App() {
   const [inBackground, setInBackground] = useState(false);
   /** When a walk recorded in the background was last drawn in (then no "back online" message). */
   const drainedAt = useRef(0);
+  /** The last loop shown filling in on the map (see useLoops.ts). */
+  const loopSeen = useRef(savedTrip?.loop ?? 0);
   /** The trail being drawn since the last loop closed, highlighted on the map (see extendTrail). */
   const trail = useRef<number[][]>([]);
   const [trailVersion, setTrailVersion] = useState(0);
@@ -329,6 +336,7 @@ export function App() {
   /** While drawing, the map keeps you in the middle (until you move the map yourself). */
   const [follow, setFollow] = useState(true);
   const [replay, setReplay] = useState<Replay | null>(null);
+  const [replayLoading, setReplayLoading] = useState(false);
   /**
    * How to play, running (for this team): from your profile, or by itself for someone new (`first`, with
    * whether they let the app use their location), who goes on to draw after it.
@@ -348,7 +356,11 @@ export function App() {
   // and setting your location by hand to the accounts it names (`canSetLocation`).
   const devEnabled = !!config?.devLocationAllowed || !!me?.canSetLocation;
   // (Not behind the update screen of an app too old to play, nor before someone new wants to draw.)
-  const [geo, refreshGeo] = useLocation(!!token && !outdated && (!meet || meet.located), devEnabled ? sim : null);
+  const [geo, refreshGeo] = useLocation(!!token && !outdated && (!meet || meet.located), devEnabled ? sim : null, (fix) => {
+    // (Too small a move to count: only your dot goes along, and the map with it.)
+    const { drawing, follow, replay, tour } = live.current;
+    if (!replay && !tour && cm.current?.wander(fix) && drawing && follow) cm.current.follow(fix.lng, fix.lat);
+  });
   const heading = useHeading(!!token && !outdated);
 
   const mapEl = useRef<HTMLDivElement>(null);
@@ -361,8 +373,8 @@ export function App() {
   const flewHome = useRef(false);
 
   // Latest values for map and socket callbacks.
-  const live = useRef({ here, me, geo, replay, drawing, zoom, walk, resumable, autoResume });
-  live.current = { here, me, geo, replay, drawing, zoom, walk, resumable, autoResume };
+  const live = useRef({ here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour });
+  live.current = { here, me, geo, replay, drawing, zoom, walk, resumable, autoResume, follow, tour };
 
   const say = useCallback((text: string, tone: Toast['tone'] = 'info') => setToast({ id: Date.now(), text, tone }), []);
   useEffect(appReady, []);
@@ -788,6 +800,7 @@ export function App() {
       if (live.current.drawing) s.emit('draw', { on: true, trip: trip.current });
       void sendHeld(s).then((sent) => {
         if (sent > 1 && live.current.drawing && Date.now() - drainedAt.current > 60_000) say(t('Back online. Drawing the path you took while offline.'), 'ok');
+        void loops.look();
       });
     });
     s.on('disconnect', (reason) => {
@@ -804,7 +817,8 @@ export function App() {
     s.on('runs', (update: ChunkRuns) => cm.current?.applyRuns(update));
     // A loop was filled in (just before its pixels come): it floods in on the map.
     s.on('fill', (ev: FillEvent) => {
-      cm.current?.fill(ev);
+      if (ev.mine) loops.closed(ev);
+      else cm.current?.fill(ev);
       if (ev.mine && !document.hidden) buzz([18, 40, 28]);
     });
     s.on('fillDone', ({ id }: { id: number }) => cm.current?.fillDone(id));
@@ -841,8 +855,8 @@ export function App() {
     persistTimer.current = 0;
     const { me, drawing, walk, resumable, autoResume } = live.current;
     const waiting = resumable ?? autoResume;
-    if (drawing && me) saveTrip({ user: me.username, key: me.key, at: Date.now(), trip: trip.current, walk, held: held.current, last: lastSent.current, trail: trail.current });
-    else if (waiting) saveTrip({ ...waiting, held: held.current, last: lastSent.current });
+    if (drawing && me) saveTrip({ user: me.username, key: me.key, at: Date.now(), trip: trip.current, walk, held: held.current, last: lastSent.current, trail: trail.current, loop: loopSeen.current });
+    else if (waiting) saveTrip({ ...waiting, held: held.current, last: lastSent.current, loop: loopSeen.current });
   }, []);
   /** persistTrip within a second (fixes can come back by the hundred). */
   const persistSoon = useCallback(() => {
@@ -968,8 +982,20 @@ export function App() {
     void sendHeld(s).then(() => {
       const g = live.current.geo;
       if (g.status === 'ok') void sendLocation(g);
+      void loops.look();
     });
   };
+  /** The loops you close, shown whole as they fill in, and the ones you missed when you're back. */
+  const loops = useLoops({
+    map: cm,
+    token,
+    trip,
+    seen: loopSeen,
+    free: !panel && !replay && !tour && !meet && !loggingIn && !resetLink && (!keep || keep === 'card'),
+    arrived: () => flewHome.current,
+    gathering: () => holdBack.current || sendingHeld.current,
+    home: () => (drawing && follow && geo.status === 'ok' ? [geo.lng, geo.lat] : null),
+  });
   const geoKey = geo.status === 'ok' ? `${geo.lat},${geo.lng},${geo.accuracy},${geo.simulated},${!!geo.stale}` : geo.status;
   useEffect(() => {
     if (geo.status !== 'ok') {
@@ -1087,6 +1113,7 @@ export function App() {
       token && me && geo.status === 'ok' && !replay
         ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy, team: me.team, drawing, heading }
         : null,
+      true,
     );
   }, [geoKey, me?.team, drawing, heading, token, !!replay, config, tour]);
 
@@ -1122,8 +1149,9 @@ export function App() {
       } else if (hiddenAt) {
         const seconds = Math.round((Date.now() - hiddenAt) / 1000);
         hiddenAt = 0;
-        if (inBackground) void takeBackground();
-        else if (seconds >= 3) setPaused({ id: Date.now(), seconds });
+        if (inBackground) return void takeBackground();
+        void loops.look();
+        if (seconds >= 3) setPaused({ id: Date.now(), seconds });
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -1651,26 +1679,64 @@ export function App() {
   }, [worldTint]);
 
   // ---- time-lapse ----
-  const startReplay = async () => {
-    const m = cm.current;
-    if (!m) return;
-    if (zoom < LIVE_MIN_ZOOM - 1.5) return say(t('Zoom in closer to replay an area.'));
+  /** Its history on the way from the server. */
+  const lapseCtrl = useRef<AbortController | null>(null);
+  const loadLapse = async () => {
+    lapseCtrl.current?.abort();
+    const ctrl = (lapseCtrl.current = new AbortController());
+    const { area, step: asked } = cm.current!.replayView();
     try {
-      const { edits, truncated } = await api.edits(m.visibleCells());
-      if (!edits.length) return say(t('Nothing has been drawn here yet.'));
+      const { edits, step } = await api.edits(area, asked, ctrl.signal);
+      return ctrl.signal.aborted || !cm.current ? null : { edits, loaded: { area, asked, step } };
+    } catch (e) {
+      if (ctrl.signal.aborted) return null;
+      throw e;
+    } finally {
+      if (lapseCtrl.current === ctrl) lapseCtrl.current = null;
+    }
+  };
+  const startReplay = async () => {
+    if (!cm.current || replayLoading) return;
+    setReplayLoading(true);
+    try {
+      const got = await loadLapse();
+      if (!got) return;
+      if (!got.edits.length) return say(t('Nothing has been drawn here yet.'));
       setPanel(null);
       setFollow(false);
-      const plan = planReplay(edits);
-      m.startReplay(plan);
-      setReplay({ plan, truncated, pos: 0, playing: true });
+      const plan = planReplay(got.edits);
+      cm.current.startReplay(plan, got.loaded.step);
+      setReplay({ plan, loaded: got.loaded, pos: 0, playing: true });
     } catch (e) {
       say((e as Error).message, 'error');
+    } finally {
+      setReplayLoading(false);
     }
   };
   const stopReplay = () => {
+    lapseCtrl.current?.abort();
     cm.current?.endReplay();
     setReplay(null);
   };
+  // The map can be moved and zoomed meanwhile: then the time-lapse goes on from the same moment, with
+  // what's in view now.
+  useEffect(() => {
+    if (!replay || !cm.current) return;
+    const { area: a, step } = cm.current.replayView();
+    const { area: b, asked } = replay.loaded;
+    if (step === asked && a.x0 >= b.x0 && a.y0 >= b.y0 && a.x1 <= b.x1 && a.y1 <= b.y1) return lapseCtrl.current?.abort();
+    const timer = setTimeout(async () => {
+      const got = await loadLapse().catch(() => null); // (The next move tries again.)
+      const now = live.current.replay;
+      if (!got?.edits.length || !now) return;
+      const plan = planReplay(got.edits);
+      const shown = now.plan.countAt(now.pos);
+      const pos = now.pos >= now.plan.total ? plan.total : shown ? plan.whenAt(now.plan.edits[shown - 1][3]) : 0;
+      cm.current!.startReplay(plan, got.loaded.step, pos);
+      setReplay({ ...now, plan, loaded: got.loaded, pos });
+    }, LAPSE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [mapMoves, !!replay]);
   useEffect(() => {
     if (!replay?.playing) return;
     let raf = 0;
@@ -1788,7 +1854,7 @@ export function App() {
         </p>
       )}
       <div
-        className={`map-loading${(pixelsLoading || bordersLoading) && !noMap && !replay && !tour ? ' on' : ''}${boardOpen ? ' over-board' : token ? '' : ' over-card'}`}
+        className={`map-loading${(pixelsLoading || bordersLoading || replayLoading) && !noMap && !replay && !tour ? ' on' : ''}${boardOpen ? ' over-board' : token ? '' : ' over-card'}`}
         aria-hidden="true"
       />
 
@@ -1915,8 +1981,7 @@ export function App() {
               <div className="replay-meta">
                 <span>{replayEdit ? new Date(replayEdit[3]).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
                 <span>
-                  {t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
-                  {replay.truncated && ` ${t('(latest only)')}`}
+                  {replay.loaded.step === 1 && t('{n} / {total} edits', { n: replayCount, total: replay.plan.edits.length })}
                 </span>
               </div>
             </div>

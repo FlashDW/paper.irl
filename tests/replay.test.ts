@@ -61,3 +61,29 @@ test('only a marked fill plays as one: a walk drawn all at one moment stays a tr
 test('cells become rows, merged where they touch', () => {
   assert.deepEqual(cellsToSpans([[5, 2], [3, 1], [4, 1], [7, 1], [6, 2]]), [[1, 3, 4], [1, 7, 7], [2, 5, 6]]);
 });
+
+test('a moment in the time-lapse is found again in one of another part of the map', () => {
+  const trail = (x: number, from: number, n: number): EditTuple[] => Array.from({ length: n }, (_, i) => [x + i, 0, RED, from + i * 100]);
+  const plan = planReplay([...trail(0, 1000, 10), [3, 1, RED, 1900, 1], [4, 1, RED, 1900, 1], ...trail(20, 5000, 10)]);
+  assert.equal(plan.whenAt(0), 0, 'before all of it');
+  assert.equal(plan.whenAt(99_999), plan.total, 'after all of it');
+  for (const t of [1000, 1500, 1800, 5000, 5400]) {
+    const shown = plan.countAt(plan.whenAt(t) + 1e-6);
+    assert.equal(plan.edits[shown - 1][3], t);
+    assert.ok(plan.edits[shown][3] > t);
+  }
+  // A fill then hasn't flooded in yet, or has.
+  assert.equal(plan.whenAt(1899), plan.fills[0].at - 150);
+  assert.equal(plan.whenAt(1900), plan.fills[0].at + plan.fills[0].ms);
+});
+
+test('of very many loops only the biggest flood in; the others appear like a trail', () => {
+  const edits: EditTuple[] = [];
+  for (let i = 0; i < 80; i++) for (let k = 0; k <= i; k++) edits.push([k, i * 2, BLUE, 1000 + i, 1]);
+  const plan = planReplay(edits);
+  assert.equal(plan.fills.length, 50);
+  assert.equal(Math.min(...plan.fills.map((f) => f.end - f.start)), 31);
+  assert.equal(plan.edits.length, edits.length);
+  assert.equal(plan.countAt(plan.total), edits.length);
+  assert.ok(plan.total < 20_000, `${plan.total} ms`);
+});

@@ -61,6 +61,7 @@ import {
   type DrawnStep,
   type FillEvent,
   type FriendNews,
+  type History,
   type Invites,
   type Leaderboard,
   type LocationPayload,
@@ -74,9 +75,12 @@ import {
   type ServerConfig,
   type SignInReply,
   type Team,
+  type TripLoops,
   type TripUploadReply,
 } from '../shared/protocol.js';
 import { runsOf, spansOf } from '../shared/runs.js';
+import { lookBefore } from './before.js';
+import { TimeLapses } from './lapse.js';
 import { holesAlong, holesAt, inSpans, spanIndex, type SpanIndex } from './enclose.js';
 
 export interface AppOptions {
@@ -222,6 +226,8 @@ export const isDirectLocal = (addr: string | undefined, headers: Headers) =>
   isLoopback(addr) && !isProxied(headers) && typeof headers.host === 'string' && LOCAL_HOST_RE.test(headers.host);
 const EDIT_REPLAY_LIMIT = 50_000;
 const MAX_REPLAY_CELLS = 4096;
+/** A time-lapse is at most this many squares a side. */
+const MAX_REPLAY_SQUARES = 1024;
 /** Most blocks sent for one heat-map view (the busiest ones). */
 const HEAT_LIMIT = 20_000;
 /** A player can change their username this many times a day (in any 24 hours). */
@@ -259,7 +265,10 @@ interface KeptTrip {
   shape: DrawingShape;
   /** How far it went, in all the steps the shape has. */
   meters: number;
+  /** The loops it closed, as the player's map was told (at most LOOPS_KEPT numbers in all: the last ones). */
+  loops: FillEvent[];
 }
+const LOOPS_KEPT = 60_000;
 /** The shape of a trip that is over is kept for this long, for its picture; at most this many of them. */
 const FINISHED_KEPT_MS = 60 * 60_000;
 const FINISHED_KEPT = 2000;
@@ -288,6 +297,8 @@ interface FillShape {
   at: Cell;
   count: number;
   big: boolean;
+  /** What was drawn there before (for the player who closed it). */
+  before: FillEvent['before'];
 }
 
 /** Fill events carry at most this many rows (huge loops send every few rows). */
@@ -1391,6 +1402,14 @@ export function createApp(opts: AppOptions) {
     if (!kept || !rows.length) return res.status(404).json({ error: 'That drawing isn’t kept any more.' });
     res.json({ rows, meters: kept.meters } satisfies Drawing);
   });
+  /** The loops a player closed on their trip (or the last one, for a while), after the one with id `after`. (Only for them.) */
+  app.get('/api/loops', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return unknown(res);
+    const trip = Number(req.query.trip), after = Number(req.query.after) || 0;
+    const kept = [trips.get(player.id), finished.get(player.id)].find((t) => t?.trip === trip);
+    res.json({ loops: kept?.loops.filter((l) => l.id > after) ?? [] } satisfies TripLoops);
+  });
 
   /** Who invited you, and who you invited. (Nobody else can see either.) */
   app.get('/api/invites', (req, res) => {
@@ -1676,11 +1695,28 @@ export function createApp(opts: AppOptions) {
     res.json({ cx, cy, runs: store.chunkRuns(cx, cy) } satisfies ChunkRuns);
   });
 
-  /** History of a rectangle for time-lapse replay (most recent EDIT_REPLAY_LIMIT changes). */
-  app.get('/api/edits', (req, res) => {
+  /**
+   * History of a rectangle for time-lapse replay. The app says how many pixels a side its squares are to
+   * be (`step`: a power of two, more the further out its map is), and gets all of it: see lapse.ts. Without
+   * that, as from versions before 1.6, a small one only: its most recent EDIT_REPLAY_LIMIT changes.
+   */
+  const lapses = new TimeLapses(store, EDIT_REPLAY_LIMIT, () => closing);
+  app.get('/api/edits', async (req, res) => {
     const [x0, y0, x1, y1] = ['x0', 'y0', 'x1', 'y1'].map((k) => Number(req.query[k]));
     if (![x0, y0, x1, y1].every(isCellInt) || x1 < x0 || y1 < y0) {
       return res.status(400).json({ error: 'Bad area' });
+    }
+    if (req.query.step !== undefined) {
+      const side = Math.max(x1 - x0, y1 - y0) + 1;
+      const least = Math.min(Number(req.query.step), 2 ** L);
+      let step = 1;
+      while (step < least || side / step > MAX_REPLAY_SQUARES) step *= 2;
+      if (step === 1) {
+        const edits = store.edits(x0, y0, x1, y1, EDIT_REPLAY_LIMIT);
+        if (edits.length < EDIT_REPLAY_LIMIT) return res.json({ edits, step } satisfies History);
+        step = 2;
+      }
+      return res.json((await lapses.of({ x0, y0, x1, y1, step })) satisfies History);
     }
     if (x1 - x0 > MAX_REPLAY_CELLS || y1 - y0 > MAX_REPLAY_CELLS) {
       return res.status(400).json({ error: say(req)('Zoom in further to replay this area.') });
@@ -1888,7 +1924,8 @@ export function createApp(opts: AppOptions) {
   };
 
   // ---- loops flooding in on the map ----
-  let fillSeq = 0;
+  // (From the time it is: past every id from before the server last started.)
+  let fillSeq = Date.now();
   /** The chunk rooms someone is in that a loop's fill reaches (spans in order of rows). */
   const fillRooms = (spans: Span[]) => {
     const rooms: string[] = [];
@@ -1920,7 +1957,7 @@ export function createApp(opts: AppOptions) {
     }
     return rooms;
   };
-  /** Tells the map a loop was filled: whoever watches it, and the player who closed it. */
+  /** Tells the map a loop was filled: whoever watches it, and the player who closed it. What it told them. */
   const sendFill = (playerId: number, team: Team, shape: FillShape) => {
     const first = shape.spans[0]?.[0] ?? 0;
     const rows = shape.spans.length ? shape.spans[shape.spans.length - 1][0] - first + 1 : 0;
@@ -1931,7 +1968,16 @@ export function createApp(opts: AppOptions) {
     const rooms = fillRooms(shape.spans);
     // (An empty list of rooms would mean everyone.)
     if (rooms.length) io.to(rooms).except(`p:${playerId}`).emit('fill', ev);
-    io.to(`p:${playerId}`).emit('fill', { ...ev, mine: true } satisfies FillEvent);
+    const mine: FillEvent = { ...ev, mine: true, ...(shape.before && { before: shape.before }) };
+    io.to(`p:${playerId}`).emit('fill', mine);
+    return mine;
+  };
+  /** Keeps a loop with the trip that closed it, for a player whose app missed it (see GET /api/loops). */
+  const keepLoop = (kept: KeptTrip, loop: FillEvent) => {
+    const numbers = (l: FillEvent) => l.spans.length + (l.before?.runs.length ?? 0);
+    kept.loops.push(loop);
+    let all = kept.loops.reduce((n, l) => n + numbers(l), 0);
+    while (all > LOOPS_KEPT && kept.loops.length > 1) all -= numbers(kept.loops.shift()!);
   };
 
   // ---- big loops, filled in the background ----
@@ -2038,7 +2084,7 @@ export function createApp(opts: AppOptions) {
     // Big loops, and anything past FILL_NOW pixels in all for this move, fill in the background.
     if (size > FILL_NOW || out.inside.length + size > FILL_NOW) {
       out.later.push({ spans, id });
-      out.shapes.push({ id, spans, at, count: size, big: true });
+      out.shapes.push({ id, spans, at, count: size, big: true, before: lookBefore(store, spans) });
       view.waiting.push(spanIndex(spans));
       return;
     }
@@ -2052,7 +2098,7 @@ export function createApp(opts: AppOptions) {
         count++;
       }
     }
-    if (count) out.shapes.push({ id, spans, at, count, big: false });
+    if (count) out.shapes.push({ id, spans, at, count, big: false, before: lookBefore(store, spans) });
   };
 
   /** Whether a cell is on the map's grid at all. */
@@ -2077,7 +2123,7 @@ export function createApp(opts: AppOptions) {
     const pixels = store.mergePlayer(from.id, into);
     for (const job of fills) if (job.playerId === from.id) Object.assign(job, { playerId: into.id, team: into.team });
     const last = trips.get(from.id) ?? finished.get(from.id);
-    if (last) finished.set(into.id, { ...last, at: clock() }); // (still there to share)
+    if (last) finished.set(into.id, { ...last, at: clock(), loops: last.loops.map((l) => ({ ...l, team: into.team })) }); // (still there to share)
     for (const kept of [trips, finished, phones, zones]) kept.delete(from.id);
     showPixels(pixels.map(({ x, y }) => ({ pixel: { x, y, team: into.team, t: Date.now() } })));
     const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
@@ -2171,8 +2217,8 @@ export function createApp(opts: AppOptions) {
         if (drawing && trip) {
           // (Back on for the trip that has just ended, with fixes from it that came late: the same drawing.)
           const before = finished.get(player.id);
-          const { shape, meters } = before?.trip === trip ? before : { shape: new DrawingShape(), meters: 0 };
-          trips.set(player.id, (mine = { trip, last: null, at: now, shape, meters }));
+          const { shape, meters, loops } = before?.trip === trip ? before : { shape: new DrawingShape(), meters: 0, loops: [] };
+          trips.set(player.id, (mine = { trip, last: null, at: now, shape, meters, loops }));
         }
       }
       return { ok: true, drawing };
@@ -2240,7 +2286,10 @@ export function createApp(opts: AppOptions) {
       const day = painted.length || walked.length > 1 ? dayFor(player.id, here) : undefined;
       recordDrawing(player.id, player.team, painted, meters, filled ? small : 0, day);
       // The map hears about each loop's fill first, so it can flood the new pixels in.
-      for (const shape of loops.shapes) sendFill(player.id, player.team, shape);
+      for (const shape of loops.shapes) {
+        const loop = sendFill(player.id, player.team, shape);
+        if (kept) keepLoop(kept, loop);
+      }
       if (painted.length) announce(painted, player.id);
       io.to(`p:${player.id}`).emit('me', ownStats(player.id));
       let filling = 0;

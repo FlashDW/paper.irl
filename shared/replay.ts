@@ -39,6 +39,8 @@ export interface ReplayPlan {
   countAt(ms: number): number;
   /** The fill flooding in at a time (null: none). */
   fillAt(ms: number): ReplayFill | null;
+  /** When what was drawn up to a moment (ms since 1970) is on the map. */
+  whenAt(t: number): number;
 }
 
 /** Trail pixels take this long each, within the bounds below for all of them together. */
@@ -48,6 +50,8 @@ const TRAIL_MAX = 8000;
 /** All the fills together take about this long, each between FILL_MIN and FILL_MAX ms. */
 const FILLS_MS = 8000;
 const FILL_MIN = 150;
+/** Only this many flood in, the biggest: the pixels of the others appear like a trail's. */
+const FILLS_MOST = 50;
 const FILL_MAX = 1000;
 /** A trail pixel this close (in time, and in pixels around the fill) is where its loop closed. */
 const CLOSE_MS = 3000;
@@ -70,7 +74,7 @@ export function cellsToSpans(cells: [number, number][]): Span[] {
 export function planReplay(input: EditTuple[]): ReplayPlan {
   const edits: EditTuple[] = [];
   /** [start, end) of each fill's pixels in `edits`. */
-  const groups: [number, number][] = [];
+  let groups: [number, number][] = [];
   for (let i = 0; i < input.length; ) {
     let j = i + 1;
     while (j < input.length && input[j][3] === input[i][3] && input[j][2] === input[i][2]) j++;
@@ -82,6 +86,11 @@ export function planReplay(input: EditTuple[]): ReplayPlan {
       edits.push(...marked);
     } else edits.push(...group);
     i = j;
+  }
+
+  if (groups.length > FILLS_MOST) {
+    const biggest = new Set([...groups].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).slice(0, FILLS_MOST));
+    groups = groups.filter((g) => biggest.has(g));
   }
 
   const fillCount = groups.length;
@@ -155,6 +164,13 @@ export function planReplay(input: EditTuple[]): ReplayPlan {
     fillAt(ms) {
       const s = segmentAt(ms);
       return s?.fill && ms < s.at + s.ms ? s.fill : null;
+    },
+    whenAt(t) {
+      let n = 0;
+      while (n < edits.length && edits[n][3] <= t) n++;
+      if (n === edits.length) return total;
+      const s = segments.find((s) => n < s.end);
+      return !s ? total : s.fill ? s.at : s.at + (n - s.start) * s.ms;
     },
   };
 }
