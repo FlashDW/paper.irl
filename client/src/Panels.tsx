@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import type {
-  Account,
+  AreaScope,
   BoardScope,
   Leaderboard,
-  LoginProvider,
   Period,
   PlayerStats,
   ReportedPlayer,
@@ -11,25 +10,24 @@ import type {
   ServerConfig,
   Team,
 } from '../../shared/protocol';
-import { isUnsaved, TEAMS, TEAM_NAMES } from '../../shared/protocol';
-import type { Alerts, NoticeKind } from './alerts';
-import { api, type SignInProof } from './api';
-import { ColorHelp, DisplaySettings } from './Display';
-import { FriendsCard } from './Friends';
-import { IconClose, IconHelp, TeamDot } from './icons';
-import { countryName, pageLink, t, type PlainKey } from './lang';
+import { isUnsaved, noLogin, TEAMS, TEAM_NAMES } from '../../shared/protocol';
+import { api } from './api';
+import { ColorHelp } from './Display';
+import { FriendActions, FriendsButton, type MyFriends } from './FriendList';
+import { IconBack, IconClose, IconFriends, IconHelp, IconSettings, TeamDot } from './icons';
+import { countryName, t, type PlainKey } from './lang';
 import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard } from './Levels';
 import { rich } from './rich';
-import { SignInButton } from './SignInButtons';
 import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
-import { SERVER, viewOnly } from './native';
-import { Switch } from './Switch';
+import { viewOnly } from './native';
 import { useColorBlind } from './teamColors';
 import { distanceText, num } from './text';
 
 export function Sheet({
   title,
   subtitle,
+  onBack,
+  backTo,
   onClose,
   actions,
   footer,
@@ -37,6 +35,10 @@ export function Sheet({
 }: {
   title: string;
   subtitle?: string;
+  /** Opened from your profile (or another panel): a button goes back there. */
+  onBack?: () => void;
+  /** What that button says (not given: back to your profile). */
+  backTo?: string;
   onClose: () => void;
   /** More buttons in the header, before Close. */
   actions?: React.ReactNode;
@@ -52,7 +54,12 @@ export function Sheet({
   return (
     <aside className="sheet" role="dialog" aria-label={title}>
       <header className="sheet-head">
-        <div>
+        {onBack && (
+          <button className="icon-btn ghost sheet-back" onClick={onBack} aria-label={backTo ?? t('Back to your profile')}>
+            <IconBack />
+          </button>
+        )}
+        <div className="sheet-title">
           <h2>{title}</h2>
           {subtitle && <p className="sheet-sub">{subtitle}</p>}
         </div>
@@ -101,6 +108,8 @@ const SCOPE_TABS: { id: BoardScope; label: PlainKey }[] = [
   { id: 'country', label: 'Country' },
   { id: 'world', label: 'World' },
 ];
+/** With the others, once you play. */
+const FRIENDS_TAB = { id: 'friends', label: 'Friends' } as const;
 const PERIOD_TABS: { id: Period; label: PlainKey }[] = [
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
@@ -114,10 +123,10 @@ const PERIOD_TEXT: Record<Exclude<Period, 'all'>, PlainKey> = {
   month: 'in the past 30 days',
   year: 'in the past year',
 };
-const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<Exclude<BoardScope, 'world'>, PlainKey>;
+const AREA_WORD = { hood: 'neighborhood', city: 'city', country: 'country' } as const satisfies Record<AreaScope, PlainKey>;
 
 /** Says which area a board is for, or why it has none yet. */
-function AreaLine({ scope, board, state }: { scope: Exclude<BoardScope, 'world'>; board: Leaderboard | null; state: BoardState }) {
+function AreaLine({ scope, board, state }: { scope: AreaScope; board: Leaderboard | null; state: BoardState }) {
   const word = t(AREA_WORD[scope]);
   if (state === 'error' && !board) return <span className="muted">{t('Couldn’t load this leaderboard.')}</span>;
   if (!board) return <span className="muted">{t('Finding your {word}…', { word })}</span>;
@@ -159,6 +168,8 @@ export function LeaderboardPanel({
   board,
   state,
   me,
+  requests,
+  onFriends,
   onClose,
   onOpenPlayer,
   picked,
@@ -175,6 +186,10 @@ export function LeaderboardPanel({
   board: Leaderboard | null;
   state: BoardState;
   me: PlayerStats | null;
+  /** How many want to be your friend. */
+  requests: number;
+  /** Opens your friends, to add one or answer. */
+  onFriends: () => void;
   onClose: () => void;
   onOpenPlayer: (u: string) => void;
   /** The board is for an area picked on the map, not the one you are in. */
@@ -186,7 +201,10 @@ export function LeaderboardPanel({
   /** Borders still loading here, or not loaded yet (shown under the hint). */
   mapStatus: string | null;
 }) {
-  const rows = board?.entries ?? [];
+  const area = scope === 'world' || scope === 'friends' ? null : scope;
+  // (With nobody else on it, a friends' board says how to get some.)
+  const alone = board?.scope === 'friends' && board.players < 2;
+  const rows = alone ? [] : (board?.entries ?? []);
   const blocked = useBlocked();
   useEffect(() => keepBlocked(board?.entries ?? []), [board]);
   // Equal scores share a rank (1, 1, 3), matching the rank on profiles.
@@ -197,15 +215,17 @@ export function LeaderboardPanel({
   const n = board?.players ?? 0;
   const players = !board
     ? null
-    : scope === 'world'
-      ? when
-        ? t('{n} {n|player|players} drew {when}', { n, when })
-        : t('{n} {n|player|players} on Paper.irl', { n })
-      : when
-        ? t('{n} {n|player|players} drew here {when}', { n, when })
-        : t('{n} {n|player|players} drew here', { n });
+    : scope === 'friends'
+      ? null // (they are all there to see)
+      : scope === 'world'
+        ? when
+          ? t('{n} {n|player|players} drew {when}', { n, when })
+          : t('{n} {n|player|players} on Paper.irl', { n })
+        : when
+          ? t('{n} {n|player|players} drew here {when}', { n, when })
+          : t('{n} {n|player|players} drew here', { n });
   // Your own place stays in sight, however far down the list you are.
-  const mine = me && you && (
+  const mine = me && you && !alone && (
     <div className="board-me">
       <span className="name">
         {t('You')} <LevelTag level={me.level} />
@@ -217,9 +237,10 @@ export function LeaderboardPanel({
   return (
     <Sheet title={t('Leaderboard')} subtitle={t('Who holds the most pixels')} onClose={onClose} footer={mine}>
       <div className="tabs scopes" role="tablist" aria-label={t('Area')}>
-        {SCOPE_TABS.map(({ id, label }) => (
+        {(me && !viewOnly ? [...SCOPE_TABS, FRIENDS_TAB] : SCOPE_TABS).map(({ id, label }) => (
           <button key={id} role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => onScope(id)}>
             {t(label)}
+            {id === 'friends' && requests > 0 && <span className="ask-count" aria-label={t('{n} {n|friend request|friend requests}', { n: requests })}>{requests}</span>}
           </button>
         ))}
       </div>
@@ -230,9 +251,9 @@ export function LeaderboardPanel({
           </button>
         ))}
       </div>
-      {scope !== 'world' && (picked || !viewOnly) && (
+      {area && (picked || !viewOnly) && (
         <div className="area-name">
-          <AreaLine scope={scope} board={board} state={state} />
+          <AreaLine scope={area} board={board} state={state} />
           {(board?.area?.id || picked) && (
             <span className="area-actions">
               {board?.area?.id && (
@@ -242,16 +263,16 @@ export function LeaderboardPanel({
               )}
               {picked && !viewOnly && (
                 <button className="link small-link" onClick={onBackToMine}>
-                  {t('Back to your {word}', { word: t(AREA_WORD[scope]) })}
+                  {t('Back to your {word}', { word: t(AREA_WORD[area]) })}
                 </button>
               )}
             </span>
           )}
         </div>
       )}
-      {board && <TeamScore teams={board.teams} />}
+      {board && scope !== 'friends' && <TeamScore teams={board.teams} />}
       {viewOnly && <ColorHelp />}
-      {(board || state === 'loading' || !viewOnly) && (
+      {(board || state === 'loading' || !viewOnly) && !alone && (
         <p className="muted small">
           {period === 'all'
             ? t('Pixels each player holds right now: ones they drew that no other team has drawn over since.')
@@ -260,7 +281,8 @@ export function LeaderboardPanel({
       )}
       <ol className={`board${state === 'loading' && board ? ' stale' : ''}`}>
         {!board && state === 'loading' && <li className="empty muted">{t('Loading…')}</li>}
-        {board && rows.length === 0 && (
+        {alone && <li className="empty muted">{t('Here you see who’s ahead: you or your friends. Add one to start.')}</li>}
+        {board && !alone && rows.length === 0 && (
           <li className="empty muted">{period === 'all' ? t('No pixels here yet. Be the first.') : t('Nobody has drawn here {when}. Be the first.', { when })}</li>
         )}
         {rows.map((r, i) => (
@@ -284,14 +306,20 @@ export function LeaderboardPanel({
         ))}
       </ol>
       {players && <p className="muted small center">{players}</p>}
-      {scope !== 'world' && (
+      {scope === 'friends' && board && (
+        <button className="resume-btn board-friends" onClick={onFriends}>
+          <IconFriends />
+          {requests ? t('{n} {n|friend request|friend requests}', { n: requests }) : t('Add friends')}
+        </button>
+      )}
+      {area && (
         <p className="muted small map-hint">
           {mapNote ??
-            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[scope]) })} ${t('Each is colored by the team with the most pixels there.')}`}
+            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[area]) })} ${t('Each is colored by the team with the most pixels there.')}`}
           {viewOnly && ` ${t('The app also has leaderboards for cities and neighborhoods.')}`}
         </p>
       )}
-      {scope !== 'world' && mapStatus && (
+      {area && mapStatus && (
         <p className="muted small map-status" role="status">
           {mapStatus}
         </p>
@@ -372,8 +400,8 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
   );
 }
 
-/** In the profile of someone who hasn't signed in: only this phone can get back into their account. */
-function KeepAccount({ onKeep }: { onKeep: () => void }) {
+/** In the profile and settings of someone who hasn't signed in: only this phone can get back into their account. */
+export function KeepAccount({ onKeep }: { onKeep: () => void }) {
   return (
     <div className="keep-account">
       <span>
@@ -383,445 +411,6 @@ function KeepAccount({ onKeep }: { onKeep: () => void }) {
       <button className="resume-btn" onClick={onKeep}>
         {t('Sign in')}
       </button>
-    </div>
-  );
-}
-
-/** Logging out. From an account they haven't signed in to, there would be no way back: that asks first. */
-function LogOut({ username, unsaved, onSignOut, onKeep }: { username: string; unsaved: boolean; onSignOut: () => void; onKeep: () => void }) {
-  const [asked, setAsked] = useState(false);
-  if (!asked || !unsaved) {
-    return (
-      <button className="link danger" onClick={() => (unsaved ? setAsked(true) : onSignOut())}>
-        {t('Log out on this device')}
-      </button>
-    );
-  }
-  return (
-    <div className="pw-form delete-account" role="alert">
-      <p className="small">
-        {rich('<b>Log out of {name}?</b> It’s only on this phone, so there’s no way back into it after that. Sign in first to keep your land.', { name: username })}
-      </p>
-      <div className="pw-actions wrap">
-        <button className="secondary" onClick={onKeep}>
-          {t('Sign in')}
-        </button>
-        <button className="link danger" onClick={onSignOut}>
-          {t('Log out anyway')}
-        </button>
-        <button className="link" onClick={() => setAsked(false)}>
-          {t('Cancel')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Deleting your account, behind a confirmation: your password, or your username typed out. */
-function DeleteAccount({
-  token,
-  username,
-  hasPassword,
-  onDeleted,
-}: {
-  token: string;
-  username: string;
-  hasPassword: boolean;
-  onDeleted: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [proof, setProof] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  if (!open) {
-    return (
-      <button className="link danger small-link" onClick={() => setOpen(true)}>
-        {t('Delete account…')}
-      </button>
-    );
-  }
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await api.deleteAccount(token, hasPassword ? { password: proof } : { username: proof });
-      onDeleted();
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="pw-form delete-account" onSubmit={submit}>
-      <p className="small">
-        {rich('<b>Delete your account?</b> Your pixels come off the map, and your account, trips, achievements, email and sign-ins are erased for good. This can’t be undone.')}
-      </p>
-      {hasPassword ? (
-        <input
-          type="password"
-          placeholder={t('Your password')}
-          aria-label={t('Your password')}
-          value={proof}
-          onChange={(e) => setProof(e.target.value)}
-          autoComplete="current-password"
-        />
-      ) : (
-        <input
-          placeholder={t('Type {name} to confirm', { name: username })}
-          aria-label={t('Your username')}
-          value={proof}
-          onChange={(e) => setProof(e.target.value)}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-      )}
-      {error && <p className="small error">{error}</p>}
-      <div className="pw-actions">
-        <button className="danger-btn" disabled={busy || !proof.trim()}>
-          {busy ? t('Deleting…') : t('Delete my account')}
-        </button>
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setOpen(false);
-            setProof('');
-            setError('');
-          }}
-        >
-          {t('Cancel')}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function PasswordForm({
-  token,
-  hasPassword,
-  nudge,
-  onDone,
-  onCancel,
-}: {
-  token: string;
-  hasPassword: boolean;
-  /** Say why to set one (there is no other way to log in to this account). */
-  nudge?: boolean;
-  onDone: (message: string) => void;
-  onCancel?: () => void;
-}) {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const r = await api.setPassword(token, next, hasPassword ? current : undefined);
-      onDone(
-        r.signedOutOthers
-          ? t('Password changed. Your other devices were logged out.')
-          : hasPassword
-            ? t('Password changed.')
-            : t('Password saved. You can now log in on your other devices.'),
-      );
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="pw-form" onSubmit={submit}>
-      {nudge && <p className="small notice">{t('Set a password so you can log in to this account on your other devices.')}</p>}
-      {hasPassword && (
-        <input type="password" placeholder={t('Current password')} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-      )}
-      <input
-        type="password"
-        placeholder={hasPassword ? t('New password') : t('Password (6+ characters)')}
-        value={next}
-        onChange={(e) => setNext(e.target.value)}
-        autoComplete="new-password"
-      />
-      {error && <p className="small error">{error}</p>}
-      <div className="pw-actions">
-        <button className="secondary" disabled={busy || next.length < 6 || (hasPassword && !current)}>
-          {busy ? t('Saving…') : hasPassword ? t('Change password') : t('Set password')}
-        </button>
-        {onCancel && (
-          <button type="button" className="link" onClick={onCancel}>
-            {t('Cancel')}
-          </button>
-        )}
-      </div>
-    </form>
-  );
-}
-
-const NOTICE_TEXT: Record<NoticeKind, { when: PlainKey; what: PlainKey }> = {
-  land: {
-    when: 'Your land is taken',
-    what: 'When another team takes some of your pixels: at most every few hours, and never at night.',
-  },
-  streak: {
-    when: 'Your streak is about to end',
-    what: 'A reminder in the evening if you haven’t drawn that day.',
-  },
-  stopped: {
-    when: 'Drawing stops by itself',
-    what: 'If you haven’t moved for an hour with your phone locked, for example, or Paper.irl was closed while you were drawing.',
-  },
-  joined: {
-    when: 'A new account is made',
-    what: 'With their username, right away, day or night. Only you have this switch.',
-  },
-};
-
-/** The notifications this iPhone gets, each with a switch. `canTest`: may send one to try them out. */
-function NotificationSettings({ token, alerts, canTest }: { token: string; alerts: Alerts; canTest: boolean }) {
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  /** The switch being flipped, and which way: it shows there at once, and goes back if that fails. */
-  const [flipping, setFlipping] = useState<{ kind: NoticeKind; on: boolean } | null>(null);
-  const [testing, setTesting] = useState(false);
-  const flip = async (kind: NoticeKind, on: boolean) => {
-    if (flipping) return;
-    setFlipping({ kind, on });
-    setError('');
-    setNote('');
-    try {
-      await (on ? alerts.turnOn(kind) : alerts.turnOff(kind));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setFlipping(null);
-    }
-  };
-  const test = async () => {
-    setTesting(true);
-    setError('');
-    setNote(t('Lock your phone now: the test comes in about 5 seconds.'));
-    try {
-      await api.alerts.test(token);
-      setNote(t('The test is sent.'));
-    } catch (e) {
-      setNote('');
-      setError((e as Error).message);
-    } finally {
-      setTesting(false);
-    }
-  };
-  // (The test comes from the server, like these. The phone makes the other one itself.)
-  const testable = canTest && alerts.kinds.some((k) => k !== 'stopped' && alerts.state(k) === 'on');
-  return (
-    <div className="logins">
-      <h4>{t('Notifications')}</h4>
-      {note && <p className="small ok-note" role="status">{note}</p>}
-      {error && <p className="small error" role="alert">{error}</p>}
-      {alerts.kinds.some((k) => alerts.state(k) === 'blocked') && (
-        <p className="small notice" role="status">
-          {rich('Your iPhone doesn’t let Paper.irl send notifications. <open>Open its settings</open>, tap <b>Notifications</b> and allow them.', {
-            open: (words) => <a className="link inline" href="app-settings:">{words}</a>,
-          })}
-        </p>
-      )}
-      {alerts.kinds.map((kind) => {
-        const { when, what } = NOTICE_TEXT[kind];
-        return (
-          <div key={kind} className="login-row switch-row">
-            <span className="switch-text">
-              <span id={`notice-${kind}`} className="login-name">{t(when)}</span>
-              <span id={`notice-${kind}-what`} className="small muted">{t(what)}</span>
-            </span>
-            <Switch
-              on={flipping?.kind === kind ? flipping.on : alerts.state(kind) === 'on'}
-              busy={flipping?.kind === kind}
-              onFlip={(on) => void flip(kind, on)}
-              labelledBy={`notice-${kind}`}
-              describedBy={`notice-${kind}-what`}
-            />
-          </div>
-        );
-      })}
-      {testable && (
-        <button className="link small-link notice-test" disabled={testing} onClick={() => void test()}>
-          {t('Send a test notification')}
-        </button>
-      )}
-    </div>
-  );
-}
-
-const PROVIDER_NAMES: Record<LoginProvider, string> = { google: 'Google', apple: 'Apple' };
-
-/** Your ways to log in: email (for resetting the password), Google, Apple, and the password. */
-function LoginMethods({
-  token,
-  account,
-  signIn,
-  onAccount,
-}: {
-  token: string;
-  account: Account;
-  signIn: ServerConfig['signIn'] | null;
-  onAccount: (a: Account) => void;
-}) {
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [showPw, setShowPw] = useState(false);
-  const act = async (work: () => Promise<{ account: Account }>, done: string, after?: () => void) => {
-    setBusy(true);
-    setError('');
-    setNote('');
-    try {
-      onAccount((await work()).account);
-      setNote(done);
-      after?.();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const sendLink = (email: string) =>
-    act(() => api.setEmail(token, email), t('We sent a link to {email}. Open it to confirm your email.', { email }), () => setEditingEmail(false));
-  const connect = (p: LoginProvider, proof: SignInProof) =>
-    act(() => api.linkLogin(token, p, proof), t('{name} is connected. You can log in with it from now on.', { name: PROVIDER_NAMES[p] }));
-  const providers = (['google', 'apple'] as const).filter((p) => account.logins.includes(p) || signIn?.[p]);
-  const emailShown = !!(signIn?.email || account.email || account.pendingEmail);
-  const noWayIn = !account.hasPassword && !account.logins.length;
-  return (
-    <div className="logins">
-      <h4>{t('Logging in')}</h4>
-      {note && <p className="small ok-note" role="status">{note}</p>}
-      {error && <p className="small error" role="alert">{error}</p>}
-
-      {emailShown && (
-        <div className="login-row">
-          <div className="login-head">
-            <span className="login-name">{t('Email')}</span>
-            {!editingEmail && (
-              <span className="login-actions">
-                {signIn?.email && (
-                  <button className="link small-link" disabled={busy} onClick={() => { setDraft(account.pendingEmail ?? ''); setEditingEmail(true); setNote(''); setError(''); }}>
-                    {account.email || account.pendingEmail ? t('Change') : t('Add')}
-                  </button>
-                )}
-                {account.email && (
-                  <button className="link small-link" disabled={busy} onClick={() => act(() => api.setEmail(token, null), t('Your email is removed.'))}>
-                    {t('Remove')}
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
-          <span className="small muted login-what">
-            {account.email ?? t('None yet. Add one to reset your password if you forget it, and to get news about the game.')}
-          </span>
-          {account.pendingEmail && !editingEmail && (
-            <p className="small notice login-pending">
-              {rich('Waiting for you to confirm <b>{email}</b>: open the link we sent there.', { email: account.pendingEmail })}{' '}
-              <button className="link inline" disabled={busy} onClick={() => sendLink(account.pendingEmail!)}>{t('Send again')}</button>
-              {' · '}
-              <button className="link inline" disabled={busy} onClick={() => act(() => api.cancelEmail(token), t('Cancelled.'))}>{t('Cancel')}</button>
-            </p>
-          )}
-          {editingEmail && (
-            <form
-              className="pw-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendLink(draft.trim());
-              }}
-            >
-              <input
-                type="email"
-                autoFocus
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={t('you@example.com')}
-                maxLength={254}
-                autoComplete="email"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
-              <div className="pw-actions">
-                <button className="secondary" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.trim())}>
-                  {busy ? t('Sending…') : t('Send confirmation link')}
-                </button>
-                <button type="button" className="link" onClick={() => setEditingEmail(false)}>
-                  {t('Cancel')}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-
-      {providers.map((p) => {
-        const on = account.logins.includes(p);
-        const id = signIn?.[p];
-        return (
-          <div className="login-row" key={p}>
-            <div className="login-head">
-              <span className="login-name">{PROVIDER_NAMES[p]}</span>
-              {on && (
-                <span className="login-actions">
-                  <button
-                    className="link small-link"
-                    disabled={busy}
-                    onClick={() => act(() => api.unlinkLogin(token, p), t('{name} is disconnected.', { name: PROVIDER_NAMES[p] }))}
-                  >
-                    {t('Disconnect')}
-                  </button>
-                </span>
-              )}
-            </div>
-            <span className="small muted login-what">{on ? t('Connected') : t('Not connected. Connect it to log in with {name} too.', { name: PROVIDER_NAMES[p] })}</span>
-            {!on && id && (
-              <div className={`login-connect${busy ? ' busy' : ''}`}>
-                <SignInButton provider={p} clientId={id} onProof={(proof) => connect(p, proof)} onError={setError} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <div className="login-row">
-        <div className="login-head">
-          <span className="login-name">{t('Password')}</span>
-          {!noWayIn && !showPw && (
-            <span className="login-actions">
-              <button className="link small-link" onClick={() => { setShowPw(true); setNote(''); setError(''); }}>
-                {account.hasPassword ? t('Change') : t('Set one')}
-              </button>
-            </span>
-          )}
-        </div>
-        {!noWayIn && !showPw && <span className="small muted login-what">{account.hasPassword ? t('Set') : t('None')}</span>}
-        {(noWayIn || showPw) && (
-          <PasswordForm
-            token={token}
-            hasPassword={account.hasPassword}
-            nudge={noWayIn}
-            onCancel={noWayIn ? undefined : () => setShowPw(false)}
-            onDone={(n) => {
-              setShowPw(false);
-              setNote(n);
-              setError('');
-              onAccount({ ...account, hasPassword: true });
-            }}
-          />
-        )}
-      </div>
     </div>
   );
 }
@@ -903,11 +492,13 @@ function PlayerActions({
   player,
   token,
   blocked,
+  onBlock,
   onReported,
 }: {
   player: PlayerStats;
   token: string | null;
   blocked: boolean;
+  onBlock: (on: boolean) => void;
   onReported: () => void;
 }) {
   const [reporting, setReporting] = useState(false);
@@ -937,7 +528,7 @@ function PlayerActions({
               {t('Report…')}
             </button>
           )}
-          <button className="link small-link" onClick={() => setBlocked(player, !blocked)}>
+          <button className="link small-link" onClick={() => onBlock(!blocked)}>
             {blocked ? t('Unblock') : t('Block')}
           </button>
         </div>
@@ -947,7 +538,7 @@ function PlayerActions({
         <p className="small muted">
           {blocked
             ? t('You blocked this player: their name is hidden from you on this device.')
-            : t('Blocking hides their name from you on this device. They are not told.')}
+            : t('Blocking hides their name from you on this device, and they can’t send you friend requests. They are not told.')}
         </p>
       )}
     </div>
@@ -1247,16 +838,13 @@ export function ProfilePanel({
   token,
   players,
   onClose,
-  onSignOut,
-  onDeleted,
-  config,
-  friendNews,
-  alerts,
+  friends,
+  onFriends,
   today,
-  onAccount,
   onKeep,
   onRename,
   onTutorial,
+  onSettings,
   onOpenPlayer,
   say,
 }: {
@@ -1265,25 +853,19 @@ export function ProfilePanel({
   token: string | null;
   players: number | undefined;
   onClose: () => void;
-  onSignOut: () => void;
-  /** Your account was deleted. */
-  onDeleted: () => void;
-  /** What the server says about itself: the ways to log in, and where to invite friends to. */
-  config: ServerConfig | null;
-  /** Goes up when there is news about friends you invited. */
-  friendNews: number;
-  /** Alerts on this phone. */
-  alerts: Alerts;
+  friends: MyFriends;
+  /** Opens them. */
+  onFriends: () => void;
   /** Today's day number (see shared/streak.ts). */
   today: number;
-  /** Your ways to log in changed. */
-  onAccount: (a: Account) => void;
   /** Someone who plays without having signed in wants to (see KeepLand.tsx). */
   onKeep: () => void;
   /** Gives you another username, or throws why you can't have it. */
   onRename: (to: string) => Promise<void>;
   /** Shows how to play again. */
   onTutorial: () => void;
+  /** Opens your settings. */
+  onSettings: () => void;
   /** Opens another player's profile (a friend's, or from the owner's list of reports, or after renaming one). */
   onOpenPlayer: (u: string) => void;
   /** Shows a short message. */
@@ -1320,9 +902,15 @@ export function ProfilePanel({
       actions={
         isMe &&
         token && (
-          <button className="icon-btn ghost help-btn" onClick={onTutorial} aria-label={t('How to play')} title={t('How to play')}>
-            <IconHelp />
-          </button>
+          <>
+            <button className="icon-btn ghost head-btn" onClick={onSettings} aria-label={t('Settings')} title={t('Settings')}>
+              <IconSettings />
+              {!unsaved && me?.account && noLogin(me.account) && <span className="nudge-dot" title={t('Set a password to play on your other devices')} />}
+            </button>
+            <button className="icon-btn ghost head-btn" onClick={onTutorial} aria-label={t('How to play')} title={t('How to play')}>
+              <IconHelp />
+            </button>
+          </>
         )
       }
     >
@@ -1345,7 +933,8 @@ export function ProfilePanel({
             typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
           )}
           {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
-          {isMe && me && token && <FriendsCard me={me} token={token} config={config} version={friendNews} onOpenPlayer={onOpenPlayer} say={say} />}
+          {isMe && token && <FriendsButton friends={friends} onOpen={onFriends} />}
+          {!isMe && !viewOnly && token && !blocked && <FriendActions key={`friend:${s.key}`} player={s} friends={friends} say={say} />}
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{num(s.owned)}</span>
@@ -1364,7 +953,17 @@ export function ProfilePanel({
           </div>
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
           {!isMe && !viewOnly && (
-            <PlayerActions key={`actions:${s.username}`} player={s} token={token} blocked={blocked} onReported={() => setReported((n) => n + 1)} />
+            <PlayerActions
+              key={`actions:${s.username}`}
+              player={s}
+              token={token}
+              blocked={blocked}
+              onBlock={(on) => {
+                setBlocked(s, on);
+                friends.block(s, on);
+              }}
+              onReported={() => setReported((n) => n + 1)}
+            />
           )}
           {!isMe && token && me?.isAdmin && (
             <OwnerTools
@@ -1377,34 +976,7 @@ export function ProfilePanel({
               onRemoved={onClose}
             />
           )}
-          {isMe && (
-            <p className="small muted privacy-note">
-              {t('Nobody can see which pixels are yours: the map only shows each pixel’s team. Leaderboards list how many you hold.')}{' '}
-              <a className="link inline" href={SERVER + pageLink('/privacy')} target="_blank" rel="noopener">
-                {t('Privacy policy')}
-              </a>
-              {' · '}
-              <a className="link inline" href={SERVER + pageLink('/terms')} target="_blank" rel="noopener">
-                {t('Terms of use')}
-              </a>
-              {' · '}
-              <a className="link inline" href={SERVER + pageLink('/support')} target="_blank" rel="noopener">
-                {t('Help')}
-              </a>
-            </p>
-          )}
           {isMe && token && me?.isAdmin && <OwnerReports token={token} onOpenPlayer={onOpenPlayer} />}
-          {isMe && token && (
-            <div className="account">
-              <DisplaySettings />
-              {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me?.isAdmin || me?.canSetLocation)} />}
-              {me?.account && !unsaved && <LoginMethods token={token} account={me.account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
-              <LogOut username={s.username} unsaved={unsaved} onSignOut={onSignOut} onKeep={onKeep} />
-              {me?.account && (
-                <DeleteAccount token={token} username={me.username} hasPassword={me.account.hasPassword} onDeleted={onDeleted} />
-              )}
-            </div>
-          )}
         </div>
       )}
     </Sheet>

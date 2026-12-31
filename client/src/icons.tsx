@@ -17,6 +17,12 @@ export const IconHelp = () => (
 export const IconClose = () => (
   <svg {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
+export const IconBack = () => (
+  <svg {...base}><path d="M15 5l-7 7 7 7" /></svg>
+);
+export const IconSettings = () => (
+  <svg {...base}><path d="M10.4 5.5L10.7 2.7L13.3 2.7L13.6 5.5L15.5 6.3L17.7 4.5L19.5 6.3L17.7 8.5L18.5 10.4L21.3 10.7L21.3 13.3L18.5 13.6L17.7 15.5L19.5 17.7L17.7 19.5L15.5 17.7L13.6 18.5L13.3 21.3L10.7 21.3L10.4 18.5L8.5 17.7L6.3 19.5L4.5 17.7L6.3 15.5L5.5 13.6L2.7 13.3L2.7 10.7L5.5 10.4L6.3 8.5L4.5 6.3L6.3 4.5L8.5 6.3z" /><circle cx="12" cy="12" r="3" /></svg>
+);
 /** Each team's shape in color-blind mode, the same as inside its pixels on the map (teamMarks.ts). */
 const SHAPES: Record<Team, React.ReactElement> = {
   red: <path d="M6 1.2 11 10.4H1z" />,

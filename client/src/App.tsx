@@ -4,6 +4,7 @@ import { cellSizeMeters, gridToLngLat, lngLatToCell, type Cell } from '../../sha
 import {
   BOARD_SCOPES,
   isUnsaved,
+  noLogin,
   PERIODS,
   TEAMS,
   TEAM_NAMES,
@@ -17,6 +18,7 @@ import {
   type FillEvent,
   type Friend,
   type FriendNews,
+  type FriendsChange,
   type Invites,
   type Leaderboard,
   type LocationStatus,
@@ -40,6 +42,7 @@ import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/lev
 import { planReplay, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
+import { FriendsPanel, useFriends } from './FriendList';
 import { invite, inviteOffer } from './Friends';
 import { canTakeInvitations, keptInvitation, onInvitation } from './invitation';
 import { AtHomeCard, HintBubble } from './Hints';
@@ -53,6 +56,8 @@ import { InvitedModal, inviterIs, inviterOf, onTeamText } from './TeamChoice';
 import { Tutorial, type SavedView } from './Tutorial';
 import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
 import { useLoops } from './useLoops';
+import { SettingsPanel } from './Settings';
+import { isHidden } from './blocked';
 import { allowLocation, isRough, useLocation, type GeoState } from './useLocation';
 import { askForCompass, useHeading } from './useHeading';
 import { LocationHelp } from './LocationHelp';
@@ -74,7 +79,7 @@ import {
   type SavedTrip,
   type Walk,
 } from './trip';
-import { canDrawInBackground, handOver, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
+import { canDrawInBackground, handOver, showOnLockScreen, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
 import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
 import { useGone } from './gone';
@@ -87,7 +92,7 @@ import { useColorBlind } from './teamColors';
 import { distanceText, howFar, loopsText, num, pixelsText, placeText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
-type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'location' };
+type Panel = null | { kind: 'leaderboard' } | { kind: 'profile'; username: string } | { kind: 'settings' } | { kind: 'friends'; from: 'profile' | 'leaderboard' } | { kind: 'location' };
 type Toast = { id: number; text: string; tone: 'ok' | 'info' | 'error' };
 /** Achievements just earned, a new level, or a streak that grew. */
 type Celebration = { id: number; title: string; text: string; flame?: boolean };
@@ -135,6 +140,8 @@ const savedPeriod = (): Period => {
   const p = localStorage.getItem(PERIOD_KEY);
   return PERIODS.includes(p as Period) ? (p as Period) : 'all';
 };
+/** The area on the map a leaderboard is for, if it's for one. */
+const areaOf = (s: BoardScope): AreaScope | null => (s === 'world' || s === 'friends' ? null : s);
 type BBox = [number, number, number, number];
 type Outline = GeoJSON.Polygon | GeoJSON.MultiPolygon;
 type AreaFeature = GeoJSON.Feature<Outline, AreaProps>;
@@ -262,6 +269,11 @@ export function App() {
   const [startSoon, setStartSoon] = useState(false);
   /** Adding a login to an account that has none (KeepLand.tsx): the card that offers it, or one of its forms. */
   const [keep, setKeep] = useState<null | 'card' | 'login' | 'name'>(null);
+  /** Someone who hasn't signed in wants to, from a panel: the card with the ways to. */
+  const keepAccount = () => {
+    setPanel(null);
+    setKeep('card');
+  };
   /** On the website: the pop-up with where to get the app is open. */
   const [getApp, setGetApp] = useState(false);
   /** The map can't be shown here at all. */
@@ -284,7 +296,9 @@ export function App() {
   const [countries, setCountries] = useState<Country[] | null>(null);
   const [mapMoves, setMapMoves] = useState(0);
   const [boardState, setBoardState] = useState<BoardState>('loading');
-  const [scope, setScope] = useState<BoardScope>(savedScope);
+  const [pickedScope, setScope] = useState<BoardScope>(savedScope);
+  // (Friends are for whoever plays: after logging out, say, there's the world.)
+  const scope = pickedScope === 'friends' && !token ? 'world' : pickedScope;
   const [period, setPeriod] = useState<Period>(savedPeriod);
   const [connected, setConnected] = useState(false);
   const gone = useGone(connected);
@@ -419,7 +433,7 @@ export function App() {
     try {
       const now = await alerts.turnOn(kind);
       if (now === 'on') say(kind === 'streak' ? t('The reminder is on.') : t('Notifications are on.'), 'ok');
-      else if (me) setPanel({ kind: 'profile', username: me.username }); // (which says how to allow them)
+      else setPanel({ kind: 'settings' }); // (which says how to allow them)
       setOffer(null);
     } catch (e) {
       say((e as Error).message, 'error');
@@ -442,8 +456,9 @@ export function App() {
   const [alertTapped, setAlertTapped] = useState<AlertNote | null>(null);
   useEffect(() => {
     // (The others have nothing to show: a reminder's Start drawing is right there.)
-    const tapped = (a: AlertNote) => (a.kind === 'land' || a.player) && setAlertTapped(a);
-    const received = (a: AlertNote) => (a.kind === 'land' ? setLandCard({ text: a.title, at: null }) : say(`${a.title}.`, 'ok'));
+    const tapped = (a: AlertNote) => (a.kind === 'land' || a.kind === 'friend' || a.player) && setAlertTapped(a);
+    // (About friends, the game hears by itself: see the 'friends' event.)
+    const received = (a: AlertNote) => a.kind !== 'friend' && (a.kind === 'land' ? setLandCard({ text: a.title, at: null }) : say(`${a.title}.`, 'ok'));
     return onAlerts({ tapped, received });
   }, [say]);
 
@@ -502,8 +517,11 @@ export function App() {
   // Whenever your counts come back from the server, anything newly earned is celebrated.
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const seen = useRef<{ user: string; ids: Set<string>; level: number; last: number; friends: number } | null>(null);
-  /** News about friends you invited, counted; and the last one you got XP for playing with. */
+  /** News about your friends, and who you invited, counted; and the last one you got XP for playing with. */
   const [friendNews, setFriendNews] = useState(0);
+  const friends = useFriends(token, connected, friendNews);
+  /** Who your friends are, for their leaderboard. */
+  const friendKeys = scope === 'friends' ? friends.list?.friends.map((p) => p.key).sort().join() : '';
   const lastFriend = useRef<string | null>(null);
   useEffect(() => {
     if (!me?.progress) return;
@@ -852,6 +870,12 @@ export function App() {
       else if (username) say(t('{name} joined your team!', { name: username }), 'ok');
       else if (apart) say(t('{name} joined with your invitation, on Team {team}!', { name: apart.username, team: t(TEAM_NAMES[apart.team]) }), 'ok');
     });
+    s.on('friends', (change: FriendsChange) => {
+      setFriendNews((n) => n + 1);
+      if (!change.username || isHidden(change)) return;
+      const name = change.username;
+      say(change.now === 'asks' ? t('{name} wants to be your friend.', { name }) : t('{name} accepted your friend request!', { name }), 'ok');
+    });
     s.on('leaderboard', (l: Leaderboard) => setWorld(l));
     s.on('overview', () => cm.current?.refreshOverview());
     s.on('loopFilled', ({ filled }: { filled: number }) => {
@@ -1121,6 +1145,10 @@ export function App() {
   useEffect(() => {
     if (!alertTapped || !token || !config || tour) return;
     setAlertTapped(null);
+    if (alertTapped.kind === 'friend') {
+      if (live.current.replay) stopReplay();
+      return setPanel({ kind: 'friends', from: 'profile' });
+    }
     if (!alertTapped.player) return void showLostLand();
     if (live.current.replay) stopReplay();
     setPanel({ kind: 'profile', username: alertTapped.player });
@@ -1187,6 +1215,10 @@ export function App() {
       window.removeEventListener('beforeunload', onLeave);
     };
   }, [drawing, inBackground]);
+  // While the app records it, the lock screen shows the drawing too, and how it is going.
+  useEffect(() => {
+    if (drawing && inBackground && me) showOnLockScreen(trip.current, walk, me.team);
+  }, [drawing, inBackground, walk, me?.team, colorBlind, language]);
   /**
    * Back from the background, in the app: what it drew meanwhile counts toward the trip, and what it
    * recorded and couldn't send is drawn in now, before anything newer.
@@ -1496,11 +1528,11 @@ export function App() {
   const boardOpen = panel?.kind === 'leaderboard';
   // The world, all time, comes live over the socket; every other board is fetched and refreshed.
   const liveWorld = scope === 'world' && period === 'all';
-  const areaScope: AreaScope | null = boardOpen && scope !== 'world' ? scope : null;
+  const areaScope = boardOpen ? areaOf(scope) : null;
   const pickedId = picked && picked.scope === scope ? picked.id : null;
   const boardKey = `${scope}|${period}|${pickedId ?? ''}`;
   // Boards for where you are reload when you move to another ~1 km tile.
-  const areaKey = scope === 'world' || pickedId ? 'fixed' : here ? `${here.x >> 6}:${here.y >> 6}` : 'none';
+  const areaKey = !areaOf(scope) || pickedId ? 'fixed' : here ? `${here.x >> 6}:${here.y >> 6}` : 'none';
   /** Set when a tab is chosen: once its board arrives, the map shows that whole area. */
   const fitNext = useRef<AreaScope | null>(null);
   const hereLngLat = (): [number, number] | null => {
@@ -1532,7 +1564,7 @@ export function App() {
       let where: { x: number; y: number } | { area: string } | null = null;
       if (pickedId) where = { area: pickedId };
       else if (viewOnly && scope === 'country') return void pickCountry();
-      else if (scope !== 'world') {
+      else if (areaOf(scope)) {
         const at = live.current.here ?? cm.current?.centerCell();
         if (!at) return;
         where = at;
@@ -1541,16 +1573,17 @@ export function App() {
         (l) => {
           setBoard({ key: boardKey, board: l });
           setBoardState('ready');
-          if (scope === 'world' || pickedId) return;
+          const kind = areaOf(scope);
+          if (!kind || pickedId) return;
           const id = l.area?.id ?? null;
           setMyArea((m) =>
-            m[scope]?.id === id && m[scope]?.bbox?.join() === l.area?.bbox?.join()
+            m[kind]?.id === id && m[kind]?.bbox?.join() === l.area?.bbox?.join()
               ? m
-              : { ...m, [scope]: id ? { id, bbox: l.area?.bbox } : undefined },
+              : { ...m, [kind]: id ? { id, bbox: l.area?.bbox } : undefined },
           );
-          if (fitNext.current === scope) {
+          if (fitNext.current === kind) {
             fitNext.current = null;
-            void showArea(scope, l.area);
+            void showArea(kind, l.area);
           }
         },
         // A failed refresh keeps the board that is already showing.
@@ -1564,7 +1597,8 @@ export function App() {
       ctrl.abort();
       clearInterval(timer);
     };
-  }, [boardOpen, liveWorld, scope, period, areaKey, token, pickedId]);
+    // (A friend more or less: another board.)
+  }, [boardOpen, liveWorld, scope, period, areaKey, token, pickedId, friendKeys]);
   useEffect(() => {
     if (!boardOpen) setPicked(null);
   }, [boardOpen]);
@@ -1660,13 +1694,14 @@ export function App() {
   /** An area tapped on the map: show its leaderboard (or yours again, if it is yours). */
   function handleAreaClick(id: string) {
     const { boardOpen, scope, myArea } = boardLive.current;
-    if (!boardOpen || scope === 'world') return;
-    setPicked(id === myArea[scope]?.id ? null : { scope, id });
+    const kind = areaOf(scope);
+    if (!boardOpen || !kind) return;
+    setPicked(id === myArea[kind]?.id ? null : { scope: kind, id });
   }
   const chooseScope = (s: BoardScope) => {
     setScope(s);
     setPicked(null);
-    fitNext.current = s === 'world' ? null : s;
+    fitNext.current = areaOf(s);
   };
 
   const shownBoard: Leaderboard | null = liveWorld
@@ -1679,7 +1714,7 @@ export function App() {
   // It stays just like that behind a player opened from the leaderboard: a map that moves then
   // looks as if it shows where that player is.
   const boardMap = useRef(false);
-  boardMap.current = boardOpen || (panel?.kind === 'profile' && boardMap.current);
+  boardMap.current = boardOpen || ((panel?.kind === 'profile' || panel?.kind === 'settings' || panel?.kind === 'friends') && boardMap.current);
   const mapForBoard = boardMap.current;
   const worldOpen = mapForBoard && scope === 'world';
   const worldTint = worldOpen && shownBoard?.scope === 'world' ? leaderOf(shownBoard.teams) || null : null;
@@ -1898,13 +1933,15 @@ export function App() {
             <button
               className="pill-btn me-chip"
               onClick={() => setPanel(panel?.kind === 'profile' && panel.username === me.username ? null : { kind: 'profile', username: me.username })}
-              aria-label={t('Your profile')}
+              aria-label={friends.asking ? t('Your profile: {n} {n|friend request|friend requests}', { n: friends.asking }) : t('Your profile')}
             >
               <span className="me-avatar-wrap">
                 <span className={`me-avatar ${me.team}`}>{me.username[0].toUpperCase()}</span>
                 <span className="me-level" title={levelLine(me.level)} aria-label={levelLine(me.level)}>{me.level}</span>
               </span>
-              {me.account && !me.account.hasPassword && !me.account.logins.length && (
+              {friends.asking > 0 ? (
+                <span className="ask-count" aria-hidden>{friends.asking}</span>
+              ) : me.account && noLogin(me.account) && (
                 <span className="nudge-dot" title={unsaved ? t('Sign in to keep your account') : t('Set a password to play on your other devices')} />
               )}
               <span className="me-name hide-md">{me.username}</span>
@@ -2243,7 +2280,7 @@ export function App() {
           state={shownState}
           picked={!!pickedId}
           onBackToMine={() => setPicked(null)}
-          onShowOnMap={() => scope !== 'world' && void showArea(scope, shownBoard?.area)}
+          onShowOnMap={() => areaScope && void showArea(areaScope, shownBoard?.area)}
           mapNote={
             areaData?.scope === scope && areaData.zoomIn
               ? scope === 'hood'
@@ -2261,6 +2298,8 @@ export function App() {
                   : null
           }
           me={me}
+          requests={friends.asking}
+          onFriends={() => setPanel({ kind: 'friends', from: 'leaderboard' })}
           onClose={() => setPanel(null)}
           onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
         />
@@ -2279,24 +2318,51 @@ export function App() {
           token={token}
           players={world?.players}
           onClose={() => setPanel(null)}
+          friends={friends}
+          onFriends={() => setPanel({ kind: 'friends', from: 'profile' })}
+          today={today}
+          onKeep={keepAccount}
+          onRename={changeName}
+          onTutorial={() => me && startTour(me.team)}
+          onSettings={() => setPanel({ kind: 'settings' })}
+          onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
+          say={say}
+        />
+      )}
+      {panel?.kind === 'friends' && me && token && (
+        <FriendsPanel
+          me={me}
+          token={token}
+          config={config}
+          friends={friends}
+          alerts={alerts}
+          version={friendNews}
+          onBack={() => setPanel(panel.from === 'leaderboard' ? { kind: 'leaderboard' } : { kind: 'profile', username: me.username })}
+          backTo={panel.from === 'leaderboard' ? t('Back to the leaderboard') : t('Back to your profile')}
+          onClose={() => setPanel(null)}
+          onBoard={() => {
+            chooseScope('friends');
+            setPanel({ kind: 'leaderboard' });
+          }}
+          onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
+          say={say}
+        />
+      )}
+      {panel?.kind === 'settings' && me && token && (
+        <SettingsPanel
+          me={me}
+          token={token}
+          config={config}
+          alerts={alerts}
+          onBack={() => setPanel({ kind: 'profile', username: me.username })}
+          onClose={() => setPanel(null)}
+          onAccount={(account) => setMe((m) => m && { ...m, account })}
+          onKeep={keepAccount}
           onSignOut={signOut}
           onDeleted={() => {
             signOut();
             say(t('Your account was deleted.'), 'ok');
           }}
-          config={config}
-          friendNews={friendNews}
-          alerts={alerts}
-          today={today}
-          onAccount={(account) => setMe((m) => m && { ...m, account })}
-          onKeep={() => {
-            setPanel(null);
-            setKeep('card');
-          }}
-          onRename={changeName}
-          onTutorial={() => me && startTour(me.team)}
-          onOpenPlayer={(u) => setPanel({ kind: 'profile', username: u })}
-          say={say}
         />
       )}
 

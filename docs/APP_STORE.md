@@ -23,6 +23,9 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **Sign-in** in the app: a username and password, **Continue with Apple** and **Continue with
   Google**. The last two show once you've set them up (step 8b). Turn both on or neither: Apple's
   rules (4.8) want an app with Google sign-in to offer an option as private as Apple's own.
+- **The drawing on the lock screen** (from version 1.6), one of Apple's Live Activities: the player's team, the
+  time, and the pixels, distance and loops so far, beside the Dynamic Island too. It needs nothing set up
+  (step 8e).
 - **Alerts** when another team takes a player's land (versions after 1.0) and when their streak is
   about to end (after 1.1), once you've set them up (step 8c). Each player turns them on themselves.
 - **Sharing** (versions after 1.1): a picture of what a player drew, and invitations to friends, go
@@ -61,7 +64,7 @@ couple of days.
 - Capabilities: tick **Sign in with Apple** and leave the rest off.
 
 Continue → Register. (This ID can't change once the app is uploaded. To use another one, change
-`appId` in `capacitor.config.json` and both `PRODUCT_BUNDLE_IDENTIFIER` lines in
+`appId` in `capacitor.config.json` and all four `PRODUCT_BUNDLE_IDENTIFIER` lines in
 `ios/App/App.xcodeproj/project.pbxproj` first.)
 
 ## 3. Create the app in App Store Connect
@@ -206,7 +209,7 @@ doesn't take it, the app has no Apple button, and the deploy's log says what to 
 
 Then **upload again** (step 7, same version) and update the app in TestFlight. Check: making an
 account with each button, logging out and in again, connecting one to an account you already have
-(profile → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
+(profile → the gear → Logging in), and deleting a test account made with Apple: Paper.irl should then be gone
 from your iPhone's **Settings → your name → Sign in with Apple**.
 
 ## 8c. Alerts when land is taken
@@ -231,7 +234,7 @@ stops at the first step below if that one is missing.
 | `APNS_PRIVATE_KEY` | everything in this key's `.p8` file (open with Notepad)    |
 
 The deploy's log then says `Alerts when land is taken: on`, or what to check. **Upload** the new
-version (step 7), update the app in TestFlight, and try it: profile → **Notifications** → turn a switch
+version (step 7), update the app in TestFlight, and try it: profile → the gear → **Notifications** → turn a switch
 on → **Send a test notification** (only you see that one), then lock your phone. It comes about 5
 seconds later.
 
@@ -252,6 +255,22 @@ they install it.
 
 To try it with a TestFlight version: send yourself an invitation link and tap it in Messages. It should
 open the app. (Typing the address in Safari doesn't: that shows the page.)
+
+## 8e. The drawing on the lock screen
+
+From version 1.6. To Apple, what an app shows on the lock screen is a small program of its own inside it,
+with its own ID (`io.github.flashdw.paperirl.LockScreen`) and its own profile. The upload makes both the
+first time, with the key from step 4. If it stops and says it couldn't:
+[Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **+** → **App IDs** → **App** →
+Continue → Description `paper irl lock screen`, Bundle ID **Explicit**,
+`io.github.flashdw.paperirl.LockScreen`, no capabilities → Continue → **Register**, and upload again.
+
+To try it with a TestFlight version: tap Start drawing, lock the phone and look at the lock screen. The first
+time, iOS asks under the card whether to allow it. The numbers go up every 10 seconds or so as you move. Then:
+
+- unlock it and open another app: on an iPhone with a Dynamic Island, your pixels are beside the camera;
+- back in Paper.irl, tap Stop: the card is gone from the lock screen;
+- start again, and swipe Paper.irl away in the app switcher: the card says it was closed.
 
 ## 9. The App Store page
 
@@ -305,7 +324,7 @@ these but the promotional text can only be changed together with a new version.
 
   WHAT'S IN THE GAME
   • One live map, shared by everyone in the world
-  • Leaderboards for your neighborhood, city, country, and the world
+  • Leaderboards for your neighborhood, city, country, the world, and your friends
   • Streaks for drawing day after day
   • Invite friends to play with you or against you: you both earn XP
   • Pictures of your drawings to share
@@ -355,6 +374,8 @@ for tracking**:
   sign-in and password reset). Before the first email with news goes out to players (*Emailing all
   players* in the README), tick **Developer's Advertising or Marketing** for it as well: Apple counts
   emails you send to your players there. You can change these answers at any time, without a new version.
+- Contacts → **Contacts**, from version 1.6 (who a player's friends in the game are: Apple counts a "social
+  graph" as contacts. The app never looks at the iPhone's own contacts.)
 - Identifiers → **User ID** (the account), and **Device ID** from the first version with alerts on
   (step 8c: the address Apple gives a phone for them)
 - User Content → **Gameplay Content** (what you draw, your scores) and **Other User Content**
@@ -409,8 +430,9 @@ tracking**.
   Deleting an account made with Apple also revokes its Sign in with Apple token.
 
   Players can report or block another player from their profile (tap a name on the leaderboard).
-  The account owner reviews reports daily and can rename or remove players. Account deletion is at
-  the bottom of the player's own profile.
+  The account owner reviews reports daily and can rename or remove players. Account deletion is in
+  the settings: the button at the top right opens the profile, and the gear there opens Settings, with
+  "Delete account..." near the bottom.
   ```
 
   For an update, put what is new on top (Apple's rule 2.3.1). For 1.2:
@@ -458,7 +480,33 @@ tracking**.
   - The app uses location exactly as before.
   ```
 
-- **What's New in This Version** (players see it; for 1.5):
+  For 1.6, instead of that:
+
+  ```
+  New in 1.6:
+  - Settings have a screen of their own: tap the button at the top right (your initial and pixel count) to open your profile, then the gear. Notifications, color-blind mode, the language, the ways to log in, logging out, "Delete account..." and the links to the privacy policy, terms and help moved there from the profile.
+  - Friends: on another player's profile (tap a name on the leaderboard), "Add friend" sends a request, which that player can accept or decline. "Friends" in the profile has the requests, the friends and a box to ask by username, and the leaderboard has a Friends tab. Players can't write to each other. Blocking a player also ends a friendship and keeps their requests away.
+  - A notification tells of a friend request. It only comes with notifications allowed, and has a switch in Settings.
+  - The app doesn't ask for the iPhone's contacts. App Privacy now lists Contacts because of the friends list in the game.
+  - While the player draws, a Live Activity shows it on the lock screen and in the Dynamic Island: their team, the time, and the pixels, distance and loops so far. It starts with "Start drawing" and ends with "Stop". It shows no places, and doesn't use push notifications.
+  - When a loop fills in, the map zooms out to show all of it, then goes back to the player. Loops closed while the phone was locked are shown when the player comes back.
+  - A player who was invited picks a team: their friend's, or a different one.
+  - The app uses location exactly as before.
+  ```
+
+- **What's New in This Version** (players see it; for 1.6):
+
+  ```
+  • Friends: send requests, and see who's ahead on your own friends leaderboard.
+  • See your drawing on the lock screen: the time, your pixels, the distance and your loops, live while you move.
+  • Close a loop, and the map zooms out to show all of it filling in. Loops you missed play when you come back.
+  • Drawing is smoother: the map and your trail glide along with you.
+  • Invited by a friend? Join their team, or play against them.
+  • The time-lapse works at any zoom, up to the whole globe.
+  • Settings have a screen of their own.
+  ```
+
+  For 1.5:
 
   ```
   • Start drawing right away: no sign-up first. Sign in when you like, to keep your account for good.
@@ -505,7 +553,7 @@ while a new version is being prepared, and goes out with it:
 
   QUÉ TRAE EL JUEGO
   • Un solo mapa en vivo, el mismo para todo el mundo
-  • Clasificaciones de tu barrio, tu ciudad, tu país y el mundo
+  • Clasificaciones de tu barrio, tu ciudad, tu país, el mundo y tus amigos
   • Rachas por dibujar día tras día
   • Invita a tus amigos a jugar contigo o contra ti: los dos ganan XP
   • Imágenes de tus dibujos para compartir
@@ -520,7 +568,19 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version (for 1.5):
+- What's New in This Version (for 1.6):
+
+  ```
+  • Amigos: envía solicitudes y mira quién va ganando en tu propia clasificación de amigos.
+  • Mira tu dibujo en la pantalla bloqueada: el tiempo, tus píxeles, la distancia y tus circuitos, en vivo mientras te mueves.
+  • Cierra un circuito y el mapa se aleja para mostrar cómo se rellena entero. Los que te perdiste se ven cuando vuelves.
+  • Dibujar es más fluido: el mapa y tu rastro se deslizan contigo.
+  • ¿Te invitó alguien? Entra en su equipo o juega en su contra.
+  • La cámara rápida funciona con cualquier zoom, hasta el globo entero.
+  • La configuración tiene su propia pantalla.
+  ```
+
+  For 1.5:
 
   ```
   • Empieza a dibujar enseguida, sin crear una cuenta antes. Inicia sesión cuando quieras, para conservar la tuya.
@@ -602,6 +662,16 @@ version).
   come 5 minutes from now, and puts it off every minute: when iOS closes the app without a word, nothing
   does any more. When the player swipes the app away, iOS tells the app first, which sets it to come a
   second later. Opening the app takes it back.
+- **The lock screen while drawing** is a Live Activity (Apple's ActivityKit), in the project's second target,
+  `ios/App/LockScreen/` (a widget extension): `DrawingCard.swift` is what it looks like, `DrawingNow.swift` all it
+  is told, words included, so it needs no texts of its own. That plugin starts, updates and ends it
+  (`ios/App/App/DrawingOnLockScreen.swift`), all on the phone, without push notifications. The page says its count
+  while it is on screen (`showOnLockScreen` in `client/src/backgroundTrip.ts`; the words are `LOCK_SCREEN` in
+  `client/src/trip.ts`); in the background, the plugin adds what its uploads drew. iOS only lets it start
+  while the app is on screen, ends it after 8 hours (a new one starts when the player opens the app), and
+  cuts off anything taller than 160 points. If nothing comes from the app for 5 minutes, iOS has closed it,
+  and the card says so by itself. The run on GitHub makes pictures of the card in every state
+  (`ios/checks/lockscreen.swift`), and starts one with made-up numbers in the simulator.
 - **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App

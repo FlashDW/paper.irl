@@ -4,7 +4,7 @@ import { chooseLang, chosenLang, lang, t } from './lang';
 import { Switch } from './Switch';
 import { setColorBlind, useColorBlind } from './teamColors';
 
-/** In your profile: how the game looks on this device. */
+/** In your settings: how the game looks on this device. */
 export function DisplaySettings() {
   const colorBlind = useColorBlind();
   return (

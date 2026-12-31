@@ -25,8 +25,11 @@ comparte con fines de publicidad.</p>
   <li>Los demás jugadores nunca ven tu punto ni tu nombre en el mapa. Mientras dibujas, los píxeles por los
     que pasas toman el color de tu equipo en el mapa de todos, así que quien esté mirando ese lugar los ve
     cambiar, pero no ve quién los cambió.</li>
-  <li>Si dices que alguien te invitó, esa persona ve que entraste, y los dos ven cuándo reciben los XP por
-    eso. Nadie más ve quién invitó a quién.</li>
+  <li>Si dices que alguien te invitó, esa persona ve que entraste, cada uno queda entre los amigos del otro en
+    el juego, y los dos ven cuándo reciben los XP por eso. Nadie más ve quién invitó a quién.</li>
+  <li>Desde la versión 1.6 de la app, puedes enviarle a otro jugador una solicitud de amistad. Esa persona ve
+    que es tuya, con tu nombre de usuario, tu equipo y tu nivel, y si la acepta, los dos lo ven. Desde entonces
+    apareces en la clasificación de amigos de cada persona que agregaste. Nadie más ve quiénes son tus amigos.</li>
 </ul>
 <p>Cualquiera puede ver el mapa, la cámara rápida, las clasificaciones y los perfiles de los jugadores, con
 cuenta o sin ella: en la app y en el sitio web.</p>
@@ -94,6 +97,9 @@ plano.</p>
     días empiezan y terminan según la zona horaria de tu teléfono, que el servidor solo guarda en su
     memoria${alerts ? ' (a menos que actives las notificaciones)' : ''}.</li>
   <li><strong>Quién te invitó, si lo dices,</strong> cuándo, y si los dos ya recibieron los XP por eso.</li>
+  <li><strong>Tus amigos en el juego:</strong> a quién le enviaste una solicitud, quién te envió una, cuál fue la
+    respuesta y cuándo. Desde la versión 1.6, también a qué jugadores bloqueaste, para que no te puedan enviar
+    solicitudes. A ellos no se les avisa.</li>
   <li><strong>Reportes:</strong> si reportas a un jugador, a quién reportaste, por qué, tu nota y cuándo, para
     que lo lea quien administra el juego${ownerMail ? ', que también recibe un correo sobre eso' : ''}. Al
     jugador que reportas no se le dice quién lo envió. El juego borra los reportes cuando ya se han atendido,
@@ -104,7 +110,8 @@ plano.</p>
     recibirlas, sobre qué las quieres, y tu idioma y tu zona horaria, para que lleguen en el idioma correcto y
     a una hora adecuada. Con la de tu territorio activada, también cuántos de tus píxeles te quitaron otros
     equipos desde la última, cuándo, y el punto del mapa donde te quitaron más, para que la app te lo pueda
-    mostrar. Al desactivar las notificaciones o cerrar sesión se borran la dirección, el idioma y la zona
+    mostrar. Desde la versión 1.6, las de solicitudes de amistad quedan activadas en cuanto permites que la app
+    envíe notificaciones, hasta que las desactives. Al desactivar las notificaciones o cerrar sesión se borran la dirección, el idioma y la zona
     horaria de tu iPhone.</li>`
       : ''
   }
@@ -150,7 +157,7 @@ de rastreo.</p>
 ${
     alerts
       ? `  <li><strong>Apple</strong> también entrega las notificaciones, si las activas: recibe su texto (como “Rojo
-    te quitó 312 píxeles”), nunca dónde fue. Cuando empiezas a jugar, puede que quien administra el juego
+    te quitó 312 píxeles”, o quién te envió una solicitud de amistad), nunca dónde fue. Cuando empiezas a jugar, puede que quien administra el juego
     también reciba una, con tu nombre de usuario y tu equipo.</li>
 `
       : ''
@@ -172,10 +179,10 @@ ${
 <h2>Conservar y borrar tus datos</h2>
 <p>Tu cuenta y lo que dibujaste se conservan mientras tu cuenta exista, también si eliminas la app. Puedes
 quitar tu correo y desconectar Google o Apple cuando quieras en tu perfil, en Inicio de sesión.</p>
-<p>Puedes eliminar tu cuenta tú, al final de tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
+<p>Puedes eliminar tu cuenta tú en la app, desde tu perfil (“Eliminar cuenta”). Eso la borra al momento: se
 eliminan tu nombre de usuario (y los anteriores), tu contraseña, tu correo, tus inicios de sesión con Google y
 Apple (si iniciaste sesión con Apple, se le pide que desconecte el juego de tu cuenta), los dispositivos con
-la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cifras, la racha y las invitaciones; tus píxeles desaparecen
+la sesión abierta${alerts ? ', las notificaciones' : ''}, los logros, las cifras, la racha, los amigos y las invitaciones; tus píxeles desaparecen
 del mapa (los que otros jugadores pintaron encima después son suyos), y tus recorridos salen de la cámara
 rápida. Las copias de seguridad de los datos del juego se reemplazan con el tiempo: lo que se borró desaparece
 de ellas en un máximo de 30 días. Para preguntar por tus datos, ${reach}.</p>

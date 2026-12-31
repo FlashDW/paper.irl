@@ -27,6 +27,8 @@ export const ES = {
   // The top bar, and the buttons on the map.
   Leaderboard: 'Clasificación',
   'Your profile': 'Tu perfil',
+  Settings: 'Configuración',
+  'Back to your profile': 'Volver a tu perfil',
   'Log in': 'Iniciar sesión',
   'Sign in': 'Iniciar sesión',
   'Sign in to keep your account': 'Inicia sesión para conservar tu cuenta',
@@ -183,6 +185,10 @@ export const ES = {
   'Paper.irl can’t use your location any more. Open it to see how to allow it again.':
     'Paper.irl ya no puede usar tu ubicación. Ábrela para ver cómo permitirlo de nuevo.',
   'Paper.irl was closed. Open it to keep drawing.': 'Paper.irl se cerró. Ábrela para seguir dibujando.',
+
+  // The lock screen while drawing (trip.ts).
+  'Drawing · Team {team}': 'Dibujando · {team}',
+  Pixels: 'Píxeles',
 
   // Tapping the map.
   'Team {team} (your team)': 'Equipo {team} (tu equipo)',
@@ -343,7 +349,40 @@ export const ES = {
   'For playing together.': 'Por jugar en compañía.',
 
   // Friends.
-  'Play with friends': 'Juega con amigos',
+  Friends: 'Amigos',
+  'Add friends and see who holds the most pixels.': 'Agrega amigos y mira quién tiene más píxeles.',
+  '{n} {n|friend|friends}': '{n} {n|amistad|amigos}',
+  '{n} {n|friend request|friend requests}': '{n} {n|solicitud|solicitudes} de amistad',
+  'Your profile: {n} {n|friend request|friend requests}': 'Tu perfil: {n} {n|solicitud|solicitudes} de amistad',
+  'Friend requests': 'Solicitudes de amistad',
+  '{name} wants to be your friend.': '{name} quiere agregarte a sus amigos.',
+  '{name} accepted your friend request!': '¡{name} aceptó tu solicitud de amistad!',
+  Accept: 'Aceptar',
+  Decline: 'Rechazar',
+  'Accept {name}': 'Aceptar a {name}',
+  'Decline {name}': 'Rechazar a {name}',
+  'Add a friend': 'Agrega a alguien',
+  'Add friend': 'Agregar a amigos',
+  'Add friends': 'Agregar amigos',
+  'Send request': 'Enviar',
+  'Or tap a player on a leaderboard, then “Add friend”.': 'O toca a alguien en una clasificación y luego “Agregar a amigos”.',
+  'Friend request sent to {name}.': 'Solicitud de amistad enviada a {name}.',
+  'You and {name} are friends now!': '¡{name} ya está entre tus amigos!',
+  'Get a notification when someone wants to be your friend?': '¿Quieres una notificación cuando alguien te envíe una solicitud de amistad?',
+  'Your friends': 'Tus amigos',
+  'See the friends leaderboard': 'Ver la clasificación de amigos',
+  'None yet. Once you have some, a leaderboard shows who holds the most pixels.':
+    'Todavía no hay nadie. Cuando agregues a alguien, una clasificación mostrará quién tiene más píxeles.',
+  'Requests you sent': 'Solicitudes que enviaste',
+  'Cancel request': 'Cancelar solicitud',
+  'Cancel your request to {name}': 'Cancelar tu solicitud a {name}',
+  'You sent a friend request.': 'Enviaste una solicitud de amistad.',
+  'You’re friends.': 'Está entre tus amigos.',
+  'Remove friend': 'Quitar de amigos',
+  'Remove {name} from your friends?': '¿Quitar a {name} de tus amigos?',
+  'Here you see who’s ahead: you or your friends. Add one to start.': 'Aquí verás quién va ganando: tú o tus amigos. Agrega a alguien para empezar.',
+  'Back to the leaderboard': 'Volver a la clasificación',
+  'Invite someone new': 'Invita a alguien al juego',
   'They pick your team or a different one, and you both get {xp} XP once they’ve drawn {n} pixels.':
     'La otra persona elige tu equipo u otro, y los dos ganan {xp} XP cuando haya dibujado {n} píxeles.',
   Joined: 'Ya juega',
@@ -455,6 +494,8 @@ export const ES = {
     'Cuando otro equipo te quita píxeles: como mucho cada varias horas, y nunca de noche.',
   'Your streak is about to end': 'Tu racha está por terminar',
   'A reminder in the evening if you haven’t drawn that day.': 'Un recordatorio al final del día si todavía no has dibujado.',
+  'When someone wants to be your friend, or accepts your request. Never at night.':
+    'Cuando alguien quiere agregarte a sus amigos o acepta tu solicitud. Nunca de noche.',
   'Drawing stops by itself': 'El dibujo se detiene solo',
   'If you haven’t moved for an hour with your phone locked, for example, or Paper.irl was closed while you were drawing.':
     'Por ejemplo, si llevas una hora sin moverte con el teléfono bloqueado, o si Paper.irl se cerró mientras dibujabas.',
@@ -472,7 +513,8 @@ export const ES = {
   Block: 'Bloquear',
   Unblock: 'Desbloquear',
   'You blocked this player: their name is hidden from you on this device.': 'Bloqueaste esta cuenta: no verás su nombre en este dispositivo.',
-  'Blocking hides their name from you on this device. They are not told.': 'Si bloqueas esta cuenta, dejarás de ver su nombre en este dispositivo. No se le avisa.',
+  'Blocking hides their name from you on this device, and they can’t send you friend requests. They are not told.':
+    'Si bloqueas esta cuenta, dejarás de ver su nombre en este dispositivo y no podrá enviarte solicitudes de amistad. No se le avisa.',
   'Log in to report a player.': 'Inicia sesión para reportar una cuenta.',
   '<b>Report this player?</b> Tell us what’s wrong. Reports are private: the player isn’t told who sent one.':
     '<b>¿Reportar esta cuenta?</b> Cuéntanos qué pasa. Los reportes son privados: esa persona no sabrá quién lo envió.',
@@ -505,10 +547,10 @@ export const ES = {
   'Check your email': 'Revisa tu correo',
   'If that account has a confirmed email, a link to set a new password is on its way. It works for an hour. Nothing there? Look in your spam folder.':
     'Si esa cuenta tiene un correo confirmado, ya va en camino un enlace para restablecer la contraseña. Funciona durante una hora. ¿No llega? Mira en la carpeta de spam.',
-  'No email on your account? Add one in your profile on a device where you’re still logged in.':
-    '¿Tu cuenta no tiene correo? Agrega uno en tu perfil, en un dispositivo donde tu sesión siga abierta.',
-  'No email on your account? Add one in your profile on a device where you’re still logged in, or sign in with Google or Apple if you connected them.':
-    '¿Tu cuenta no tiene correo? Agrega uno en tu perfil, en un dispositivo donde tu sesión siga abierta, o inicia sesión con Google o Apple si los conectaste.',
+  'No email on your account? Add one in your profile’s settings on a device where you’re still logged in.':
+    '¿Tu cuenta no tiene correo? Agrega uno en la configuración de tu perfil, en un dispositivo donde tu sesión siga abierta.',
+  'No email on your account? Add one in your profile’s settings on a device where you’re still logged in, or sign in with Google or Apple if you connected them.':
+    '¿Tu cuenta no tiene correo? Agrega uno en la configuración de tu perfil, en un dispositivo donde tu sesión siga abierta, o inicia sesión con Google o Apple si los conectaste.',
   'You’re signing in with {provider} for the first time. Other players see this name on the leaderboards, never your email.':
     'Es la primera vez que inicias sesión con {provider}. Los demás jugadores ven este nombre en las clasificaciones, nunca tu correo.',
   'You’re signing in with {provider} for the first time. Other players see this name on the leaderboards, never your account.':

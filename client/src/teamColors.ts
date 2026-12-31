@@ -8,7 +8,7 @@ import { viewOnly } from './native';
  * of color blindness can tell apart (CLEAR_COLORS), and gives each team a shape too: in the lists and
  * the drawing bar (.color-blind in styles.css) and inside the pixels on the map (teamMarks.ts).
  *
- * It's a switch in your profile, and it's on by itself if the iPhone is set to Differentiate Without
+ * It's a switch in your settings, and it's on by itself if the iPhone is set to Differentiate Without
  * Color. The choice stays on this device: the server is never told (it is about you). On the website,
  * where nothing is saved, it lasts for the visit.
  */
@@ -54,8 +54,9 @@ const subscribe = (l: () => void) => {
 /** Whether color-blind mode is on; what uses it is drawn again when that changes. */
 export const useColorBlind = () => useSyncExternalStore(subscribe, colorBlind);
 
-/** A team's color, as shown on this device. */
-export const teamHex = (team: Team) => colorToHex((colorBlind() ? CLEAR_COLORS : TEAM_COLORS)[team]);
+/** A team's color, as shown on this device (0xRRGGBB, and as pages take it). */
+export const teamColor = (team: Team) => (colorBlind() ? CLEAR_COLORS : TEAM_COLORS)[team];
+export const teamHex = (team: Team) => colorToHex(teamColor(team));
 
 const TEAM_OF_COLOR = new Map(TEAMS.map((t) => [TEAM_COLORS[t], t]));
 /** The team a color from the server stands for (time-lapses come as colors, always the usual ones). */

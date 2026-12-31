@@ -17,7 +17,7 @@ import { termsPage } from './terms.js';
 import { TileRenderer } from './tiles.js';
 import { madeUpName, nameProblem } from './names.js';
 import { pageWords, wordsFor, WORDS, type PlainKey, type Words } from './lang.js';
-import { JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
+import { FriendAlerts, JoinAlerts, LandAlerts, StreakAlerts, type AlertTimings } from './alerts.js';
 import type { News } from './news.js';
 import { NewsMail, STOP_PATH, type NewsTimings } from './newsMail.js';
 import { OPENED, OwnerMail, type Owner, type OwnerMailTimings } from './ownerMail.js';
@@ -60,9 +60,12 @@ import {
   type DrawStatus,
   type DrawnStep,
   type FillEvent,
+  type FriendAsked,
   type Friend,
   type FriendNews,
   type History,
+  type Friends,
+  type FriendsChange,
   type Invites,
   type Leaderboard,
   type LocationPayload,
@@ -391,11 +394,12 @@ export function createApp(opts: AppOptions) {
   const push = opts.push ?? null;
   const landAlerts = push && new LandAlerts(store, push, opts.alertTimings, clock);
   const streakAlerts = push && new StreakAlerts(store, push, opts.alertTimings, clock);
+  const friendAlerts = push && new FriendAlerts(store, push, opts.alertTimings, clock);
   const joinAlerts = push && new JoinAlerts(store, push, () => caretakers(), opts.alertTimings, clock);
   const alertsFailed = (e: unknown) => console.error(`[alerts] ${(e as Error)?.stack ?? e}`);
   /** Sends the alerts that are due. */
   const sendAlerts = async () => {
-    await Promise.all([landAlerts, streakAlerts, joinAlerts].map((alerts) => alerts?.tick().catch(alertsFailed)));
+    await Promise.all([landAlerts, streakAlerts, friendAlerts, joinAlerts].map((alerts) => alerts?.tick().catch(alertsFailed)));
   };
   const alertTimer = push && setInterval(() => void sendAlerts(), 30_000).unref();
 
@@ -453,6 +457,17 @@ export function createApp(opts: AppOptions) {
       canJoin: canJoinFriend(id),
     };
   };
+
+  // ---------- friends ----------
+  const friendsOf = (id: number): Friends => {
+    const ids = store.friendsOf(id);
+    const rows = new Map(store.playersWithPixels([...ids.friends, ...ids.asking, ...ids.asked]).map((r) => [r.id, r]));
+    const list = (some: number[]) => store.listed(some.flatMap((i) => rows.get(i) ?? []));
+    const friends = list(ids.friends).sort((a, b) => b.value - a.value || a.username.localeCompare(b.username));
+    return { friends, asking: list(ids.asking), asked: list(ids.asked) };
+  };
+  /** Tells a player's open apps that something about their friends has changed. */
+  const tellFriends = (playerId: number, change: FriendsChange = { username: null }) => io.to(`p:${playerId}`).emit('friends', change);
 
   type Someone = { id: number; username: string } | null | undefined;
   const nameSet = (names?: string[]) => names && new Set(names.map((u) => u.trim().toLowerCase()).filter(Boolean));
@@ -995,6 +1010,62 @@ export function createApp(opts: AppOptions) {
     res.json({ ok: true });
   });
 
+  // ---------- friends ----------
+  /** (So that a script can't ask everyone: nobody gets here by hand.) */
+  const asksByPlayer = new Throttle(200, 24 * 3600_000);
+  /** Your friends, who wants to be one, and who you have asked. (Nobody else can see them.) */
+  app.get('/api/friends', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return unknown(res);
+    res.json(friendsOf(player.id));
+  });
+  /**
+   * Asks a player to be friends, by username (and their key: see playerMeant), or says yes to one who has
+   * asked. If the other one has said no to them before, or has blocked them, they aren't told.
+   */
+  app.post('/api/friends', (req, res) => {
+    const player = playerOf(req);
+    if (!player) return unknown(res);
+    const t = say(req);
+    const typed = String(req.body?.username ?? '').trim().replace(/^@/, '');
+    if (!typed) return res.status(400).json({ error: t('Enter your friend’s username.') });
+    const friend = playerMeant({ username: typed, key: req.body?.key });
+    if (!friend) return res.status(404).json({ error: t('There’s no player called {name}. Check the spelling.', { name: typed.slice(0, 20) }) });
+    if (friend.id === player.id) return res.status(400).json({ error: t('That’s your own username.') });
+    const key = String(player.id);
+    const wait = asksByPlayer.retryAfter(key);
+    if (wait) return tooMany(res, wait);
+    const { state, news } = store.askFriend(player.id, friend.id, clock());
+    if (news) {
+      asksByPlayer.record(key);
+      tellFriends(friend.id, { username: player.username, now: state === 'friends' ? 'friends' : 'asks' });
+      tellFriends(player.id); // (their other devices)
+      void friendAlerts?.tick().catch(alertsFailed);
+    }
+    res.json({ username: friend.username, state, friends: friendsOf(player.id) } satisfies FriendAsked);
+  });
+  /** What a player does about another one, whatever there is between them. */
+  const aboutFriend = (path: string, act: (player: Player, other: Player, req: Request) => void) =>
+    app.post(path, (req, res) => {
+      const player = playerOf(req);
+      if (!player) return unknown(res);
+      const other = playerMeant(req.body);
+      if (!other || other.id === player.id) return res.status(404).json({ error: say(req)('No such player.') });
+      const were = store.friendsOf(player.id);
+      act(player, other, req);
+      // (Whoever is refused isn't told. Without a friend, or a request to them, their list has changed.)
+      if (were.friends.includes(other.id) || were.asked.includes(other.id)) tellFriends(other.id);
+      tellFriends(player.id);
+      res.json(friendsOf(player.id));
+    });
+  /** Not friends any more, a request taken back, or one refused. */
+  aboutFriend('/api/friends/drop', (player, other) => store.dropFriend(player.id, other.id));
+  /**
+   * Blocked in the app (`on`: false, unblocked). It hides their name there (see blocked.ts); here, it
+   * keeps their requests away.
+   */
+  aboutFriend('/api/friends/block', (player, other, req) => store.blockFriend(player.id, other.id, req.body?.on !== false));
+
   /** Whoever asks, if they look after the game (otherwise answered no). */
   const adminOf = (req: Request, res: Response) => {
     const p = playerOf(req);
@@ -1520,6 +1591,15 @@ export function createApp(opts: AppOptions) {
     return { scope: 'world', period, ...finishBoard(rows, me, true) };
   }
 
+  /** You and your friends, wherever you all draw: everyone is on it, also at 0. */
+  function friendsBoard(period: Period, player: Player): Leaderboard {
+    const all = store.playersWithPixels([player.id, ...store.friendsOf(player.id).friends]);
+    if (period === 'all') return { scope: 'friends', period, ...finishBoard(all, player.username) };
+    const drawn = new Map(cachedRows(`world|${period}`, () => store.boardRows(sinceOf(period))).map((r) => [r.id, r.value]));
+    const rows = all.map((r) => ({ ...r, value: drawn.get(r.id) ?? 0 })).sort((a, b) => b.value - a.value || a.username.localeCompare(b.username));
+    return { scope: 'friends', period, ...finishBoard(rows, player.username) };
+  }
+
   const countryCode = (key: string) => key.slice('country:'.length);
 
   /** A city or country board, for its area id (0: none found here). */
@@ -1600,9 +1680,9 @@ export function createApp(opts: AppOptions) {
   }
 
   /**
-   * GET /api/leaderboard?scope&period&x&y|area — scope hood (alias nearby), city, country or world
-   * (default); period day, week, month, year or all (default). Other scopes than the world need
-   * the asking player's cell, or `area`: an area picked on the map. With a sign-in token, the board
+   * GET /api/leaderboard?scope&period&x&y|area — scope hood (alias nearby), city, country, world
+   * (default) or friends (with a sign-in token); period day, week, month, year or all (default). The
+   * others need the asking player's cell, or `area`: an area picked on the map. With a sign-in token, the board
    * includes your own place.
    */
   app.get('/api/leaderboard', async (req, res) => {
@@ -1612,8 +1692,10 @@ export function createApp(opts: AppOptions) {
     const rawPeriod = req.query.period ?? 'all';
     if (!PERIODS.includes(rawPeriod as Period)) return res.status(400).json({ error: 'Bad period' });
     const period = rawPeriod as Period;
-    const me = tokenOf(req) ? playerOf(req)?.username : undefined;
+    const player = tokenOf(req) ? playerOf(req) : undefined;
+    const me = player?.username;
     if (scope === 'world') return res.json(worldPeriodBoard(period, me));
+    if (scope === 'friends') return player ? res.json(friendsBoard(period, player)) : unknown(res);
     if (typeof req.query.area === 'string') {
       const board = req.query.area.length <= 40 ? pickedBoard(scope, req.query.area, period, me) : null;
       return board ? res.json(board) : res.status(404).json({ error: 'No such area' });
@@ -1794,7 +1876,7 @@ export function createApp(opts: AppOptions) {
   const siteOf = (req: Request): Site => ({ site: siteUrl(req), appStoreUrl: opts.appStoreUrl, ...pageWords(req) });
   // Its icons, and the pictures links to it show.
   app.use(express.static(SITE_FILES, { index: false, redirect: false, maxAge: '1d' }));
-  // The privacy policy and terms of use (linked from the sign-up screen and the profile).
+  // The privacy policy and terms of use (linked from the sign-up screen and the settings).
   app.get('/privacy', (req, res) => sendPage(res, privacyPage({ ...siteOf(req), contact: opts.contactEmail, alerts: !!push, ownerMail: !!ownerMail, news: !!newsMail })));
   app.get('/terms', (req, res) => sendPage(res, termsPage({ ...siteOf(req), contact: opts.contactEmail })));
   // Help, and how to reach whoever runs the game: the app's Support URL in the App Store.

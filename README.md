@@ -36,7 +36,11 @@ use other apps, until you press Stop. The app keeps taking your location in the 
 (the iPhone shows that it does) and sends it to the server as you go, about every 10 seconds, so your
 trail is drawn live, loops included, and other players see it as it happens. Without signal it keeps
 the places you pass and sends them once it can, or when you open Paper.irl again, joined up as you
-passed them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
+passed them. The lock screen shows the drawing all the while: your team, how long you've been at it,
+and the pixels, distance and loops so far. Phones with a Dynamic Island show the pixels there too while you're in
+another app, and tapping either opens Paper.irl. (From version 1.6. iPhones ask once whether to allow it,
+and it can be turned off in Settings, under Live Activities: drawing goes on without it.)
+Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
 stops by itself after an hour without moving or 10 hours in the background, and says so when you're
 back. (If it can't draw in the background, it keeps
 the screen on and asks you to keep it open.)
@@ -95,7 +99,16 @@ to keep it going and the longest you've had, and there are achievements for 3, 7
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
 
-**Friends.** **Invite** in your profile opens the iPhone's share sheet with a message and a
+**Friends** (from version 1.6 of the app). **Friends** in your profile has the requests you got and sent, all
+your friends, and a box to ask someone by username; **Add friend** is on every other player's profile too
+(`client/src/FriendList.tsx`). Once they accept, you're friends, also if they had asked you meanwhile. The
+**Friends** tab of the leaderboard then ranks you and your friends, wherever each of you plays, also at 0
+pixels. A number on your profile button says how many requests wait, and a notification tells of a new one, or
+of a yes. Saying no is quiet: the other one goes on seeing the request as sent, and asking again brings no news.
+Blocking someone ends the friendship and keeps their requests away. Only you see who your friends are.
+On the server: `/api/friends` (`server/app.ts`), and the `friends` table.
+
+**Inviting someone new.** **Invite**, at the bottom of **Friends**, opens the iPhone's share sheet with a message and a
 link to a page of your own, `paperirl.com/join/` and your username. The page is in your team's color,
 says who wants them on which team, and leads to the App Store. Its button there also copies the link: on the
 app's first screen, **Invited by a friend?** pastes it (iOS asks first), and your username is filled in. With
@@ -103,8 +116,9 @@ the app already installed, the link opens it, with your username filled in as we
 older ones take the username typed in, or the link pasted.) It can still be done in their profile as long as
 they haven't drawn. Then they pick (`client/src/TeamChoice.tsx`): your team, whatever its size, or a different one,
 which is the smallest of the other three (or the one they're on, if they have started already). Older versions
-don't ask, and put them on your team. Either way, once they've drawn 100 pixels you both get 100 XP. Your
-profile lists the friends who joined; nobody else sees that.
+don't ask, and put them on your team. Either way, once they've drawn 100 pixels you both get 100 XP, and you
+are friends from the start. (Those who had joined by an invitation before there were friends became friends
+when the server first started with them.)
 
 **Sharing.** After **Stop**, a card shows the shape of what you drew, with the pixels, distance and
 loops, and your place in the neighborhood you ended in ("You're #2 in your neighborhood"; where none is
@@ -137,14 +151,18 @@ of time wherever players have been or drawn, and after that they are kept and ap
 filled-in loop as one flood from where it closed. It works at any zoom, up to the whole globe, where it
 plays in bigger squares, and the map can be moved and zoomed while it's open.
 
-**Color-blind mode** (your profile, under **Display**) swaps the teams' colors for shades that every
+**Settings** are behind the gear at the top of your profile (`client/src/Settings.tsx`): notifications,
+color-blind mode, the language, your ways to log in, logging out, deleting the account, and the links to the
+privacy policy, the terms and the help. (Before version 1.6 of the app, all of that is in the profile itself.)
+
+**Color-blind mode** (your settings, under **Display**) swaps the teams' colors for shades that every
 kind of color blindness can tell apart, and gives each team a shape: a triangle for Red, a square for
 Blue, a circle for Green and a diamond for Yellow, in the lists and inside the pixels on the map. It's on by
 itself if the iPhone is set to Differentiate Without Color, and it's offered with your team, in the tour,
 and on the website's leaderboard. The choice stays on the phone; the server isn't told.
 
 **Languages.** The game, its notifications, its emails and the website are in English and in Spanish. The app goes
-by the iPhone's language (or the one picked for Paper.irl in iOS's settings), and your profile has a choice of its own,
+by the iPhone's language (or the one picked for Paper.irl in iOS's settings), and your settings have a choice of their own,
 under **Display**. The website goes by the browser's language, and a button with a flag on it switches to the other
 one. What only the owner sees (their tools, their emails, the log) is in English.
 
@@ -156,9 +174,9 @@ time, you can pick the username other players see). If that login opens an accou
 offers to take you back to it, and what you've drawn moves over, turning its team's color. **I have an
 account** on the first screen logs in, or makes an account the usual way.
 
-Adding an email (when making the account, or later in your profile) lets you **reset a forgotten password**:
+Adding an email (when making the account, or later in your settings) lets you **reset a forgotten password**:
 "Forgot password?" on the Log in tab emails a link, good for an hour, to set a new one. You can also log in with that
-email instead of your username. Your profile's **Logging in** section shows your email, connects or
+email instead of your username. The **Logging in** part of your settings shows your email, connects or
 disconnects Google and Apple, and sets or changes your password; the last way in can't be removed.
 Signing in with Google or Apple whose email is already confirmed on an account opens that account.
 Each of these needs setting up on the server first (see [Sign-in](#sign-in-email-google-apple)).
@@ -260,11 +278,11 @@ Railway, then the DNS records it shows, at the registrar. Railway sets up HTTPS 
 
 ### Sign-in: email, Google, Apple
 
-The game's privacy policy is at `/privacy` (linked from the app's first screen and the profile; Google
+The game's privacy policy is at `/privacy` (linked from the app's first screen and the settings; Google
 asks for it). Add `CONTACT_EMAIL` in Railway with the address players should write to about their
 data; it is shown on that page. If what the game stores changes, update `server/privacy.ts` to match.
 
-Players delete their own account at the bottom of their profile (**Delete account…**, confirmed
+Players delete their own account in their settings (**Delete account…**, confirmed
 with their password, or their username for accounts without one). It is erased straight away:
 the account, its sign-ins, email, devices, counts and achievements, its pixels on the map (what
 others drew over since stays theirs) and its strokes in the time-lapse. The daily backups age out
@@ -275,7 +293,8 @@ of it is kept longer than that. (The App Store requires deleting an account in t
 names). The terms of use are at `/terms`, next to the privacy policy. Plainly offensive usernames,
 and ones passing for the game's staff (`admin`, `paperirl_team`…), can't be picked (the short list
 is in `server/names.ts`). On another player's profile, anyone can **Block** them (their name then
-shows as "Blocked player" on that device; they aren't told) and players who are logged in can
+shows as "Blocked player" on that device, and from version 1.6 the server keeps their friend requests away;
+they aren't told) and players who are logged in can
 **Report…** them (an offensive username, cheating, or something else, with a note).
 
 Whoever looks after the game sees the reports at the bottom of their own profile (with
@@ -362,15 +381,17 @@ Communication → Configure**, the **(+)** at Email Sources, and enter `paperirl
 (the second is where Resend sends them from). (In a web browser, with `WEBSITE=on`, the two buttons have
 client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.example`.)
 
-**Notifications** on players' iPhones, when another team takes their land and when their streak is about
-to end: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
+**Notifications** on players' iPhones, when another team takes their land, when their streak is about
+to end and for friend requests: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
 [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
-profile, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
+settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
 18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
 and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. `/api/config` says whether
-alerts are on (`app.alerts`). (The third kind, when drawing stops by itself, is made on the phone and
+alerts are on (`app.alerts`). The ones for friend requests are on without a tap once the iPhone lets the app
+send notifications at all (from version 1.6), with a switch to turn them off; they come at once, but wait for
+the morning between 22:00 and 8:00. (One more kind, when drawing stops by itself, is made on the phone and
 needs nothing here.) Whoever looks after the game has a switch of their own for new accounts: a
 notification with the username as soon as someone makes one, at any hour. After 10 in an hour, the
 next ones come together in one.
@@ -467,7 +488,9 @@ listed in `.env.example`.
   same trail, and a loop closes across the gap. A trip's trail is shared by the page's connections
   and the recorder's uploads: the line goes on from its last point whichever sent it, and a fix
   taken before that point (sent twice, by both) draws nothing. Uploads for a trip the player has
-  moved on from since (another device started a new one) are refused (409). The shape a trip draws is
+  moved on from since (another device started a new one) are refused (409). The lock screen's count
+  (`ios/App/App/DrawingOnLockScreen.swift`) is the page's own, plus what those answers say was drawn
+  since; big loops, which fill in later, are in it once the page is back. The shape a trip draws is
   kept with it (`shared/drawing.ts`: at most 128 by 128 blocks, which double in width as it grows, so
   16 KB whatever its size), in memory only, and for an hour after Stop: `GET /api/drawing?trip=…`
   gives it to the player who drew it, for the picture they can share, without saying where it is. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in
@@ -500,7 +523,8 @@ listed in `.env.example`.
   Apple account IDs), `email_links` (hashed links waiting to be opened), `push_devices`, `losses` and `alerts` (phones that
   get alerts, pixels taken that aren't told yet, and each player's last alert), `progress` and `progress_marks` (each player's counts for
   achievements, and the different days and places behind two of them), `streaks` (the first and last of
-  each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), the caches of neighbourhood,
+  each player's days in a row, `shared/streak.ts`), `invites` (who invited whom), `friends` (who asked whom to be friends, the
+  answer, and who blocked whom), the caches of neighbourhood,
   city and country lookups, and the map itself in three compact tables, all updated in the same
   transaction as each change:
   - `blocks`: the map in blocks of 64×64 cells (`server/blocks.ts`). Each block is one row holding

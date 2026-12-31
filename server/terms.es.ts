@@ -42,7 +42,7 @@ podrán cambiar) o eliminar la cuenta, con todo lo que dibujaron, sin previo avi
 <h2>Tu cuenta</h2>
 <p>No compartas tu contraseña con nadie: respondes por lo que se haga con tu cuenta. Mientras no agregues una
 forma de iniciar sesión, solo puede abrirla el iPhone en el que se creó, y si lo pierdes no se te puede
-devolver. Puedes eliminar tu cuenta cuando quieras, al final de tu perfil. Es posible que las cuentas se
+devolver. Puedes eliminar tu cuenta cuando quieras, desde tu perfil. Es posible que las cuentas se
 eliminen si el juego cierra. Lo que el juego guarda sobre ti se explica en la
 <a href="/privacy">política de privacidad</a>.</p>
 

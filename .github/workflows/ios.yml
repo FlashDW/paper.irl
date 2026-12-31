@@ -66,6 +66,21 @@ jobs:
           swiftc ios/App/App/GoogleOAuth.swift ios/checks/main.swift -o "$RUNNER_TEMP/check-google"
           "$RUNNER_TEMP/check-google"
 
+      - name: Make pictures of what the lock screen shows
+        if: ${{ !inputs.upload }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/simulator"
+          swiftc -parse-as-library ios/App/LockScreen/DrawingNow.swift ios/App/LockScreen/DrawingCard.swift \
+            ios/checks/lockscreen.swift -o "$RUNNER_TEMP/check-lockscreen"
+          "$RUNNER_TEMP/check-lockscreen" "$RUNNER_TEMP/simulator/lock-screen-cards.png" || {
+            echo "::error::A card is taller than the 160 points iOS shows on the lock screen, or there's no picture (see above; LockScreen/DrawingCard.swift)."
+            exit 1
+          }
+          echo "::group::Picture of the cards (PNG as base64)"
+          base64 -i "$RUNNER_TEMP/simulator/lock-screen-cards.png"
+          echo
+          echo "::endgroup::"
+
       - name: Build the game's pages into the app
         env:
           # The simulator build's page says how its start is going (client/src/startupLog.ts),
@@ -280,6 +295,56 @@ jobs:
             echo "::notice::Paper.irl opened on $name and is running. The screenshots are under this run's Artifacts (simulator)."
           fi
 
+      - name: Draw on the lock screen in the simulator
+        if: ${{ !inputs.upload }}
+        timeout-minutes: 10
+        run: |
+          # A made-up drawing (showDemoIfAsked in DrawingOnLockScreen.swift): iOS has to take what the app
+          # gives it for the lock screen. Then a screenshot with another app open, where the Dynamic
+          # Island shows it.
+          bundle=$(node -p "require('./capacitor.config.json').appId")
+          out="$RUNNER_TEMP/simulator"
+          xcrun simctl terminate booted "$bundle" > /dev/null 2>&1 || true
+          xcrun simctl launch --console-pty booted "$bundle" -LockScreenDemo YES > "$out/console-lock-screen.txt" 2>&1 &
+          launcher=$!
+          for _ in $(seq 1 90); do
+            grep -q "\[lock screen\]" "$out/console-lock-screen.txt" && break
+            sleep 1
+          done
+          { grep "\[lock screen\]" "$out/console-lock-screen.txt" || true; } | sort -u
+          if ! grep -q "\[lock screen\] started" "$out/console-lock-screen.txt"; then
+            echo "::error::iOS didn't take the drawing for the lock screen (DrawingOnLockScreen.swift, and the LockScreen part of the app)."
+            tail -40 "$out/console-lock-screen.txt"
+            exit 1
+          fi
+          sleep 8
+          xcrun simctl launch booted com.apple.Preferences > /dev/null || true
+          sleep 8
+          xcrun simctl io booted screenshot "$out/dynamic-island.png" > /dev/null
+          # Locked (from the Simulator app's menu; if GitHub's Mac doesn't let that be clicked, no picture).
+          open -a Simulator || true
+          sleep 15
+          menu() {
+            osascript -e "with timeout of 20 seconds
+              tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$1\" of menu \"Device\" of menu bar 1
+            end timeout" > /dev/null
+          }
+          if menu Lock; then
+            sleep 4
+            menu Home || true # (it wakes the screen)
+            sleep 4
+            xcrun simctl io booted screenshot "$out/lock-screen.png" > /dev/null || true
+          fi
+          kill "$launcher" 2> /dev/null || true
+          for shot in dynamic-island lock-screen; do
+            if [ -f "$out/$shot.png" ] && sips -Z 1200 -s format jpeg "$out/$shot.png" --out "$RUNNER_TEMP/small.jpg" > /dev/null; then
+              echo "::group::Screenshot $shot, small (JPEG as base64)"
+              base64 -i "$RUNNER_TEMP/small.jpg"
+              echo
+              echo "::endgroup::"
+            fi
+          done
+
       - name: Keep the screenshot and the app's output
         if: ${{ !cancelled() && !inputs.upload }}
         uses: actions/upload-artifact@v7
@@ -347,6 +412,12 @@ jobs:
 
           keychain initialize
           app-store-connect fetch-signing-files "$bundle" --type IOS_APP_STORE --strict-match-identifier --create
+          # What the app shows on the lock screen is a part of its own to Apple, with an ID (made here the
+          # first time) and a profile of its own.
+          if ! app-store-connect fetch-signing-files "$bundle.LockScreen" --type IOS_APP_STORE --strict-match-identifier --create; then
+            echo "::error::Couldn't get what signs the lock screen part of the app. If Apple says its ID can't be made (see above), register it: developer.apple.com/account/resources/identifiers/list, +, App IDs, App, Description: paper irl lock screen, Bundle ID (Explicit): $bundle.LockScreen, Continue, Register (see docs/APP_STORE.md, step 8e)."
+            exit 1
+          fi
           keychain add-certificates
           xcode-project use-profiles --project ios/App/App.xcodeproj
           if ! xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App --config Release \

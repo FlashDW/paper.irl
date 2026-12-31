@@ -8,7 +8,7 @@ import { articlePage, type Article } from './pages.js';
 import type { Site } from './site.js';
 import { termsInSpanish } from './terms.es.js';
 
-const UPDATED = '2026-12-30';
+const UPDATED = '2026-12-31';
 
 /** `contact`: the address for questions (missing: there is none). */
 export function termsPage({ contact, ...site }: Site & { contact?: string }): string {
@@ -54,7 +54,7 @@ without warning.</p>
 <h2>Your account</h2>
 <p>Keep your password to yourself; you're responsible for what's done with your account. As long as
 you haven't added a way to log in to it, only the iPhone it was made on can open it, and it can't be
-given back to you if you lose that. You can delete your account at any time, from the bottom of your
+given back to you if you lose that. You can delete your account at any time, from your
 profile. Accounts may be removed if the game closes down. What the game keeps about you is explained in the
 <a href="/privacy">privacy policy</a>.</p>
 

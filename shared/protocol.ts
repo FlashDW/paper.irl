@@ -84,9 +84,9 @@ export interface LeaderboardEntry {
   key: string;
 }
 
-/** Leaderboard areas: your neighbourhood, city, country, or the whole world. */
-export type BoardScope = 'hood' | 'city' | 'country' | 'world';
-export const BOARD_SCOPES: BoardScope[] = ['hood', 'city', 'country', 'world'];
+/** Leaderboard areas: your neighbourhood, city, country, or the whole world. Or you and your friends, wherever they play. */
+export type BoardScope = 'hood' | 'city' | 'country' | 'world' | 'friends';
+export const BOARD_SCOPES: BoardScope[] = ['hood', 'city', 'country', 'world', 'friends'];
 /** Leaderboard time frames: pixels held now that were drawn in the past day, week, … */
 export type Period = 'day' | 'week' | 'month' | 'year' | 'all';
 export const PERIODS: Period[] = ['day', 'week', 'month', 'year', 'all'];
@@ -103,16 +103,16 @@ export interface Leaderboard {
   period: Period;
   /**
    * The top players: pixels they hold right now (drawn within the period). The world's boards go on
-   * with players who have none, at 0, as far as there is room.
+   * with players who have none, at 0, as far as there is room, and friends' boards have them all.
    */
   entries: LeaderboardEntry[];
   teams: Record<Team, number>;
-  /** World, all time: registered players. Otherwise: players with pixels on this board. */
+  /** World, all time: registered players. Friends: you and them. Otherwise: players with pixels on this board. */
   players: number;
   /** The asking player's own place (rank null: not on this board). */
   you?: { rank: number | null; value: number };
   /**
-   * The area ranked (not for the world). `status` explains a missing area: the OpenStreetMap
+   * The area ranked (not for the world or friends). `status` explains a missing area: the OpenStreetMap
    * lookup is still running, failed, found nothing here ('ready'), or is turned off.
    */
   area?: {
@@ -126,8 +126,8 @@ export interface Leaderboard {
   };
 }
 
-/** Areas that can be drawn on the map and picked: every scope but the world. */
-export type AreaScope = Exclude<BoardScope, 'world'>;
+/** Areas that can be drawn on the map and picked: every scope but the world and friends. */
+export type AreaScope = Exclude<BoardScope, 'world' | 'friends'>;
 
 /** The areas of one kind in a map view, for drawing their borders (GET /api/areas). */
 export interface AreaMap {
@@ -248,6 +248,27 @@ export interface Invites {
   canJoin: boolean;
 }
 
+/**
+ * Your friends (GET /api/friends): only you see them. `value` is the pixels each holds right now. Two
+ * players are friends once one has asked and the other has said yes, or by an invitation.
+ */
+export interface Friends {
+  /** Those with the most pixels first. */
+  friends: LeaderboardEntry[];
+  /** Who wants to be your friend, the latest first. */
+  asking: LeaderboardEntry[];
+  /** Who you have asked, without a yes so far, the latest first. (If they say no, you aren't told.) */
+  asked: LeaderboardEntry[];
+}
+/** Answer to asking someone (POST /api/friends): friends now, or already, if they had asked you. */
+export interface FriendAsked {
+  username: string;
+  state: 'asked' | 'friends';
+  friends: Friends;
+}
+/** Something about your friends has changed ('friends' event): who `asks` you, or is now one as they said yes, or neither. */
+export type FriendsChange = { username: string; now: 'asks' | 'friends' } | { username: null };
+
 /** Ways to sign in besides a username and password. */
 export type LoginProvider = 'google' | 'apple';
 
@@ -273,11 +294,14 @@ export interface OtherAccount {
   team: Team;
 }
 
+/** An account with no login at all: no password, and neither Google nor Apple. */
+export const noLogin = (a: Account) => !a.hasPassword && !a.logins.length;
+
 /**
  * Whether nobody could get back into an account without the login on this phone: a player who has started
  * without signing in (the server's Store.unsaved goes by the same).
  */
-export const isUnsaved = (a: Account) => !a.hasPassword && !a.logins.length && !a.email;
+export const isUnsaved = (a: Account) => noLogin(a) && !a.email;
 
 /**
  * Answer to signing in with Google or Apple: signed in, or (the first time) a username to pick:

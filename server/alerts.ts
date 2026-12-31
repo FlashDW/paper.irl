@@ -1,7 +1,7 @@
-import { joinedText, streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
+import { friendAskText, friendYesText, joinedText, streakEndText, takenText, type LandAlert } from '../shared/alerts.js';
 import type { Team } from '../shared/protocol.js';
 import { Throttle } from './auth.js';
-import type { Painted, Store } from './db.js';
+import type { Friendship, Painted, Store } from './db.js';
 import { WORDS, type Words } from './lang.js';
 import type { Pusher } from './push.js';
 import { timeIn } from './zones.js';
@@ -13,6 +13,7 @@ import { timeIn } from './zones.js';
  *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
  *   too often, and never at night where the player's phone is;
  * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day;
+ * - when someone asks to be their friend, or says yes to that (FriendAlerts): at once, but not at night;
  * - for whoever looks after the game, when someone makes an account (JoinAlerts): at once, at any hour.
  */
 export interface AlertTimings {
@@ -192,8 +193,66 @@ export class StreakAlerts {
   }
 }
 
-/** An alert about a new player still comes when the phone has been off for a day. */
+/** An alert about another player still comes when the phone has been off for a day. */
 const KEEP_JOINED_S = 24 * 3600;
+
+export class FriendAlerts {
+  private timings: AlertTimings;
+  /** Players an alert is on its way to. */
+  private sending = new Set<number>();
+  private retryAt = new Map<number, number>();
+
+  constructor(
+    private store: Store,
+    private push: Pusher,
+    timings: Partial<AlertTimings> = {},
+    private now: () => number = Date.now,
+  ) {
+    this.timings = { ...ALERT_TIMINGS, ...timings };
+  }
+
+  /** Tells of the requests, and yeses, that nobody has heard of yet (called when there is one, and every little while). */
+  async tick(): Promise<void> {
+    const now = this.now();
+    const [from, until] = this.timings.day;
+    const due = new Map<number, { news: Friendship[]; devices: ReturnType<Store['pushDevices']> }>();
+    for (const f of this.store.friendsToTell()) {
+      const id = f.state === 'asked' ? f.to : f.by;
+      if (this.sending.has(id) || (this.retryAt.get(id) ?? 0) > now) continue;
+      const devices = this.store.pushDevices(id, 'friend');
+      // (Without a phone that wants them, there is nothing to tell later either: the app shows it.)
+      if (!devices.length) this.store.friendTold(f);
+      const hour = devices.length ? timeIn(devices[0].zone, now).hour : 0;
+      if (!devices.length || hour < from || hour >= until) continue;
+      const there = due.get(id);
+      if (there) there.news.push(f);
+      else due.set(id, { news: [f], devices });
+    }
+    await Promise.all([...due].map(([id, { news, devices }]) => this.send(id, news, devices)));
+  }
+
+  private async send(id: number, news: Friendship[], devices: ReturnType<Store['pushDevices']>) {
+    this.sending.add(id);
+    try {
+      for (const f of news) {
+        const other = this.store.playerById(f.by === id ? f.to : f.by);
+        if (!other) continue; // (their account went meanwhile)
+        const text = f.state === 'asked' ? friendAskText : friendYesText;
+        const note = { kind: 'friend', replaces: `friend-${other.id}`, keep: KEEP_JOINED_S };
+        const results = await Promise.all(devices.map((d) => this.push.send(d.device, { ...text(other.username, WORDS[d.lang]), ...note })));
+        results.forEach((r, i) => r === 'gone' && this.store.dropPushDevice(devices[i].device));
+        if (results.includes('later') && !results.includes('sent')) {
+          this.retryAt.set(id, this.now() + this.timings.retryMs);
+          return;
+        }
+        this.retryAt.delete(id);
+        this.store.friendTold(f);
+      }
+    } finally {
+      this.sending.delete(id);
+    }
+  }
+}
 
 export class JoinAlerts {
   private timings: AlertTimings;
