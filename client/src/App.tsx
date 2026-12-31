@@ -1158,7 +1158,7 @@ export function App() {
       const mine = live.current.me?.team;
       if (!got || !mine || !still()) return;
       playLoss(got, { pieces: place.pieces, mine, text });
-      setLandCard({ text, at: alert.at, replay: 'seen' });
+      setLandCard((c) => c && { ...c, replay: 'seen' });
     } catch (e) {
       flewHome.current = flew;
       say((e as Error).message, 'error');
