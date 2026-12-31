@@ -7,6 +7,7 @@ import type {
   ChunkRuns,
   Drawing,
   EditTuple,
+  Friend,
   FriendAsked,
   Friends,
   Invites,
@@ -104,19 +105,22 @@ export interface SignInProof {
   name?: string;
 }
 
+/** The username of the friend who invited someone, and whether they play on another team than that friend (`apart`). */
+export type Invited = { friend: string; apart: boolean };
+
 /**
  * `from`, when logging in: the login this phone has been playing with, to an account nobody else can log
  * in to. What was drawn with it comes along (see isUnsaved).
  */
 export const api = {
   config: () => request(`/api/config`).then((r) => json<ServerConfig>(r)),
-  /** To play without signing up: an account with a made-up name (`friend`: who invited them). */
-  start: (friend?: string) => post('/api/start', { friend }).then((r) => json<AuthResult>(r)),
+  /** To play without signing up: an account with a made-up name (and who invited them, if someone did). */
+  start: (invited?: Invited) => post('/api/start', { ...invited }).then((r) => json<AuthResult>(r)),
   /** The app was opened on this phone for the first time: the server only counts it. */
   opened: () => post('/api/opened', {}).then((r) => json<{ ok: true }>(r)),
-  /** A new account; with an email, a link to confirm it is sent there. `friend`: who invited them. */
-  register: (username: string, password: string, more: { email?: string; friend?: string } = {}) =>
-    post('/api/register', { username, password, ...more }).then((r) => json<AuthResult>(r)),
+  /** A new account; with an email, a link to confirm it is sent there. */
+  register: (username: string, password: string, email?: string, invited?: Invited) =>
+    post('/api/register', { username, password, email, ...invited }).then((r) => json<AuthResult>(r)),
   /** Log in with a username, or with an account's confirmed email. */
   login: (username: string, password: string, from?: string) =>
     post('/api/login', { username, password, from }).then((r) => json<AuthResult>(r)),
@@ -133,8 +137,8 @@ export const api = {
   /** Sign in with Google or Apple. A first sign-in asks for a username (`needsName`). */
   signIn: (provider: LoginProvider, proof: SignInProof, from?: string) =>
     post(`/api/signin/${provider}`, { ...proof, from }).then((r) => json<SignInReply>(r)),
-  finishSignIn: (ticket: string, username: string, friend?: string) =>
-    post('/api/signin/finish', { ticket, username, friend }).then((r) => json<AuthResult>(r)),
+  finishSignIn: (ticket: string, username: string, invited?: Invited) =>
+    post('/api/signin/finish', { ticket, username, ...invited }).then((r) => json<AuthResult>(r)),
   linkLogin: (token: string, provider: LoginProvider, proof: SignInProof) =>
     post(`/api/signin/${provider}/link`, proof, token).then((r) => json<{ ok: true; account: Account }>(r)),
   unlinkLogin: (token: string, provider: LoginProvider) =>
@@ -145,8 +149,11 @@ export const api = {
     request(`/api/drawing?trip=${trip}`, { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Drawing>(r)),
   /** Who invited you, and who you invited. */
   invites: (token: string) => request('/api/invites', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Invites>(r)),
-  /** Says who invited you after all, and joins their team (only before drawing anything). */
-  joinFriend: (token: string, friend: string) => post('/api/invites', { friend }, token).then((r) => json<Invites>(r)),
+  /** The friend with this username, who invited you. (With an account, it fails if it's too late to say so.) */
+  inviter: (friend: string, token?: string) =>
+    request(`/api/inviter?friend=${encodeURIComponent(friend)}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined).then((r) => json<Friend>(r)),
+  /** Says who invited you after all, and takes the team you picked (only before drawing anything). */
+  joinFriend: (token: string, invited: Invited) => post('/api/invites', invited, token).then((r) => json<Invites>(r)),
   /** Your friends, and requests to be one (each answers with the lists as they are then). */
   friends: {
     list: (token: string) => request('/api/friends', { headers: { authorization: `Bearer ${token}` } }).then((r) => json<Friends>(r)),

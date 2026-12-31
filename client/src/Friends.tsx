@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { everyStore, inviterIn, joinLink } from '../../shared/links';
-import { TEAM_NAMES, type Invites, type PlayerStats, type ServerConfig, type Team } from '../../shared/protocol';
+import { TEAM_NAMES, type Friend, type Invites, type PlayerStats, type ServerConfig, type Team } from '../../shared/protocol';
 import { api } from './api';
 import { IconFriends } from './icons';
 import { pasteInvitation } from './invitation';
 import { pageLink, t } from './lang';
 import { canShare, SERVER, share } from './native';
+import { onTeamText, TeamChoice } from './TeamChoice';
 
 /**
  * Playing with friends: an invitation is a text with a link to the player's own page on the game's
  * website (server/invite.ts), which brings the friend to the app with it (invitation.ts).
- * The friend joins the player's team, and once they have drawn INVITE_PIXELS pixels, both get FRIEND_XP.
+ * The friend picks the player's team or another one (TeamChoice.tsx), and once they have drawn
+ * INVITE_PIXELS pixels, both get FRIEND_XP.
  * They are each other's friends from then on (FriendList.tsx).
  */
 
@@ -27,14 +29,14 @@ const inviteLink = (username: string, config: ServerConfig | null) =>
 export const inviteText = (username: string, config: ServerConfig | null) =>
   `${
     config?.site
-      ? t('Join my team on Paper.irl, the game where you color in the real world by moving around it! Start with my link, and we both get {xp} XP.', { xp: FRIEND_XP })
-      : t('Join my team on Paper.irl, the game where you color in the real world by moving around it! At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })
+      ? t('Come play Paper.irl with me! It’s the game where you color in the real world by moving around it. Start with my link, and we both get {xp} XP.', { xp: FRIEND_XP })
+      : t('Come play Paper.irl with me! It’s the game where you color in the real world by moving around it. At the start, tap “Invited by a friend?” and enter my username ({name}): we both get {xp} XP.', { name: username, xp: FRIEND_XP })
   }\n` +
   inviteLink(username, config);
 
 /** Opens the share sheet with the invitation. */
 export const invite = (username: string, config: ServerConfig | null) =>
-  share({ title: t('Join my team on Paper.irl'), text: inviteText(username, config) });
+  share({ title: t('Come play Paper.irl with me'), text: inviteText(username, config) });
 
 /** The card that offers it after drawing: until they have sent an invitation from it, or closed it. */
 const OFFER_KEY = 'paperirl.invite';
@@ -43,7 +45,7 @@ export const inviteOffer = {
   close: () => localStorage.setItem(OFFER_KEY, 'no'),
 };
 
-/** Saying who invited you after all, which puts you on their team. */
+/** Saying who invited you after all, and picking their team or another one. */
 export function JoinFriend({
   from,
   team,
@@ -57,23 +59,47 @@ export function JoinFriend({
   onJoined: (now: Invites) => void;
 }) {
   const [friend, setFriend] = useState(from);
+  /** Who that is, once they are found: then it's which team. */
+  const [found, setFound] = useState<Friend | null>(null);
+  /** (It's taller than the form was: all of it comes into view.) */
+  const showAll = useCallback((el: HTMLDivElement | null) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError('');
     try {
-      onJoined(await api.joinFriend(token, friend));
+      await work();
     } catch (err) {
       setError((err as Error).message);
+    } finally {
       setBusy(false);
     }
   };
+  const join = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async () => setFound(await api.inviter(friend, token)));
+  };
+  if (found) {
+    return (
+      <div className="friend-form" ref={showAll}>
+        <TeamChoice
+          friend={found}
+          mine={team}
+          busy={busy}
+          onPick={(apart) => void run(async () => onJoined(await api.joinFriend(token, { friend: found.username, apart })))}
+        />
+        {error && <p className="error">{error}</p>}
+        <button className="link small-link friend-link" onClick={() => setFound(null)}>
+          {t('Back')}
+        </button>
+      </div>
+    );
+  }
   return (
     <form className="friend-form" onSubmit={join}>
       <label htmlFor="friend-name" className="small">
-        {t('Enter their username to join their team (you’re on Team {team} now).', { team: t(TEAM_NAMES[team]) })}
+        {t('Enter their username, then pick their team or a different one (you’re on Team {team} now).', { team: t(TEAM_NAMES[team]) })}
       </label>
       <div className="friend-row">
         <input
@@ -88,16 +114,13 @@ export function JoinFriend({
           spellCheck={false}
         />
         <button className="resume-btn" disabled={busy || friend.trim().length < 3}>
-          {t('Join')}
+          {t('Next')}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
     </form>
   );
 }
-/** What to say once you have. */
-export const onTeamText = (now: Invites) =>
-  now.by?.username ? t('You’re on {name}’s team now!', { name: now.by.username }) : t('You’re on your friend’s team now!');
 
 /** With your friends: invite one to the game, and (before you've drawn anything) who invited you. */
 export function FriendsCard({
@@ -131,7 +154,7 @@ export function FriendsCard({
         <span className="level-title">
           <b>{t('Invite someone new')}</b>
           <span className="small muted">
-            {t('They join your team, and you both get {xp} XP once they’ve drawn {n} pixels.', { xp: FRIEND_XP, n: INVITE_PIXELS })}
+            {t('They pick your team or a different one, and you both get {xp} XP once they’ve drawn {n} pixels.', { xp: FRIEND_XP, n: INVITE_PIXELS })}
           </span>
         </span>
         {canShare && (
