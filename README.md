@@ -33,7 +33,11 @@ use other apps, until you press Stop. The app keeps taking your location in the 
 (the iPhone shows that it does) and sends it to the server as you go, about every 10 seconds, so your
 trail is drawn live, loops included, and other players see it as it happens. Without signal it keeps
 the places you pass and sends them once it can, or when you open Paper.irl again, joined up as you
-passed them. Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
+passed them. The lock screen shows the drawing all the while: your team, how long you've been at it,
+and the pixels, distance and loops so far. Phones with a Dynamic Island show the pixels there too while you're in
+another app, and tapping either opens Paper.irl. (From version 1.6. iPhones ask once whether to allow it,
+and it can be turned off in Settings, under Live Activities: drawing goes on without it.)
+Back in the app, the bar counts what was drawn meanwhile and a message sums it up. It
 stops by itself after an hour without moving or 10 hours in the background, and says so when you're
 back. (If it can't draw in the background, it keeps
 the screen on and asks you to keep it open.)
@@ -454,7 +458,9 @@ listed in `.env.example`.
   same trail, and a loop closes across the gap. A trip's trail is shared by the page's connections
   and the recorder's uploads: the line goes on from its last point whichever sent it, and a fix
   taken before that point (sent twice, by both) draws nothing. Uploads for a trip the player has
-  moved on from since (another device started a new one) are refused (409). The shape a trip draws is
+  moved on from since (another device started a new one) are refused (409). The lock screen's count
+  (`ios/App/App/DrawingOnLockScreen.swift`) is the page's own, plus what those answers say was drawn
+  since; big loops, which fill in later, are in it once the page is back. The shape a trip draws is
   kept with it (`shared/drawing.ts`: at most 128 by 128 blocks, which double in width as it grows, so
   16 KB whatever its size), in memory only, and for an hour after Stop: `GET /api/drawing?trip=…`
   gives it to the player who drew it, for the picture they can share, without saying where it is. Simulated locations and Wi-Fi-grade precision (`RELAXED_ACCURACY_M`, 5 km) are allowed only in

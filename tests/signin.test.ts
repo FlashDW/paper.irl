@@ -469,5 +469,8 @@ test("the app's bundle ID is the same everywhere", () => {
   const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.equal(JSON.parse(file('capacitor.config.json')).appId, APP_BUNDLE_ID);
   const ids = [...file('ios/App/App.xcodeproj/project.pbxproj').matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
-  assert.deepEqual(ids, [APP_BUNDLE_ID, APP_BUNDLE_ID]);
+  // (Two builds of each: the app, and what it shows on the lock screen, whose ID has to start with the app's.)
+  const lockScreen = `${APP_BUNDLE_ID}.LockScreen`;
+  assert.deepEqual(ids, [APP_BUNDLE_ID, APP_BUNDLE_ID, lockScreen, lockScreen]);
+  assert.ok(file('.github/workflows/ios.yml').includes('fetch-signing-files "$bundle.LockScreen"'), 'the upload signs both');
 });
