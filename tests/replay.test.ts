@@ -19,13 +19,13 @@ test('trail pixels play one after another, 0.15 s each, 3 to 8 s in all', () => 
   assert.equal(long.total, 8000);
 });
 
-test('a filled-in loop is one event: it floods in from its middle, then all its pixels are on', () => {
+test('a filled-in loop is one event: it floods in from the pixel that closed it, then all its pixels are on', () => {
   // A ring round a 3 × 2 inside, closed at (0, 1); the inside is saved as a fill at the same moment.
   const ring: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [4, 3], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]];
   const edits: EditTuple[] = ring.map(([x, y], i) => [x, y, RED, 1000 + i * 1000]);
   const t = edits[edits.length - 1][3];
   const inside: EditTuple[] = [[3, 2, RED, t, 1], [1, 1, RED, t, 1], [2, 1, RED, t, 1], [3, 1, RED, t, 1], [1, 2, RED, t, 1], [2, 2, RED, t, 1]];
-  // (Even listed before a trail's pixel of the same moment, the fill comes after it.)
+  // (Even listed before the pixel that closed it, the fill comes after it.)
   const plan = planReplay([...edits.slice(0, -1), ...inside, edits[edits.length - 1]]);
   assert.equal(plan.edits.length, 20);
   assert.deepEqual(plan.edits[13].slice(0, 2), [0, 1]);
@@ -34,7 +34,7 @@ test('a filled-in loop is one event: it floods in from its middle, then all its 
   assert.equal(fill.start, 14);
   assert.equal(fill.end, 20);
   assert.equal(fill.color, RED);
-  assert.deepEqual(fill.origin, [2.5, 2]);
+  assert.deepEqual(fill.origin, [0.5, 1.5]);
   assert.deepEqual(fill.spans, [[1, 1, 3], [2, 1, 3]]);
   assert.ok(fill.ms >= 150 && fill.ms <= 1000, `${fill.ms}`);
   assert.equal(fill.at, 3000, 'the trail takes 3 s');

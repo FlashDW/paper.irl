@@ -1,13 +1,11 @@
 /**
  * The time-lapse's timeline. Trail pixels appear one after another, but a filled-in loop appears
- * as one event: it floods in from its middle, all at once, instead of row by row.
- *
- * The server tells what was drawn to the hour only, so nobody can be followed with the time-lapse: within
- * an hour, the pixels of trails come all over the place, then the loops (server/hourly.ts).
+ * as one event: it floods in from where the loop closed, all at once, instead of row by row.
  */
 import type { Span } from './grid';
 import type { EditTuple } from './protocol';
 
+/** The time-lapse tells what was drawn to the hour (toHours in server/lapse.ts). */
 export const LAPSE_HOUR_MS = 3_600_000;
 
 /** A filled-in loop in the time-lapse: edits [start, end) of the plan. */
@@ -15,7 +13,7 @@ export interface ReplayFill {
   start: number;
   end: number;
   color: number;
-  /** Where it floods in from: its middle. */
+  /** Where it floods in from: the pixel that closed the loop (or the middle). */
   origin: [x: number, y: number];
   /** Its pixels, as rows (in order of y, then x). */
   spans: Span[];
@@ -35,7 +33,7 @@ interface Segment {
 }
 
 export interface ReplayPlan {
-  /** The edits, in the order they are shown (a fill's pixels after a trail's of the same moment). */
+  /** The edits, in the order they are shown (a fill's pixels after the trail that closed it). */
   edits: EditTuple[];
   fills: ReplayFill[];
   /** How long it plays (ms). */
@@ -58,6 +56,9 @@ const FILL_MIN = 150;
 /** Only this many flood in, the biggest: the pixels of the others appear like a trail's. */
 const FILLS_MOST = 50;
 const FILL_MAX = 1000;
+/** A trail pixel this close (in its made-up time, and in pixels around the fill) is where its loop closed. */
+const CLOSE_MS = 3000;
+const CLOSE_PX = 2;
 /** After the last fill the time-lapse runs on this long, for it to settle on the map. */
 export const FILL_SETTLE_MS = 700;
 
@@ -122,7 +123,13 @@ export function planReplay(input: EditTuple[]): ReplayPlan {
     }
     const y0 = spans[0][0], y1 = spans[spans.length - 1][0];
     const first = edits[start];
-    const origin: [number, number] = [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2];
+    const before = edits[start - 1];
+    const closer =
+      before &&
+      before[2] === first[2] &&
+      first[3] - before[3] <= CLOSE_MS &&
+      before[0] >= x0 - CLOSE_PX && before[0] <= x1 + CLOSE_PX && before[1] >= y0 - CLOSE_PX && before[1] <= y1 + CLOSE_PX;
+    const origin: [number, number] = closer ? [before[0] + 0.5, before[1] + 0.5] : [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2];
     // Small fills are quicker; all of them together take about FILLS_MS.
     const ms = Math.min(fillCap, 350 + 60 * Math.sqrt(end - start));
     const fill: ReplayFill = { start, end, color: first[2], origin, spans, at: clock, ms };
@@ -169,4 +176,24 @@ export function planReplay(input: EditTuple[]): ReplayPlan {
       return !s ? total : s.fill ? s.at : s.at + (n - s.start) * s.ms;
     },
   };
+}
+
+const hourOf = (e: EditTuple) => Math.floor(e[3] / LAPSE_HOUR_MS);
+
+/**
+ * The moment of a time-lapse that is where another one was with so many edits shown: one of the map moved
+ * or zoomed since (so in squares of another size, maybe). Times tell only the hour, so it's found by the
+ * last pixel shown of that hour that both have.
+ */
+export function sameMoment(to: { plan: ReplayPlan; step: number }, from: { plan: ReplayPlan; step: number }, shown: number): number {
+  if (!shown) return 0;
+  const big = Math.max(to.step, from.step);
+  const key = (e: EditTuple, step: number) => [Math.floor((e[0] * step) / big), Math.floor((e[1] * step) / big), e[2], hourOf(e)].join();
+  const times = new Map(to.plan.edits.map((e) => [key(e, to.step), e[3]]));
+  const hour = hourOf(from.plan.edits[shown - 1]);
+  for (let i = shown - 1; i >= 0 && hourOf(from.plan.edits[i]) === hour; i--) {
+    const t = times.get(key(from.plan.edits[i], from.step));
+    if (t !== undefined) return to.plan.whenAt(t);
+  }
+  return to.plan.whenAt(hour * LAPSE_HOUR_MS - 1);
 }
