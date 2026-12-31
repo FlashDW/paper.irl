@@ -53,6 +53,10 @@ async function squares() {
     bell: ['#141414', icon('<path d="M6 16v-5.5a6 6 0 0 1 12 0V16l1.8 2.2H4.2z"/><path d="M10 21h4"/>')],
     switch: ['#2e9d48', '<svg width="30" height="18" viewBox="0 0 30 18"><rect width="30" height="18" rx="9" fill="#fff"/><circle cx="21" cy="9" r="6.6" fill="#2e9d48"/></svg>'],
     friends: ['#1e6fe5', icon('<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20v-1.5A3.5 3.5 0 0 1 6.5 15h6a3.5 3.5 0 0 1 3.5 3.5V20"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M21 20v-1.5a3.5 3.5 0 0 0-2.6-3.4"/>')],
+    place: ['#ffb300', '<b>#1</b>'],
+    play: ['#2e9d48', icon('<path d="M7 4.5v15l12-7.5z" fill="#fff"/>')],
+    locate: ['#e53935', icon('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>')],
+    online: ['#141414', icon('<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.8 12.7a9 9 0 0 1 12.4 0"/><path d="M9 16.3a4.3 4.3 0 0 1 6 0"/><circle cx="12" cy="19.6" r="0.8" fill="#fff"/>')],
   };
   // (Three times the size they show at, for iPhones.)
   const page = await browser.newPage({ deviceScaleFactor: 3 });

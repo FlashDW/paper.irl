@@ -40,6 +40,10 @@ export const SQUARES = {
   bell: ['#141414', '#f4f4f3'],
   switch: ['#2e9d48', '#e6f4ea'],
   friends: ['#1e6fe5', '#eaf2fd'],
+  place: ['#ffb300', '#fff8e1'],
+  play: ['#2e9d48', '#e6f4ea'],
+  locate: ['#e53935', '#fdecec'],
+  online: ['#141414', '#f4f4f3'],
 } as const;
 export type Square = keyof typeof SQUARES;
 /** Something new, or good to know, with its square. */

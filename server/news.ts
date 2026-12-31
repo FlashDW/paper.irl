@@ -64,4 +64,43 @@ export const NEWS: readonly News[] = [
     after: 'Your iPhone may have updated it already.',
     note: 'This is the first email like this.',
   },
+  {
+    id: 'version-1.5',
+    to: 'owner',
+    until: '2027-01-10',
+    subject: 'Paper.irl 1.5 is out',
+    preview: 'See your place in the neighborhood after you draw, and invite friends with just a link.',
+    picture: { file: '1.5.jpg', shows: 'A map where “1.5” has just been drawn in the teams’ colors.' },
+    title: 'What’s new in 1.5',
+    intro: 'there’s a new version of Paper.irl on the App Store.',
+    body: [
+      [
+        { square: 'place', title: 'Your place after you draw', text: 'When you stop, see where you rank in your neighborhood.' },
+        { square: 'friends', title: 'Invite with just a link', text: 'Send it from your profile. Friends don’t have to type your username anymore: it fills itself in.' },
+        { square: 'play', title: 'No sign-up to start', text: 'New players can draw right away, with a tutorial first. They sign in later to keep their account.' },
+        { square: 'locate', title: 'The map finds you', text: 'Tap Start drawing, and it flies to where you are and stays with you.' },
+        { square: 'online', title: 'Back from the lock screen', text: 'No more “No connection” for a moment after your phone was locked.' },
+      ],
+    ],
+    button: { text: 'Update Paper.irl', url: 'https://apps.apple.com/app/paper-irl/id6850892519' },
+    after: 'Your iPhone may have updated it already.',
+    es: {
+      subject: 'Ya salió Paper.irl 1.5',
+      preview: 'Mira tu puesto en el barrio después de dibujar, e invita con solo un enlace.',
+      shows: 'Un mapa donde se acaba de dibujar “1.5” con los colores de los equipos.',
+      title: 'Novedades de la versión 1.5',
+      intro: 'hay una nueva versión de Paper.irl en el App Store.',
+      body: [
+        [
+          { square: 'place', title: 'Tu puesto después de dibujar', text: 'Al terminar, mira en qué puesto estás en tu barrio.' },
+          { square: 'friends', title: 'Invita con solo un enlace', text: 'Envíalo desde tu perfil. Ya nadie tiene que escribir tu nombre de usuario: aparece solo.' },
+          { square: 'play', title: 'Empezar sin crear una cuenta', text: 'Quien llega por primera vez ve un tutorial y dibuja enseguida. Después inicia sesión para conservar su cuenta.' },
+          { square: 'locate', title: 'El mapa te encuentra', text: 'Toca Dibujar, y el mapa vuela hasta ti y te sigue.' },
+          { square: 'online', title: 'Al desbloquear el iPhone', text: 'Ya no aparece “Sin conexión” por un momento después de tenerlo bloqueado.' },
+        ],
+      ],
+      button: 'Actualizar Paper.irl',
+      after: 'Puede que tu iPhone ya la haya actualizado.',
+    },
+  },
 ];
