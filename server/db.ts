@@ -532,7 +532,7 @@ export interface Friendship {
   at: number;
 }
 
-/** Pixels a team took from a player since their last alert (see the losses table). */
+/** Pixels a team took from a player since their last alert about that team (see the losses table). */
 export interface Loss {
   team: Team;
   n: number;
@@ -749,17 +749,17 @@ export class Store {
                     piece = max(piece, excluded.piece)`),
       losers: p('SELECT DISTINCT player_id FROM losses'),
       losses: p('SELECT team, n, since, last_at, x, y, piece FROM losses WHERE player_id = ?'),
-      clearLosses: p('DELETE FROM losses WHERE player_id = ?'),
+      clearLosses: p('DELETE FROM losses WHERE player_id = ?1 AND team = COALESCE(?2, team)'),
       addFriendLoss: p(`INSERT INTO friend_losses (player_id, friend_id, team, n, last_at) VALUES (?, ?, ?, ?, ?)
                         ON CONFLICT (player_id, friend_id, team) DO UPDATE SET n = n + excluded.n, last_at = max(last_at, excluded.last_at)`),
       friendLosses: p('SELECT friend_id AS id, team, n, last_at FROM friend_losses WHERE player_id = ?'),
-      clearFriendLosses: p('DELETE FROM friend_losses WHERE player_id = ?'),
+      clearFriendLosses: p('DELETE FROM friend_losses WHERE player_id = ?1 AND team = COALESCE(?2, team)'),
       keepLost: p(`INSERT INTO lost_pixels (player_id, taker_id, team, loop, data) SELECT ?1, ?2, ?3, ?4, ?5
                    WHERE (SELECT COALESCE(SUM(LENGTH(data) + 8), 0) FROM lost_pixels WHERE player_id = ?1 AND alert IS NULL) < ?6`),
       lostPixels: p('SELECT team, loop, data FROM lost_pixels WHERE player_id = ? AND alert = ? ORDER BY id'),
-      lostTold: p('UPDATE lost_pixels SET alert = ? WHERE player_id = ? AND alert IS ?'),
+      lostTold: p('UPDATE lost_pixels SET alert = ? WHERE player_id = ? AND team = ? AND alert IS ?'),
       dropLost: p('DELETE FROM lost_pixels WHERE player_id = ? AND alert < ?'),
-      clearLost: p('DELETE FROM lost_pixels WHERE player_id = ? AND alert IS NULL'),
+      clearLost: p('DELETE FROM lost_pixels WHERE player_id = ?1 AND team = COALESCE(?2, team) AND alert IS NULL'),
       saveAlert: p('INSERT OR REPLACE INTO alerts (player_id, at, taken, x, y, friends) VALUES (?, ?, ?, ?, ?, ?)'),
       dropAlert: p('DELETE FROM alerts WHERE player_id = ?'),
       lastAlert: p('SELECT at, taken, friends, x, y FROM alerts WHERE player_id = ?'),
@@ -1644,7 +1644,7 @@ export class Store {
     this.q.addFriendLoss.run(playerId, by.id, by.team, by.n, by.last_at);
   }
 
-  /** What friends took from a player since their last alert (only who still is one). */
+  /** What friends took from a player and wasn't told yet (only who still is one). */
   friendLosses(playerId: number): FriendLoss[] {
     const all = this.q.friendLosses.all(playerId) as unknown as FriendLoss[];
     return all.filter((f) => this.areFriends(playerId, f.id));
@@ -1689,9 +1689,9 @@ export class Store {
     return pieces;
   }
 
-  /** The alert about the pixels kept so far is on its way (or, `sent` false, wasn't sent after all). */
-  lostTold(playerId: number, at: number, sent = true) {
-    this.q.lostTold.run(sent ? at : null, playerId, sent ? null : at);
+  /** The alert about the pixels `team` took so far is on its way (or, `sent` false, wasn't sent after all). */
+  lostTold(playerId: number, team: Team, at: number, sent = true) {
+    this.q.lostTold.run(sent ? at : null, playerId, team, sent ? null : at);
   }
 
   /** Forgets the pixels of a player's alerts before this one. */
@@ -1699,10 +1699,11 @@ export class Store {
     this.q.dropLost.run(playerId, before);
   }
 
-  clearLosses(playerId: number) {
-    this.q.clearLosses.run(playerId);
-    this.q.clearLost.run(playerId);
-    this.q.clearFriendLosses.run(playerId);
+  /** Forgets what wasn't told yet of a player's losses: those to `team`, or all. */
+  clearLosses(playerId: number, team: Team | null = null) {
+    this.q.clearLosses.run(playerId, team);
+    this.q.clearLost.run(playerId, team);
+    this.q.clearFriendLosses.run(playerId, team);
   }
 
   saveAlert(playerId: number, alert: SavedAlert | null) {

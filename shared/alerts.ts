@@ -12,11 +12,11 @@ export const ALERT_KINDS: AlertKind[] = ['land', 'streak', 'friend', 'joined'];
 /** Only whoever looks after the game gets these, and sees their switch. */
 export const OWNER_ALERTS: AlertKind[] = ['joined'];
 
-/** Land another team took from a player since their last alert (GET /api/alerts/last). */
+/** Land another team took from a player since their last alert about that team (GET /api/alerts/last). */
 export interface LandAlert {
   /** When the player was told. */
   at: number;
-  /** How many pixels each team took. */
+  /** How many pixels it took. (More than one team: in alerts from before each was about one.) */
   taken: Partial<Record<Team, number>>;
   /** The player's friends who took some of those, each with the team it was for. */
   friends: { username: string; team: Team; n: number }[];
