@@ -29,7 +29,7 @@ While you draw, a white line over your trail shows the part you've drawn since y
 closed, so you can see the ring you're making; it starts again from where you are each time a loop
 closes, and goes when you press Stop. The map follows you and a dark beam from your dot shows which way you're facing,
 from the phone's compass (there's no beam without one). The compass
-needs permission, asked the first time you press Start drawing or the target button. The bar at the bottom counts the pixels you have colored, the distance and the loops.
+needs permission, asked the first time you press Start drawing or the target button. The card at the bottom counts the pixels you have colored, the distance and the loops.
 
 **Put your phone away:** drawing carries on with the screen locked or while you
 use other apps, until you press Stop. The app keeps taking your location in the background meanwhile
@@ -94,7 +94,7 @@ and every achievement with your progress; a message pops up when you earn one. O
 your level on your profile and next to your name on the leaderboards. The list, XP and levels are in
 `shared/levels.ts`.
 
-**Streaks.** Draw on days in a row, and a flame next to your team counts them; your profile shows how
+**Streaks.** Draw on days in a row, and a flame next to Start drawing counts them; your profile shows how
 to keep it going and the longest you've had, and there are achievements for 3, 7, 30 and 100 days. A day
 counts once you've drawn something, or moved along with drawing on over your own team's land. It is the
 day on the calendar where your phone is, also for what is drawn in later because you had no signal.
@@ -441,6 +441,13 @@ version of Paper.irl is out of date* and send the player to the App Store instea
 game (one already open switches over when it reconnects, as it does when the server restarts with
 the new setting). `APP_STORE_URL` (the app's `https://apps.apple.com/…` address) gives that screen its button.
 Each upload builds its own version number into the app.
+
+**Its look.** Everything is in one stylesheet, `client/src/styles.css`, with its sizes and colors at the top.
+Controls are solid white and float over the map: nothing blurs or lets the map through, since an iPhone
+would have to redo that for every frame of the map. A panel (`client/src/Sheet.tsx`) opens over the lower half
+of the screen when the map matters to it, and as high as the screen when it doesn't; you drag it from one to the
+other, or down to close it. What belongs together is one white block (`.group`) with its name above it. The
+phone's clock turns white over the dark space around the globe (`client/src/statusBar.ts`).
 
 ## Develop
 

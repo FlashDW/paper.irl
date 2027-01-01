@@ -73,7 +73,7 @@ the app switcher. From version 1.3, a notification tells you when it does: there
 your <a href="#settings">settings</a>. Location allowed <strong>While Using the App</strong> is all it needs.</p>
 
 <h2>Streaks</h2>
-<p>Draw on days in a row, and the flame next to your team counts them. A day counts as soon as you've
+<p>Draw on days in a row, and the flame at the bottom of the map counts them. A day counts as soon as you've
 drawn something, or have moved along with drawing on over your own team's land. It ends at midnight
 where you are. In your <a href="#settings">settings</a>, you can turn on a reminder for the evening your streak is about to
 end. From version 1.6, tap a player on a leaderboard to see theirs.</p>

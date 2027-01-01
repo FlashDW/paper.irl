@@ -7,10 +7,10 @@ import { api } from './api';
 import { isBlocked, setBlocked, useBlocked } from './blocked';
 import { ContactFriends } from './ContactFriends';
 import { FriendsCard } from './Friends';
-import { IconBack, IconBell, IconFriends, TeamDot } from './icons';
+import { IconBell, IconBoard, IconChevron, IconFriends, TeamDot } from './icons';
 import { t } from './lang';
 import { LevelTag } from './Levels';
-import { Sheet } from './Panels';
+import { Sheet } from './Sheet';
 
 /**
  * Friends: another player becomes one once one of the two has asked and the other has said yes, or when
@@ -96,9 +96,11 @@ export const askedText = ({ username, state }: FriendAsked) =>
 export function FriendsButton({ friends, onOpen }: { friends: MyFriends; onOpen: () => void }) {
   const n = friends.list?.friends.length ?? 0;
   return (
-    <button className="friends-card friends-open" onClick={onOpen}>
+    <button className="friends-open" onClick={onOpen}>
       <span className="friends-head">
-        <IconFriends />
+        <span className="row-icon friends-icon">
+          <IconFriends />
+        </span>
         <span className="level-title">
           <b>{t('Friends')}</b>
           <span className="small muted">
@@ -110,7 +112,7 @@ export function FriendsButton({ friends, onOpen }: { friends: MyFriends; onOpen:
           </span>
         </span>
         {friends.asking > 0 && <span className="ask-count" aria-hidden>{friends.asking}</span>}
-        <IconBack />
+        <IconChevron />
       </span>
     </button>
   );
@@ -154,17 +156,17 @@ export function FriendActions({ player, friends, say }: { player: PlayerStats; f
           </button>
         )}
         {(is === 'asking' || is === 'asked') && (
-          <button className="link small-link" disabled={busy} onClick={drop}>
+          <button className="chip" disabled={busy} onClick={drop}>
             {is === 'asking' ? t('Decline') : t('Cancel request')}
           </button>
         )}
         {is === 'friends' && (
-          <button className={`link small-link${sure ? ' danger' : ''}`} disabled={busy} onClick={() => (sure ? void drop() : setSure(true))}>
+          <button className={`chip${sure ? ' danger' : ''}`} disabled={busy} onClick={() => (sure ? void drop() : setSure(true))}>
             {t('Remove friend')}
           </button>
         )}
         {is === 'friends' && sure && (
-          <button className="link small-link" onClick={() => setSure(false)}>
+          <button className="chip" onClick={() => setSure(false)}>
             {t('Cancel')}
           </button>
         )}
@@ -248,15 +250,15 @@ export function FriendsPanel({
     }
   };
   return (
-    <Sheet title={t('Friends')} onBack={onBack} backTo={backTo} onClose={onClose}>
+    <Sheet title={t('Friends')} tall onBack={onBack} backTo={backTo} onClose={onClose}>
       <div className="friends-page">
         {!!list?.asking.length && (
           <section>
             <h3>{t('Friend requests')}</h3>
-            <ul className="friend-list">
+            <ul className="group friend-list">
               {list.asking.map((p) => (
                 <Row key={p.key} player={p} onOpen={onOpenPlayer}>
-                  <button className="link small-link" disabled={busy} onClick={() => void work(() => friends.drop(p))} aria-label={t('Decline {name}', { name: p.username })}>
+                  <button className="chip" disabled={busy} onClick={() => void work(() => friends.drop(p))} aria-label={t('Decline {name}', { name: p.username })}>
                     {t('Decline')}
                   </button>
                   <button
@@ -304,8 +306,10 @@ export function FriendsPanel({
         </form>
         <ContactFriends me={me} token={token} friends={friends} onOpenPlayer={onOpenPlayer} say={say} />
         {alerts.canOffer('friend') && (
-          <div className="friend-alerts">
-            <IconBell />
+          <div className="group friend-alerts">
+            <span className="row-icon bell-icon">
+              <IconBell />
+            </span>
             <span className="small">{t('Get a notification when someone wants to be your friend?')}</span>
             <button className="resume-btn" disabled={busy} onClick={() => void work(() => alerts.turnOn('friend'))}>
               {t('Turn on')}
@@ -317,7 +321,7 @@ export function FriendsPanel({
             <h3>{t('Your friends')}</h3>
             {list.friends.length ? (
               <>
-                <ul className="friend-list">
+                <ul className="group friend-list">
                   {list.friends.map((p) => (
                     <Row key={p.key} player={p} onOpen={onOpenPlayer}>
                       {joined.get(p.username) ? (
@@ -328,7 +332,8 @@ export function FriendsPanel({
                     </Row>
                   ))}
                 </ul>
-                <button className="link small-link" onClick={onBoard}>
+                <button className="chip" onClick={onBoard}>
+                  <IconBoard />
                   {t('See the friends leaderboard')}
                 </button>
               </>
@@ -340,10 +345,10 @@ export function FriendsPanel({
         {!!list?.asked.length && (
           <section>
             <h3>{t('Requests you sent')}</h3>
-            <ul className="friend-list">
+            <ul className="group friend-list">
               {list.asked.map((p) => (
                 <Row key={p.key} player={p} onOpen={onOpenPlayer}>
-                  <button className="link small-link" disabled={busy} onClick={() => void work(() => friends.drop(p))} aria-label={t('Cancel your request to {name}', { name: p.username })}>
+                  <button className="chip" disabled={busy} onClick={() => void work(() => friends.drop(p))} aria-label={t('Cancel your request to {name}', { name: p.username })}>
                     {t('Cancel request')}
                   </button>
                 </Row>

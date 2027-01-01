@@ -19,6 +19,8 @@ export const ES = {
   'Loading…': 'Cargando…',
   'Not now': 'Ahora no',
   Dismiss: 'Cerrar',
+  'Make this panel bigger': 'Ampliar este panel',
+  'Make this panel smaller': 'Reducir este panel',
   '{n} {n|loop|loops}': '{n} {n|circuito|circuitos}',
   '{n} {n|second|seconds}': '{n} {n|segundo|segundos}',
   '{n} {n|minute|minutes}': '{n} {n|minuto|minutos}',
@@ -255,7 +257,6 @@ export const ES = {
     'Sigue sin funcionar. Revisa los pasos de arriba e inténtalo de nuevo. También puede ayudar cerrar Paper.irl y volver a abrirla.',
 
   // The leaderboards.
-  'Who holds the most pixels': 'Quién tiene más píxeles',
   Area: 'Zona',
   Local: 'Barrio',
   City: 'Ciudad',

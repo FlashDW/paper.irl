@@ -41,7 +41,7 @@ export function ContactFriends({ me, token, friends, onOpenPlayer, say }: { me: 
   const email = me.account?.email;
   return (
     <section className="contact-friends">
-      <div className="switch-row">
+      <div className="group switch-row">
         <span className="switch-text">
           <h3 id="contacts-switch">{t('Friends from your contacts')}</h3>
           <span id="contacts-what" className="small muted">
@@ -65,7 +65,7 @@ export function ContactFriends({ me, token, friends, onOpenPlayer, say }: { me: 
       {on && sees && (
         <>
           {!!found?.length && (
-            <ul className="friend-list">
+            <ul className="group friend-list">
               {found.map((s) => (
                 <SuggestedRow key={s.player.key} {...s} busy={busy} onOpen={onOpenPlayer} onAdd={() => void work(async () => say(askedText(await friends.ask(s.player)), 'ok'))} />
               ))}

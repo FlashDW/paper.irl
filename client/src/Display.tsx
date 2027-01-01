@@ -8,25 +8,27 @@ import { setColorBlind, useColorBlind } from './teamColors';
 export function DisplaySettings() {
   const colorBlind = useColorBlind();
   return (
-    <div className="logins">
+    <section className="section">
       <h4>{t('Display')}</h4>
-      <div className="login-row switch-row">
-        <span className="switch-text">
-          <span id="color-blind" className="login-name">{t('Color-blind mode')}</span>
-          <span id="color-blind-what" className="small muted">{t('Team colors that are easier to tell apart, and a shape for each team.')}</span>
-        </span>
-        <Switch on={colorBlind} onFlip={setColorBlind} labelledBy="color-blind" describedBy="color-blind-what" />
+      <div className="group">
+        <div className="login-row switch-row">
+          <span className="switch-text">
+            <span id="color-blind" className="login-name">{t('Color-blind mode')}</span>
+            <span id="color-blind-what" className="small muted">{t('Team colors that are easier to tell apart, and a shape for each team.')}</span>
+          </span>
+          <Switch on={colorBlind} onFlip={setColorBlind} labelledBy="color-blind" describedBy="color-blind-what" />
+        </div>
+        <div className="login-row switch-row">
+          <label htmlFor="language" className="login-name">{t('Language')}</label>
+          <select id="language" className="choice" value={chosenLang() ?? ''} onChange={(e) => chooseLang(isLang(e.target.value) ? e.target.value : null)}>
+            <option value="">{t('Same as your iPhone')}</option>
+            {LANGS.map((l) => (
+              <option key={l} value={l} lang={l}>{LANGUAGES[l]}</option>
+            ))}
+          </select>
+        </div>
       </div>
-      <div className="login-row switch-row">
-        <label htmlFor="language" className="login-name">{t('Language')}</label>
-        <select id="language" className="choice" value={chosenLang() ?? ''} onChange={(e) => chooseLang(isLang(e.target.value) ? e.target.value : null)}>
-          <option value="">{t('Same as your iPhone')}</option>
-          {LANGS.map((l) => (
-            <option key={l} value={l} lang={l}>{LANGUAGES[l]}</option>
-          ))}
-        </select>
-      </div>
-    </div>
+    </section>
   );
 }
 

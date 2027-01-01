@@ -7,6 +7,10 @@ import type { Walk } from './trip';
 /** "1,284", the way of the language shown. */
 export const num = (n: number) => n.toLocaleString(locale());
 
+/** The same in little room: "1.3K", "24K". */
+export const shortNum = (n: number) =>
+  n < 1000 ? num(n) : n.toLocaleString(locale(), { notation: 'compact', maximumFractionDigits: n < 100_000 ? 1 : 0 });
+
 /** The hour a moment is in, with the day: "Dec 31, 2026, 3:00 – 3:59 PM". */
 export const hourText = (t: number) => {
   const start = t - (t % LAPSE_HOUR_MS);

@@ -20,6 +20,16 @@ export const IconClose = () => (
 export const IconBack = () => (
   <svg {...base}><path d="M15 5l-7 7 7 7" /></svg>
 );
+/** Something more behind a row. */
+export const IconChevron = () => (
+  <svg {...base} className="chevron" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
+);
+export const IconPencil = () => (
+  <svg {...base} aria-hidden><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z" /><path d="M14.5 6l3.5 3.5" /></svg>
+);
+export const IconMap = () => (
+  <svg {...base} aria-hidden><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+);
 export const IconSettings = () => (
   <svg {...base}><path d="M10.4 5.5L10.7 2.7L13.3 2.7L13.6 5.5L15.5 6.3L17.7 4.5L19.5 6.3L17.7 8.5L18.5 10.4L21.3 10.7L21.3 13.3L18.5 13.6L17.7 15.5L19.5 17.7L17.7 19.5L15.5 17.7L13.6 18.5L13.3 21.3L10.7 21.3L10.4 18.5L8.5 17.7L6.3 19.5L4.5 17.7L6.3 15.5L5.5 13.6L2.7 13.3L2.7 10.7L5.5 10.4L6.3 8.5L4.5 6.3L6.3 4.5L8.5 6.3z" /><circle cx="12" cy="12" r="3" /></svg>
 );
