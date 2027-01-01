@@ -122,8 +122,8 @@ plano.</p>
       ? `
   <li><strong>Notificaciones, si las activas:</strong> la dirección que Apple le da a tu iPhone para
     recibirlas, sobre qué las quieres, y tu idioma y tu zona horaria, para que lleguen en el idioma correcto y
-    a una hora adecuada. Con la de tu territorio activada, también cuántos de tus píxeles te quitaron otros
-    equipos desde la última, cuántos de esos te quitó cada uno de tus amigos, cuándo, qué píxeles
+    a una hora adecuada. Con la de tu territorio activada, también cuántos de tus píxeles te quitó cada
+    equipo desde la última sobre ese equipo, cuántos de esos te quitó cada uno de tus amigos, cuándo, qué píxeles
     fueron y en qué orden te los quitaron, y el punto del mapa donde te quitaron más, para que la app te lo pueda
     mostrar. Desde la versión 1.6, lo reproduce en el mapa, sin las horas ni el nombre de quien te los quitó (salvo
     el de alguien de tus amigos, como se explica arriba). Del mismo modo, los jugadores a los que les quitas píxeles
