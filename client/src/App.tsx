@@ -1123,7 +1123,7 @@ export function App() {
     if (here && !flewHome.current && cm.current && geo.status === 'ok' && !tour && !meet) {
       flewHome.current = true;
       const { lng, lat } = geo;
-      setTimeout(() => cm.current?.flyTo(lng, lat), 300);
+      setTimeout(() => cm.current?.bringHome(lng, lat), 300);
     }
   }, [here, tour, meet]);
 
@@ -1454,7 +1454,7 @@ export function App() {
       if (g.status === 'ok') {
         if (!resume) void sendLocation(g);
         const m = cm.current;
-        if (m && live.current.zoom < LIVE_MIN_ZOOM + 2) m.flyTo(g.lng, g.lat);
+        if (m && live.current.zoom < LIVE_MIN_ZOOM + 2) m.bringHome(g.lng, g.lat);
       }
     });
   };

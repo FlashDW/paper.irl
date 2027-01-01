@@ -54,9 +54,8 @@ pueda continuar desde ahí: nunca se guarda de forma permanente ni se le muestra
 conexión mientras dibujas, los lugares por los que pasas se guardan en tu dispositivo hasta que vuelva
 (durante un día como máximo), para que todavía se puedan dibujar.</p>
 <p>El servidor también guarda la forma de lo que estás dibujando y los circuitos que cierras mientras dibujas,
-con el lugar donde están, para que la app te los pueda mostrar después. Los circuitos se guardan en su memoria.
-La forma se guarda también en la base de datos, para que no se pierda si el servidor se reinicia mientras
-dibujas. Ambos se borran una hora después de que te detengas, o después de un día si pierdes la conexión antes.
+con el lugar donde están, para que la app te los pueda mostrar después. Ambos se guardan en la base de datos,
+para que no se pierdan si el servidor se reinicia mientras dibujas. Se borran una hora después de que te detengas, o después de un día si pierdes la conexión antes.
 Nadie más puede verlos ahí.</p>
 <p>El dibujo también continúa con la pantalla bloqueada o mientras usas otras apps. Mientras está activado, la
 app sigue usando tu ubicación en segundo plano (tu iPhone muestra que lo hace) y envía los lugares por los que

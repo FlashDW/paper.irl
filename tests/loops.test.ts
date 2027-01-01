@@ -153,6 +153,53 @@ test('loops closed with the phone locked are kept, in order, also after Stop', a
   back.close();
 });
 
+test('they are still there after the server has restarted, until the trip is forgotten', async () => {
+  const restart = async () => {
+    sockets.splice(0).forEach((s) => s.close());
+    await app.close();
+    await start();
+  };
+  // (That trip is over; this one goes on, with the phone locked all along.)
+  const over = await loopsOf(red, 7);
+  assert.equal(over.length, 2);
+  (await draw(blue, 8, ring(at(40, 20), 3, 3).slice(0, 5))).disconnect();
+  await upload(blue, 8, ring(at(40, 20), 3, 3).slice(5));
+  await upload(blue, 8, ring(at(41, 21), 1, 1)); // (inside it: nothing more to fill in)
+  const first = await loopsOf(blue, 8);
+  assert.deepEqual(first.map((l) => l.count), [9]);
+  await restart();
+  assert.deepEqual(await loopsOf(red, 7), over);
+  assert.deepEqual(await loopsOf(blue, 8), first);
+  assert.deepEqual(await loopsOf(red, 8), [], 'only for whoever drew them');
+  // More of them on the same trip, closed by the new server, and it restarts again.
+  await upload(blue, 8, ring(at(60, 20), 4, 3));
+  await restart();
+  const both = await loopsOf(blue, 8);
+  assert.deepEqual(both.map((l) => l.count), [9, 12]);
+  assert.deepEqual(both[0], first[0]);
+  assert.ok(both[1].id > both[0].id);
+  // Drawn before logging in: they come along to the account, in its team's color.
+  const post = async (path: string, body: object) =>
+    (await (await fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as { token: string; username: string };
+  const guest = await post('/api/start', {});
+  app.store.setTeam(app.store.playerByName(guest.username)!.id, 'green');
+  (await draw(guest.token, 9, ring(at(80, 20), 3, 2))).close();
+  assert.deepEqual((await loopsOf(guest.token, 9)).map((l) => l.team), ['green']);
+  const { token } = await post('/api/login', { username: 'nova', password: 'secret123', from: guest.token });
+  await restart();
+  assert.deepEqual((await loopsOf(token, 9)).map((l) => [l.team, l.count]), [['blue', 6]]);
+  // They go with their trip: after an hour if it's over.
+  const saved = (name: string, trip: number) => app.store.savedLoops(app.store.playerByName(name)!.id, trip).length;
+  assert.deepEqual([saved('wren', 7), saved('nova', 8)], [2, 2]);
+  const { store } = app;
+  store.dropOldTrips(Date.now() - 60_000, Date.now() + 60_000);
+  assert.deepEqual([saved('wren', 7), saved('nova', 8)], [0, 2]);
+  const id = store.playerByName('nova')!.id;
+  store.dropOldTrips(Date.now() + 60_000, Date.now() + 60_000);
+  assert.equal(store.savedLoops(id, 8).length, 0);
+  assert.equal(store.savedTrips(id).length, 0);
+});
+
 test('views for loops: near ones share one, as long as each can still be seen in it', () => {
   let id = 0;
   const loop = (x: number, y: number, w: number, h: number): FillEvent => ({
