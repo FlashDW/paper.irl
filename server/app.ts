@@ -1219,7 +1219,7 @@ export function createApp(opts: AppOptions) {
   });
   /**
    * Gives a player a plain new name (for an offensive one): `to`, or "player" and 4 digits. They can't
-   * change it themselves then (see unlock-name), and nobody can have the old one.
+   * change it themselves then (see unlock-name), and nobody else can have the old one.
    */
   app.post('/api/admin/rename', (req, res) => {
     const admin = adminOf(req, res);
@@ -1239,7 +1239,7 @@ export function createApp(opts: AppOptions) {
     console.log('[admin] a player was renamed');
     res.json({ ok: true, username: to });
   });
-  /** Lets a player who was given a plain name pick one of their own again (not the one taken away). */
+  /** Lets a player who was given a plain name pick one of their own again, or go back to the one taken away. */
   app.post('/api/admin/unlock-name', (req, res) => {
     if (!adminOf(req, res)) return;
     const target = namedPlayer(req, res);

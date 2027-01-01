@@ -317,8 +317,8 @@ they aren't told) and players who are logged in can
 Whoever looks after the game sees the reports at the bottom of their own profile (with
 **Dismiss** for each player, and a box to open any player by username), and on any other player's
 profile gets **Owner tools**: **Give a plain name…** (`player` and 4 digits; the player is told and
-stays logged in. Nobody can have the old name any more, and they can't change the new one until you tap
-**Let them change it** there), **Dismiss reports**, **Password reset link** and **Remove player…** (their
+stays logged in. Nobody else can have the old name any more, and they can't change the new one until you tap
+**Let them change it** there; then they can also go back to the old one), **Dismiss reports**, **Password reset link** and **Remove player…** (their
 account is deleted, as if they had deleted it themselves). They also show the names a player had before,
 and the box finds players by those too, while nobody else has them. Look at reports at least once a day:
 the terms promise that. These are the accounts in `ADMINS` (usernames, comma-separated); if it is not

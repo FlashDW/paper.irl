@@ -281,15 +281,20 @@ test('someone the owner gave a plain name can’t change it, until the owner let
   }
   await signUp('Rude-One');
 
-  // Only the owner can let them pick one again, and never the one that was taken away.
+  // Only the owner can let them pick one again. The one that was taken away can be theirs again then, nobody else's.
   assert.equal((await request('/api/admin/unlock-name', amy, { username: plain })).status, 403);
   assert.equal((await request('/api/admin/unlock-name', rude, { username: plain })).status, 403);
   assert.deepEqual((await request('/api/admin/unlock-name', boss, { username: plain })).body, { ok: true });
   await until(() => phone.heard.at(-1)?.account?.nameLocked === undefined);
-  assert.equal((await change(rude, 'ruder-one')).status, 409);
-  assert.equal((await register('ruder-one')).status, 409);
-  assert.equal((await change(rude, 'nice-one')).body.username, 'nice-one', 'the owner’s change isn’t one of their two a day');
-  assert.equal((await change(rude, 'nicer-one')).status, 429);
+  for (const name of ['ruder-one', 'Ruder-One']) {
+    assert.deepEqual([(await register(name)).status, (await change(amy, name)).status], [409, 409], name);
+  }
+  assert.equal((await change(rude, 'Ruder-One')).body.username, 'Ruder-One', 'the owner’s change isn’t one of their two a day');
+  assert.equal((await change(rude, 'nice-one')).status, 429);
+  // Once they have it back, it's a name like any other: free for others when they give it up.
+  later('ruder-one', 24);
+  assert.equal((await change(rude, 'nice-one')).body.username, 'nice-one');
+  await signUp('ruder-one');
   assert.equal((await about(boss, 'nice-one')).nameLocked, undefined);
 });
 
@@ -371,7 +376,7 @@ test('the latest names a player had are remembered; older ones go, but never one
     assert.deepEqual(store.formerNames(id), ['n5', 'n4', 'n3', 'rude', 'special']);
     assert.deepEqual([store.playerByAnyName('n1'), store.playerByAnyName('N4')?.player.id], [undefined, id]);
     assert.deepEqual([store.nameTaken('n4'), store.nameTaken('n6'), store.nameTaken('n6', id)], [false, true, false]);
-    assert.deepEqual([store.nameTaken('rude'), store.nameTaken('rude', id)], [true, true], 'taken away: not even theirs');
+    assert.deepEqual([store.nameTaken('rude'), store.nameTaken('rude', id)], [true, false], 'taken away: only theirs');
     assert.throws(() => store.createPlayer('RUDE', null), /UNIQUE/);
     // Another player has one now, and then one after them: the last who had it, unless their key is given.
     const [b, c] = [store.createPlayer('n4', null), store.createPlayer('nobody', null)];
