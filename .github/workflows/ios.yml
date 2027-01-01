@@ -124,6 +124,14 @@ jobs:
             exit 1
           }
 
+      - name: Check the app's shortcut for the Action button and Siri
+        if: ${{ !inputs.upload }}
+        run: |
+          swift ios/checks/shortcut.swift build/Build/Products/Debug-iphonesimulator/App.app || {
+            echo "::error::iOS wouldn't offer Start drawing for the Action button and Siri, or not in Spanish (see above; StartDrawingPlugin.swift and es.lproj)."
+            exit 1
+          }
+
       - name: Open the app in the simulator
         if: ${{ !inputs.upload }}
         timeout-minutes: 40 # GitHub's Macs, the Intel ones above all, are slow to start a simulator
@@ -210,8 +218,9 @@ jobs:
           fi
 
           # Once more, as on an iPhone in Spanish: iOS says so to the app, and the game's pages go by it.
+          # And as if its Action button had opened the app (StartDrawingPlugin.swift), which the page has to hear.
           xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
-          xcrun simctl launch --console-pty "$udid" "$bundle" -AppleLanguages "(es-MX)" -AppleLocale es_MX > "$out/console-spanish.txt" 2>&1 &
+          xcrun simctl launch --console-pty "$udid" "$bundle" -AppleLanguages "(es-MX)" -AppleLocale es_MX -StartDrawingDemo YES > "$out/console-spanish.txt" 2>&1 &
           launcher=$!
           for _ in $(seq 1 150); do
             [ "$(drawn console-spanish)" = 1 ] && break
@@ -250,6 +259,14 @@ jobs:
             echo "::error::The page doesn't find how the app takes invitations (InvitationPlugin.swift)."; failed=1
           elif grep -q "the app's contacts: missing" "$out/console.txt"; then
             echo "::error::The page doesn't find how the app reads contacts (ContactFriendsPlugin.swift)."; failed=1
+          elif grep -q "the app's Start drawing shortcut: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find the app's shortcut for the Action button (StartDrawingPlugin.swift)."; failed=1
+          elif grep -q "the app's own words for Siri: missing" "$out/console.txt"; then
+            echo "::error::The page doesn't find where a player sets up their own words for Siri (SiriPhrasePlugin.swift)."; failed=1
+          elif grep -q "the app's Start drawing shortcut: there" "$out/console-spanish.txt" && ! grep -q "asked to start drawing" "$out/console-spanish.txt"; then
+            echo "::error::The page didn't hear that the Action button asked to start drawing (StartDrawingPlugin.swift, client/src/startShortcut.ts)."; failed=1
+          elif grep -q "asked to start drawing" "$out/console.txt"; then
+            echo "::error::The page thinks the Action button asked to start drawing when nobody did."; failed=1
           elif [ -n "$(language console)" ] && [ "$(language console)" != "iPhone en, page en" ]; then
             echo "::error::On an iPhone in English the game isn't in English: $(language console)."; failed=1
           elif [ -n "$(language console-spanish)" ] && [ "$(language console-spanish)" != "iPhone es, page es" ]; then
@@ -341,6 +358,34 @@ jobs:
           for shot in dynamic-island lock-screen; do
             if [ -f "$out/$shot.png" ] && sips -Z 1200 -s format jpeg "$out/$shot.png" --out "$RUNNER_TEMP/small.jpg" > /dev/null; then
               echo "::group::Screenshot $shot, small (JPEG as base64)"
+              base64 -i "$RUNNER_TEMP/small.jpg"
+              echo
+              echo "::endgroup::"
+            fi
+          done
+
+      - name: Open Apple's screen for a phrase of one's own in the simulator
+        if: ${{ !inputs.upload }}
+        timeout-minutes: 8
+        run: |
+          # As if the player had tapped Set up under Siri (SiriPhrasePlugin.swift): a picture, in English and
+          # Spanish. What iOS shows there is its own, and its simulator can't run shortcuts, so this only warns.
+          bundle=$(node -p "require('./capacitor.config.json').appId")
+          out="$RUNNER_TEMP/simulator"
+          for language in en-US es-MX; do
+            xcrun simctl terminate booted "$bundle" > /dev/null 2>&1 || true
+            xcrun simctl launch --console-pty booted "$bundle" -SiriPhraseDemo YES -AppleLanguages "($language)" -AppleLocale "${language/-/_}" > "$out/console-siri-$language.txt" 2>&1 &
+            launcher=$!
+            for _ in $(seq 1 90); do
+              grep -q "\[siri\] screen open" "$out/console-siri-$language.txt" && break
+              sleep 1
+            done
+            { grep "\[siri\]" "$out/console-siri-$language.txt" || echo "::warning::Apple's screen for Siri didn't open (SiriPhrasePlugin.swift)."; } | sort -u
+            sleep 10
+            xcrun simctl io booted screenshot "$out/siri-$language.png" > /dev/null || true
+            kill "$launcher" 2> /dev/null || true
+            if [ -f "$out/siri-$language.png" ] && sips -Z 1200 -s format jpeg "$out/siri-$language.png" --out "$RUNNER_TEMP/small.jpg" > /dev/null; then
+              echo "::group::Screenshot siri-$language, small (JPEG as base64)"
               base64 -i "$RUNNER_TEMP/small.jpg"
               echo
               echo "::endgroup::"

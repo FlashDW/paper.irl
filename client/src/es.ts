@@ -501,6 +501,13 @@ export const ES = {
   Display: 'Pantalla',
   Language: 'Idioma (Language)',
   'Same as your iPhone': 'El de tu iPhone',
+  'Start drawing with Siri': 'Dibujar con Siri',
+  'Set up': 'Configurar',
+  'Say “{phrase}”.': 'Di “{phrase}”.',
+  'Say “Start drawing in Paper.irl”. To say only “Start drawing”, tap Set up once.':
+    'Di “Empieza a dibujar en Paper.irl”. Para decir solo “Dibujar”, toca Configurar una vez.',
+  'That didn’t work. You can do it in the Shortcuts app: make a shortcut with Start drawing from Paper.irl, and name it what you want to say.':
+    'No funcionó. Puedes hacerlo en la app Atajos: crea un atajo con Dibujar, de Paper.irl, y ponle de nombre lo que quieras decir.',
   'Color-blind mode': 'Modo para daltonismo',
   'Team colors that are easier to tell apart, and a shape for each team.': 'Colores de equipo más fáciles de distinguir y una figura para cada equipo.',
   'Color-blind mode is on.': 'El modo para daltonismo está activado.',

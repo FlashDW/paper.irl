@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Account, LoginProvider, PlayerStats, ServerConfig } from '../../shared/protocol';
 import { isUnsaved, noLogin } from '../../shared/protocol';
 import type { Alerts, NoticeKind } from './alerts';
@@ -11,6 +11,7 @@ import { KeepAccount } from './Panels';
 import { rich } from './rich';
 import { Sheet } from './Sheet';
 import { SignInButton } from './SignInButtons';
+import { canSetSiriPhrase, readSiriPhrase, setSiriPhrase } from './siriPhrase';
 import { Switch } from './Switch';
 
 /** Logging out. From an account they haven't signed in to, there would be no way back: that asks first. */
@@ -289,6 +290,52 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
   );
 }
 
+/** What to say to Siri to start drawing: with the game's name in it or, once they have added it, their own words. */
+function SiriSettings() {
+  const [phrase, setPhrase] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => void readSiriPhrase().then(setPhrase, () => {}), []);
+  const change = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setPhrase(await setSiriPhrase());
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="section">
+      <h4>Siri</h4>
+      <div className="group">
+        <div className="login-row">
+          <div className="login-head">
+            <span className="login-name">{t('Start drawing with Siri')}</span>
+            <span className="login-actions">
+              <button className="chip" disabled={busy} onClick={() => void change()}>
+                {phrase ? t('Change') : t('Set up')}
+              </button>
+            </span>
+          </div>
+          <span className="small muted login-what">
+            {phrase
+              ? t('Say “{phrase}”.', { phrase })
+              : t('Say “Start drawing in Paper.irl”. To say only “Start drawing”, tap Set up once.')}
+          </span>
+          {failed && (
+            <p className="small error" role="alert">
+              {t('That didn’t work. You can do it in the Shortcuts app: make a shortcut with Start drawing from Paper.irl, and name it what you want to say.')}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const PROVIDER_NAMES: Record<LoginProvider, string> = { google: 'Google', apple: 'Apple' };
 
 /** Your ways to log in: email (for resetting the password), Google, Apple, and the password. */
@@ -496,6 +543,7 @@ export function SettingsPanel({
     <Sheet title={t('Settings')} tall onBack={onBack} onClose={onClose}>
       <div className="settings">
         {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me.isAdmin || me.canSetLocation)} />}
+        {canSetSiriPhrase && <SiriSettings />}
         <DisplaySettings />
         {unsaved && <KeepAccount onKeep={onKeep} />}
         {account && !unsaved && <LoginMethods token={token} account={account} signIn={config?.signIn ?? null} onAccount={onAccount} />}

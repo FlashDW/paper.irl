@@ -93,6 +93,8 @@ import { leaveSheet } from './Sheet';
 import { useStatusBar } from './statusBar';
 import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
+import { canSetSiriPhrase } from './siriPhrase';
+import { hasStartShortcut, onStartAsked } from './startShortcut';
 import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
 import { teamStyle } from './TeamScreen';
@@ -123,6 +125,8 @@ const worthCard = (w: Walk) => w.painted >= 10 || w.loops > 0;
 const NO_WALK: Walk = { painted: 0, meters: 0, loops: 0 };
 /** Held-back fixes are sent this many at a time, each lot drawn before the next goes. */
 const HELD_BATCH = 200;
+/** Asked from outside the app to start drawing, it's tried again for this long when the connection turns out to be gone. */
+const ASK_AGAIN_MS = 30_000;
 /** A link from one of the game's emails that opened this page (taken out of the address). */
 const EMAIL_LINK = takeEmailLink();
 
@@ -652,6 +656,8 @@ export function App() {
           startupMark(`the app's reminder: ${canRemind ? 'there' : 'missing'}`);
           startupMark(`the app's invitations: ${canTakeInvitations ? 'there' : 'missing'}`);
           startupMark(`the app's contacts: ${canReadContacts ? 'there' : 'missing'}`);
+          startupMark(`the app's Start drawing shortcut: ${hasStartShortcut ? 'there' : 'missing'}`);
+          startupMark(`the app's own words for Siri: ${canSetSiriPhrase ? 'there' : 'missing'}`);
           startupTry("the iPhone's Keychain", tryKeychain);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.
@@ -1420,8 +1426,11 @@ export function App() {
     say(t('You’re {name} again. What you drew came along.', { name: r.username }), 'ok');
   };
 
-  /** Starts drawing: a new trip, or (`resume`) carrying on one a reload cut off (`auto`: not from a tap). */
-  const startDrawing = (resume?: SavedTrip, auto = false) => {
+  /**
+   * Starts drawing: a new trip, or (`resume`) carrying on one a reload cut off (`auto`: not from a tap).
+   * `again`: what to do instead of saying so when the connection turns out to be gone.
+   */
+  const startDrawing = (resume?: SavedTrip, auto = false, again?: () => void) => {
     if (!auto) askForCompass(); // iPhones ask first, and only from a tap
     if (!auto) tap();
     if (!token) return;
@@ -1447,6 +1456,7 @@ export function App() {
     setFollow(true);
     s.timeout(10_000).emit('draw', { on: true, trip: trip.current }, (err: Error | null, r: DrawStatus) => {
       if (err || !r.ok) {
+        const wanted = live.current.drawing; // (not stopped meanwhile)
         setDrawing(false);
         live.current.drawing = false;
         if (resume) {
@@ -1454,6 +1464,7 @@ export function App() {
           setWalk((w) => lessWalk(w, resume.walk));
           setResumable(resume);
         }
+        if (err && wanted && again) return again();
         return say(err ? t('No answer from the server. Try again.') : r.ok ? '' : r.error, 'error');
       }
       if (!live.current.drawing) return; // (stopped meanwhile)
@@ -1523,6 +1534,55 @@ export function App() {
     setRateSoon(rate);
     setOffer(rate ? null : nextOffer());
   };
+
+  // ---- the iPhone's Action button, Siri or the Shortcuts app starts drawing (see startShortcut.ts) ----
+  /** When it was asked for, until the game is ready for it. */
+  const [startAsk, setStartAsk] = useState<{ at: number } | null>(null);
+  useEffect(() => onStartAsked(() => setStartAsk({ at: Date.now() })), []);
+  /** Starts it as the button here does, whatever is open. False if it can't yet. */
+  const startAsked = (ask: { at: number }): boolean => {
+    // (Without an account, the first screen is there, with its own Start drawing.)
+    if (!token || outdated) return true;
+    // Not yet: the server isn't there, what an earlier drawing recorded goes first, or a question is open.
+    if (!connected || !me || holdBack.current || sendingHeld.current || loggingIn || resetLink || invited) return false;
+    if (drawing) return true; // (it goes on)
+    if (meet) {
+      void leaveMeet(true);
+      return true;
+    }
+    if (tour) finishTour(false, null);
+    if (replay) stopReplay();
+    setPanel(null);
+    setKeep(null);
+    // (The connection may have gone while the app was away, which can show only now: then once more when it's back.)
+    const again = () => (Date.now() - ask.at < ASK_AGAIN_MS ? setStartAsk({ ...ask }) : say(t('No answer from the server. Try again.'), 'error'));
+    void (devEnabled && sim ? Promise.resolve(true) : allowLocation()).then((allowed) => {
+      if (!allowed) return setPanel({ kind: 'location' });
+      if (live.current.drawing) return;
+      tap();
+      startDrawing(undefined, true, again);
+    });
+    return true;
+  };
+  const tryAsked = useRef(startAsked);
+  tryAsked.current = startAsked;
+  useEffect(() => {
+    if (!startAsk) return;
+    const look = () => {
+      if (!tryAsked.current(startAsk)) return;
+      clearInterval(timer);
+      setStartAsk((a) => (a === startAsk ? null : a));
+    };
+    const timer = setInterval(look, 200);
+    look();
+    // (Gone again before it could start: then it doesn't start by surprise later.)
+    const away = () => document.visibilityState === 'hidden' && setStartAsk(null);
+    document.addEventListener('visibilitychange', away);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', away);
+    };
+  }, [startAsk]);
 
   // ---- someone new who is at home: a reminder for when they can go out (see coach.ts) ----
   /** The card for it. */

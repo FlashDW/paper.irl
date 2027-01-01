@@ -1,0 +1,4 @@
+/* What Siri listens for in Spanish, for the shortcut in StartDrawingPlugin.swift. (Each has to have the app's name in it.) */
+"Start drawing in ${applicationName}" = "Empieza a dibujar en ${applicationName}";
+"Start drawing with ${applicationName}" = "Empezar a dibujar con ${applicationName}";
+"Draw in ${applicationName}" = "Dibujar en ${applicationName}";
