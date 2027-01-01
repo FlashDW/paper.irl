@@ -163,6 +163,9 @@ test('many pixels becoming a team’s at once: everything they surround is found
   ]);
   const one = holesAlong([{ x: 102, y: 100 }, { x: 103, y: 100 }], two.isTeam);
   assert.deepEqual(one.map((h) => [h.size, h.at]), [[6, { x: 102, y: 100 }]], 'the ring they are on, once');
+  // With up to 20 steps an edge: enough for the ring's inside (10), also beside the outside's (22); not with 5.
+  assert.deepEqual(holesAlong([{ x: 102, y: 100 }], two.isTeam, 20).map((h) => h.size), [6]);
+  assert.deepEqual(holesAlong([{ x: 102, y: 100 }], two.isTeam, 5), []);
 });
 
 test('span look-ups', () => {

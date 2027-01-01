@@ -200,9 +200,10 @@ function inside(edges: Float64Array): { spans: Span[]; size: number } {
 /**
  * The same for many cells that have become the team's at once: all the ground beside them that is
  * surrounded (`at`: one of the cells beside it). Each edge is followed a single time, from start to end,
- * however many of the cells lie on it.
+ * however many of the cells lie on it. One longer than `most` steps is given up on (the outside's may be as
+ * long as the team's land is big): what it surrounds, if anything, isn't found then.
  */
-export function holesAlong(cells: Cell[], isTeam: (x: number, y: number) => boolean): { spans: Span[]; size: number; at: Cell }[] {
+export function holesAlong(cells: Cell[], isTeam: (x: number, y: number) => boolean, most = TRACE_MAX): { spans: Span[]; size: number; at: Cell }[] {
   const holes: { spans: Span[]; size: number; at: Cell }[] = [];
   const among = new Set(cells.map((c) => c.y * ROW + c.x));
   /** The cells' sides that have been passed: 4 × the cell's key + the side (N, E, S, W). */
@@ -214,7 +215,7 @@ export function holesAlong(cells: Cell[], isTeam: (x: number, y: number) => bool
       // From the start of that side (see holesAt) all the way round, with the open ground on the left.
       const [sx, sy] = [at.x + (k === 1 || k === 2 ? 1 : 0), at.y + (k >= 2 ? 1 : 0)];
       const edges: number[] = [];
-      let vx = sx, vy = sy, d = k, area = 0;
+      let vx = sx, vy = sy, d = k, area = 0, steps = 0, back = false;
       do {
         const land = (vy + RY[d]) * ROW + vx + RX[d];
         if (among.has(land)) passed.add(land * 4 + d);
@@ -226,8 +227,9 @@ export function holesAlong(cells: Cell[], isTeam: (x: number, y: number) => bool
         vy += DY[d];
         if (isTeam(vx + LX[d], vy + LY[d])) d = (d + 3) & 3;
         else if (!isTeam(vx + RX[d], vy + RY[d])) d = (d + 1) & 3;
-      } while ((vx !== sx || vy !== sy || d !== k) && ++total < TRACE_MAX);
-      if (area < 0 && total < TRACE_MAX) holes.push({ ...inside(Float64Array.from(edges)), at });
+        back = vx === sx && vy === sy && d === k;
+      } while (!back && ++steps < most && ++total < TRACE_MAX);
+      if (back && area < 0) holes.push({ ...inside(Float64Array.from(edges)), at });
     }
   }
   return holes;
