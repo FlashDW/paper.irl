@@ -1,0 +1,4 @@
+/* The shortcut for the Action button, Siri and the Shortcuts app in Spanish (StartDrawingPlugin.swift).
+   (The game's own texts are in client/src/es.ts and shared/es.ts.) */
+"Start drawing" = "Dibujar";
+"Opens Paper.irl and starts drawing where you go." = "Abre Paper.irl y empieza a dibujar por donde vas.";

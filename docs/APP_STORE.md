@@ -26,6 +26,8 @@ costs Apple's **$99 a year** for the Apple Developer Program; GitHub's Macs are 
 - **The drawing on the lock screen** (from version 1.6), one of Apple's Live Activities: the player's team, the
   time, and the pixels, distance and loops so far, beside the Dynamic Island too. It needs nothing set up
   (step 8e).
+- **The Start drawing shortcut** (from version 1.7) for the iPhone's Action button, Siri and the Shortcuts app. iOS
+  finds it in the app by itself: there's nothing to set up at Apple.
 - **Alerts** when another team takes a player's land (versions after 1.0) and when their streak is
   about to end (after 1.1), once you've set them up (step 8c). Each player turns them on themselves.
 - **Sharing** (versions after 1.1): a picture of what a player drew, and invitations to friends, go
@@ -272,6 +274,11 @@ time, iOS asks under the card whether to allow it. The numbers go up every 10 se
 - back in Paper.irl, tap Stop: the card is gone from the lock screen;
 - start again, and swipe Paper.irl away in the app switcher: the card says it was closed.
 
+To try the Action button with a TestFlight version (from 1.7; an iPhone 15 Pro, or most since): Settings →
+**Action Button** → swipe to **Shortcut** → **Start drawing**, from Paper.irl. Then hold the button: with Paper.irl
+closed (swiped away in the app switcher), with it open, and with the phone locked (it asks to unlock first).
+Each time, the game opens and draws. Without that button: the Shortcuts app → Paper.irl → **Start drawing**.
+
 ## 9. The App Store page
 
 App Store Connect → Paper.irl → the **1.0 Prepare for Submission** page (and **App Information**,
@@ -498,7 +505,20 @@ tracking**.
   - The app uses location exactly as before.
   ```
 
-- **What's New in This Version** (players see it; for 1.6):
+  For 1.7, add:
+
+  ```
+  New in 1.7:
+  - A "Start drawing" shortcut for the Action button, Siri and the Shortcuts app. It opens the app and starts drawing, as tapping "Start drawing" in the app does. Without an account, it opens the first screen. To try it without an Action button: Shortcuts app > Paper.irl > Start drawing.
+  ```
+
+- **What's New in This Version** (players see it). For 1.7, one of the lines:
+
+  ```
+  • Start drawing with the Action button: in Settings, tap Action Button, then Shortcut, and choose Start drawing. Or ask Siri.
+  ```
+
+  For 1.6:
 
   ```
   • Friends: send requests, and see who's ahead on your own friends leaderboard.
@@ -576,7 +596,13 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version (for 1.6):
+- What's New in This Version. For 1.7, one of the lines:
+
+  ```
+  • Empieza a dibujar con el botón de acción: en Configuración, toca Botón de acción, luego Atajo, y elige Dibujar. O pídeselo a Siri.
+  ```
+
+  For 1.6:
 
   ```
   • Amigos: envía solicitudes y mira quién va ganando en tu propia clasificación de amigos.
@@ -684,6 +710,13 @@ version).
   cuts off anything taller than 160 points. If nothing comes from the app for 5 minutes, iOS has closed it,
   and the card says so by itself. The run on GitHub makes pictures of the card in every state
   (`ios/checks/lockscreen.swift`), and starts one with made-up numbers in the simulator.
+- **The Start drawing shortcut** is an App Intent (`ios/App/App/StartDrawingPlugin.swift`), which iOS reads from the
+  built app: nothing registers it. It brings the app on screen and notes that it was asked; the page takes that
+  when it has loaded, or at once (`client/src/startShortcut.ts`), and starts as its own button does, as soon as
+  it is connected and has in what an earlier drawing recorded (`startAsked` in `client/src/App.tsx`). Its
+  Spanish is in `es.lproj/Localizable.strings`, and in `AppShortcuts.strings` what Siri listens for.
+  `INAlternativeAppNames` in `Info.plist` tells Siri how people say the game's name. The run on GitHub checks that
+  the shortcut is in the app, in both languages, and that the page hears of it; pressing a real button takes an iPhone.
 - **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App

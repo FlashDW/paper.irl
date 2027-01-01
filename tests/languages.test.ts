@@ -73,6 +73,26 @@ test('what iOS itself asks the player is in Spanish too', () => {
   assert.match(ios('App.xcodeproj/project.pbxproj'), /path = es\.lproj\/InfoPlist\.strings;/);
 });
 
+test('the shortcut for the Action button and Siri is in Spanish too', () => {
+  const ios = (file: string) => readFileSync(join(root, 'ios/App', file), 'utf8');
+  const swift = ios('App/StartDrawingPlugin.swift');
+  const spanish = (file: string) => new Map([...ios(`App/es.lproj/${file}.strings`).matchAll(/^"([^"]+)" = "([^"]+)";$/gm)].map((m) => [m[1], m[2]]));
+  const shown = [...swift.matchAll(/(?:title: LocalizedStringResource = |IntentDescription\(|shortTitle: )"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(shown.length, 3);
+  const texts = spanish('Localizable');
+  assert.deepEqual([...texts.keys()].sort(), [...new Set(shown)].sort());
+  // It goes by the same name as the game's own button.
+  assert.ok(shown.includes('Start drawing'));
+  assert.equal(texts.get('Start drawing'), ES['Start drawing']);
+  // What Siri listens for: each has the app's name in it, or iOS leaves it out.
+  const phrases = [...swift.match(/phrases: \[([^\]]+)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1].replace('\\(.applicationName)', '${applicationName}'));
+  const said = spanish('AppShortcuts');
+  assert.deepEqual([...said.keys()], phrases);
+  for (const phrase of [...phrases, ...said.values()]) assert.equal(phrase.split('${applicationName}').length, 2, phrase);
+  assert.equal(new Set(said.values()).size, phrases.length);
+  for (const file of ['Localizable', 'AppShortcuts']) assert.match(ios('App.xcodeproj/project.pbxproj'), new RegExp(`path = es\\.lproj/${file}\\.strings;`));
+});
+
 test('every text in Spanish is still used', () => {
   const uses = { shared: code('shared', 'server', 'client/src'), app: code('shared', 'client/src'), server: code('shared', 'server') };
   const written = (text: string) => [`'${text.replaceAll("'", "\\'")}'`, `"${text}"`, `\`${text}\``];

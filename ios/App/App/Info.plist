@@ -76,6 +76,15 @@
 	<string>Paper.irl colors the map for your team where you go. It uses your location while the app is open, and while you are drawing it carries on with the screen locked, until you stop drawing. Other players see your team's color on the pixels you pass, never your name.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Paper IRL</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>paper eye are ell</string>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

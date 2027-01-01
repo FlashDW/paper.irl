@@ -26,9 +26,12 @@
 		C0102AD02F0000000000B012 /* KeptLoginPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */; };
 		C0102AD02F0000000000B014 /* ReminderPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B015 /* ReminderPlugin.swift */; };
 		C0102AD02F0000000000B016 /* InvitationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B017 /* InvitationPlugin.swift */; };
+		C0102AD02F0000000000B01C /* StartDrawingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B01D /* StartDrawingPlugin.swift */; };
 		C0102AD02F0000000000B01A /* ContactFriendsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */; };
 		C0102AD02F0000000000A001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */; };
 		C0102AD02F0000000000B00F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B010 /* InfoPlist.strings */; };
+		C0102AD02F0000000000B01E /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B01F /* Localizable.strings */; };
+		C0102AD02F0000000000B021 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B022 /* AppShortcuts.strings */; };
 		C0102AD02F0000000000B018 /* DrawingOnLockScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000B019 /* DrawingOnLockScreen.swift */; };
 		C0102AD02F0000000000C001 /* DrawingNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000C002 /* DrawingNow.swift */; };
 		C0102AD02F0000000000C003 /* DrawingNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0102AD02F0000000000C002 /* DrawingNow.swift */; };
@@ -85,10 +88,13 @@
 		C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeptLoginPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B015 /* ReminderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B017 /* InvitationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationPlugin.swift; sourceTree = "<group>"; };
+		C0102AD02F0000000000B01D /* StartDrawingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartDrawingPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactFriendsPlugin.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000A003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0102AD02F0000000000B011 /* es */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C0102AD02F0000000000B020 /* es */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C0102AD02F0000000000B023 /* es */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		C0102AD02F0000000000B019 /* DrawingOnLockScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawingOnLockScreen.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000C002 /* DrawingNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawingNow.swift; sourceTree = "<group>"; };
 		C0102AD02F0000000000C005 /* DrawingAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawingAttributes.swift; sourceTree = "<group>"; };
@@ -153,12 +159,15 @@
 				C0102AD02F0000000000B013 /* KeptLoginPlugin.swift */,
 				C0102AD02F0000000000B015 /* ReminderPlugin.swift */,
 				C0102AD02F0000000000B017 /* InvitationPlugin.swift */,
+				C0102AD02F0000000000B01D /* StartDrawingPlugin.swift */,
 				C0102AD02F0000000000B01B /* ContactFriendsPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				C0102AD02F0000000000B010 /* InfoPlist.strings */,
+				C0102AD02F0000000000B01F /* Localizable.strings */,
+				C0102AD02F0000000000B022 /* AppShortcuts.strings */,
 				C0102AD02F0000000000A003 /* App.entitlements */,
 				C0102AD02F0000000000A002 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -277,6 +286,8 @@
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				C0102AD02F0000000000A001 /* PrivacyInfo.xcprivacy in Resources */,
 				C0102AD02F0000000000B00F /* InfoPlist.strings in Resources */,
+				C0102AD02F0000000000B01E /* Localizable.strings in Resources */,
+				C0102AD02F0000000000B021 /* AppShortcuts.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -309,6 +320,7 @@
 				C0102AD02F0000000000B012 /* KeptLoginPlugin.swift in Sources */,
 				C0102AD02F0000000000B014 /* ReminderPlugin.swift in Sources */,
 				C0102AD02F0000000000B016 /* InvitationPlugin.swift in Sources */,
+				C0102AD02F0000000000B01C /* StartDrawingPlugin.swift in Sources */,
 				C0102AD02F0000000000B01A /* ContactFriendsPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -357,6 +369,22 @@
 				C0102AD02F0000000000B011 /* es */,
 			);
 			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		C0102AD02F0000000000B01F /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C0102AD02F0000000000B020 /* es */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		C0102AD02F0000000000B022 /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C0102AD02F0000000000B023 /* es */,
+			);
+			name = AppShortcuts.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

@@ -40,6 +40,14 @@ moverte o tras 10 horas, y también si cierras Paper.irl en el selector de apps.
 notificación te avisa cuando pasa: tiene su interruptor en tu <a href="#settings">configuración</a>. Basta con permitir la ubicación
 <strong>Al usar la app</strong>.</p>
 
+<h2>Empieza con el botón de acción</h2>
+<p>Desde la versión 1.7, el botón de acción, al costado de tu iPhone, puede empezar un dibujo (lo tienen el iPhone 15
+Pro y la mayoría de los iPhone posteriores). En la Configuración de tu iPhone, toca <strong>Botón de
+acción</strong>, desliza hasta <strong>Atajo</strong> y elige <strong>Dibujar</strong>, de Paper.irl. Desde
+entonces, mantén presionado el botón: Paper.irl se abre y empieza a dibujar. Para terminar, toca
+<strong>Detener</strong> en la app. En cualquier iPhone, <strong>Dibujar</strong> también está en la app Atajos, y
+puedes pedirle a Siri: “Empieza a dibujar en Paper.irl”.</p>
+
 <h2>Rachas</h2>
 <p>Dibuja varios días seguidos y la llama que está abajo en el mapa los cuenta. Un día cuenta en cuanto
 dibujas algo, o en cuanto te mueves con el dibujo activado sobre territorio de tu propio equipo. Termina a

@@ -45,6 +45,12 @@ stops by itself after an hour without moving or 10 hours in the background, and 
 back. (If it can't draw in the background, it keeps
 the screen on and asks you to keep it open.)
 
+**Start from the Action button** (from version 1.7): on an iPhone that has one, Settings → **Action Button** →
+**Shortcut** → **Start drawing**, from Paper.irl. Holding the button then opens the game and starts drawing,
+just as tapping Start drawing does, whatever was open in it. While you are drawing already, it only opens the
+game. Without signal, it starts once the game is connected, unless you leave the app first. **Start drawing** is in the Shortcuts
+app and with Siri too ("Start drawing in Paper.irl"), on any iPhone.
+
 **No signal on the way?** Keep going: the places you pass are kept on the phone and drawn in as
 soon as the connection is back (up to a day later), joined up as you passed them, loops
 included. **The page reloaded, or the app was closed?** Phones sometimes reload a page that was put
