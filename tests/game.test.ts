@@ -971,6 +971,54 @@ test('a ring of the team\'s color fills however it was drawn: over several trips
   await setDrawing(a, false);
 });
 
+test('a ring that is already closed fills in when its team draws along it: what rivals drew inside later is taken', async () => {
+  const a = await joinGame(alice), b = await joinGame(bob), c = await joinGame(carol);
+  const u = (x: number, y: number) => at(360 + x, y);
+  /** What Carol (blue) still has inside the ring. */
+  const blue = () => drawnIn(u(1, 1).x, u(1, 1).y, u(5, 5).x, u(5, 5).y).filter((p) => p.team === 'blue').length;
+  const carolDraws = async (...cells: Cell[]) => {
+    await startAt(c, cells[0]);
+    await walk(c, cells);
+    await setDrawing(c, false);
+  };
+  // Alice closes a ring round 5 × 5 pixels: all of it is red.
+  const ring = ringAround(u(1, 1), 5, 5);
+  await startAt(a, ring[0]);
+  assert.equal((await walk(a, [...ring, ring[0]])).filled, 25);
+  await setDrawing(a, false);
+
+  // Carol starts drawing inside it. That stays hers as long as nobody from red comes by.
+  await carolDraws(u(2, 2), u(3, 2));
+  assert.equal(blue(), 2);
+  // Alice, a pixel away from it, isn't along it yet; right beside it, it fills in, with her on red all the way.
+  await startAt(a, u(2, 5));
+  assert.deepEqual(await walk(a, [u(2, 5), u(2, 4)]).then(({ painted, loops, filled }) => ({ painted, loops, filled })), { painted: 0, loops: 0, filled: 0 });
+  assert.equal(blue(), 2);
+  const before = await me(alice);
+  const beside = await step(a, u(2, 3));
+  assert.deepEqual([beside.loops, beside.filled, beside.painted], [1, 2, 2]);
+  assert.equal(blue(), 0);
+  const after = await me(alice);
+  assert.deepEqual([after.owned - before.owned, after.progress!.loops - before.progress!.loops, after.progress!.captured - before.progress!.captured], [2, 1, 2]);
+  await setDrawing(a, false);
+
+  // The same for a teammate, and when they walk onto part of it: the rest fills in too.
+  await carolDraws(u(2, 3), u(3, 3), u(4, 3));
+  await startAt(b, u(2, 2));
+  const onto = await step(b, u(2, 3));
+  assert.deepEqual([onto.loops, onto.filled, onto.painted], [1, 2, 3]);
+  assert.equal(blue(), 0);
+  await setDrawing(b, false);
+
+  // Blue that reaches the outside isn't surrounded: drawing along it takes nothing.
+  await carolDraws(u(3, 3), u(4, 3), u(5, 3), u(6, 3), u(7, 3));
+  await startAt(a, u(2, 4));
+  const open = await walk(a, row(u(2, 4), 4));
+  assert.deepEqual([open.painted, open.loops], [0, 0]);
+  assert.equal(blue(), 3);
+  await setDrawing(a, false);
+});
+
 test('a big ring closed on a later trip fills in the background', async () => {
   const dev = createApp({ ...baseOpts, dbPath: join(dir, 'bigring.db'), devLocationAllowed: true });
   const base = `http://localhost:${await dev.listen()}`;

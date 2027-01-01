@@ -287,6 +287,13 @@ const FINISHED_KEPT = 2000;
 const FILL_NOW = 20_000;
 /** Pixels filled per turn in the background (a few hundredths of a second, so the game stays quick). */
 const FILL_BATCH = 16_000;
+/**
+ * Each move looks whether ground beside it is surrounded already, following its edge up to this many steps
+ * (a millisecond or two: enough for land of 30 × 30 km, or a trail of 60 km)…
+ */
+const LOOK_STEPS = 10_000;
+/** …and however long the edge is when a player starts drawing, and this often from then on. */
+const LOOK_FAR_MS = 60_000;
 
 /** What closing loops on one move added up to. */
 interface Loops {
@@ -2437,6 +2444,8 @@ export function createApp(opts: AppOptions) {
     /** The trip this device is drawing, if it is drawing one (and it hasn't been taken over since: tripOf). */
     let mine: KeptTrip | null = null;
     const tripOf = () => (trips.get(player.id) === mine ? mine : null);
+    /** When drawing last looked for surrounded ground beside it however long its edge is (see LOOK_STEPS). */
+    let lookedFar = -Infinity;
 
     // Drawing on or off. A page drawing a trip says which (`trip`, its own id for it): turned on again
     // for the same trip, on this connection or a later one, the trip goes on where it got to.
@@ -2511,6 +2520,11 @@ export function createApp(opts: AppOptions) {
       const loops: Loops = { inside: [], later: [], count: 0, shapes: [] };
       const view = teamView(player.team);
       for (const c of walked) stepOnto(c, view, loops);
+      // Ground the team's land surrounded already isn't cut off by these pixels. Others may have drawn in it
+      // since, though, if they began inside: passing beside that, or onto it, fills it in too.
+      const far = clock() - lookedFar >= LOOK_FAR_MS;
+      if (far) lookedFar = clock();
+      for (const hole of holesAlong(walked.filter(onGrid), view.isTeam, far ? undefined : LOOK_STEPS)) fillHole(hole, view, loops);
       const painted = store.paintCells(walked.filter(onGrid), player.team, player.id);
       if (kept) {
         kept.shape.addTrail(walked.filter(onGrid));

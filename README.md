@@ -474,8 +474,11 @@ listed in `.env.example`.
   groups in turn, until each comes back round; the way an edge goes round says whether the ground
   beside it is surrounded. Following edges costs their length, not the area inside, so any size of
   loop is found at once (a 50 km loop in a few milliseconds), and what it surrounds comes out row by
-  row from the edge. Up to 20,000 cells are painted in the same transaction; more are painted in the
-  background, 16,000 cells a turn, taking turns between loops, and the player is sent `loopFilled`.
+  row from the edge. Land that is surrounded already can be drawn in by other teams who begin inside it;
+  that fills in when someone of the team draws along it or onto it, as each move also looks whether the
+  ground beside it is surrounded (`holesAlong`). Up to 20,000 cells are painted in the same transaction;
+  more are painted in the background, 16,000 cells a turn, taking turns between loops, and the player is
+  sent `loopFilled`.
   Each loop's fill is announced with `fill` (its rows of cells and the cell that closed it, at most
   4,096 rows) just before its pixels, to whoever watches those chunks and to the player; a big one
   sends `fillDone` when the background fill is finished. The map floods it in on a canvas over the
