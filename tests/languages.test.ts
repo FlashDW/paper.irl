@@ -93,6 +93,16 @@ test('the shortcut for the Action button and Siri is in Spanish too', () => {
   for (const file of ['Localizable', 'AppShortcuts']) assert.match(ios('App.xcodeproj/project.pbxproj'), new RegExp(`path = es\\.lproj/${file}\\.strings;`));
 });
 
+test('the phrase a player adds to Siri opens what the app listens for', () => {
+  const ios = (file: string) => readFileSync(join(root, 'ios/App', file), 'utf8');
+  const plugin = ios('App/SiriPhrasePlugin.swift');
+  const activity = plugin.match(/static let activity = "([^"]+)"/)![1];
+  const said = ios('App/Info.plist').match(/<key>NSUserActivityTypes<\/key>\s*<array>([\s\S]*?)<\/array>/)![1];
+  assert.deepEqual([...said.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1]), [activity]);
+  // The words filled in are the ones on the game's own button, in the iPhone's language.
+  assert.match(plugin, /String\(localized: "Start drawing"\)/);
+});
+
 test('every text in Spanish is still used', () => {
   const uses = { shared: code('shared', 'server', 'client/src'), app: code('shared', 'client/src'), server: code('shared', 'server') };
   const written = (text: string) => [`'${text.replaceAll("'", "\\'")}'`, `"${text}"`, `\`${text}\``];

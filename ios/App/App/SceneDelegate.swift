@@ -12,6 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        connectionOptions.userActivities.forEach(startDrawingIfAsked)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -20,5 +21,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
+        startDrawingIfAsked(userActivity)
+    }
+
+    /// The player said their own phrase to Siri (SiriPhrasePlugin.swift).
+    private func startDrawingIfAsked(_ activity: NSUserActivity) {
+        if activity.activityType == SiriPhrasePlugin.activity { StartDrawingAsk.ask() }
     }
 }

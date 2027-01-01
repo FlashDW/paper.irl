@@ -278,6 +278,8 @@ To try the Action button with a TestFlight version (from 1.7; an iPhone 15 Pro, 
 **Action Button** → swipe to **Shortcut** → **Start drawing**, from Paper.irl. Then hold the button: with Paper.irl
 closed (swiped away in the app switcher), with it open, and with the phone locked (it asks to unlock first).
 Each time, the game opens and draws. Without that button: the Shortcuts app → Paper.irl → **Start drawing**.
+For Siri without the game's name: your profile → the gear → **Set up** under Siri → add the phrase. Then say
+"Start drawing" to Siri, with the game open and closed.
 
 ## 9. The App Store page
 
@@ -510,6 +512,7 @@ tracking**.
   ```
   New in 1.7:
   - A "Start drawing" shortcut for the Action button, Siri and the Shortcuts app. It opens the app and starts drawing, as tapping "Start drawing" in the app does. Without an account, it opens the first screen. To try it without an Action button: Shortcuts app > Paper.irl > Start drawing.
+  - Settings > Siri > Set up opens Apple's "Add to Siri" screen, so a player can start drawing with a phrase of their own.
   ```
 
 - **What's New in This Version** (players see it). For 1.7, one of the lines:
@@ -717,6 +720,12 @@ version).
   Spanish is in `es.lproj/Localizable.strings`, and in `AppShortcuts.strings` what Siri listens for.
   `INAlternativeAppNames` in `Info.plist` tells Siri how people say the game's name. The run on GitHub checks that
   the shortcut is in the app, in both languages, and that the page hears of it; pressing a real button takes an iPhone.
+- **Saying only "Start drawing" to Siri:** [Apple wants the app's name](https://developer.apple.com/forums/thread/799864)
+  in everything an app gives Siri by itself, and an alternative name may only be one the game goes by, so "Start
+  drawing" can't be one. A phrase the player adds needs no name: the game's settings open Apple's own "Add to
+  Siri" screen with the words filled in (`ios/App/App/SiriPhrasePlugin.swift`, `SiriSettings` in
+  `client/src/Settings.tsx`). iOS keeps the phrase, and gives the app an activity (`NSUserActivityTypes` in
+  `Info.plist`) when it is said, which `SceneDelegate.swift` turns into the same start.
 - **Alerts** are sent by the server (`server/alerts.ts`: when; `server/push.ts`: to Apple, over
   HTTP/2) to phones that turned them on (`client/src/alerts.ts`, with `@capacitor/push-notifications`).
   The `aps-environment` in `App.entitlements` is `production`, right for TestFlight and the App

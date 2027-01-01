@@ -47,6 +47,8 @@ acción</strong>, desliza hasta <strong>Atajo</strong> y elige <strong>Dibujar</
 entonces, mantén presionado el botón: Paper.irl se abre y empieza a dibujar. Para terminar, toca
 <strong>Detener</strong> en la app. En cualquier iPhone, <strong>Dibujar</strong> también está en la app Atajos, y
 puedes pedirle a Siri: “Empieza a dibujar en Paper.irl”.</p>
+<p>Para decir solo “Dibujar”, abre tu <a href="#settings">configuración</a> en Paper.irl, toca <strong>Configurar</strong>
+en Siri y agrega la frase en la pantalla que aparece. Pueden ser las palabras que quieras.</p>
 
 <h2>Rachas</h2>
 <p>Dibuja varios días seguidos y la llama que está abajo en el mapa los cuenta. Un día cuenta en cuanto

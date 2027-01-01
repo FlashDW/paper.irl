@@ -49,7 +49,9 @@ the screen on and asks you to keep it open.)
 **Shortcut** → **Start drawing**, from Paper.irl. Holding the button then opens the game and starts drawing,
 just as tapping Start drawing does, whatever was open in it. While you are drawing already, it only opens the
 game. Without signal, it starts once the game is connected, unless you leave the app first. **Start drawing** is in the Shortcuts
-app and with Siri too ("Start drawing in Paper.irl"), on any iPhone.
+app and with Siri too ("Start drawing in Paper.irl"), on any iPhone. Siri only takes a phrase without the
+game's name from the player: **Set up** under Siri in the settings opens Apple's screen for it, with "Start drawing"
+filled in.
 
 **No signal on the way?** Keep going: the places you pass are kept on the phone and drawn in as
 soon as the connection is back (up to a day later), joined up as you passed them, loops

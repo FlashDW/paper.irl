@@ -93,6 +93,7 @@ import { leaveSheet } from './Sheet';
 import { useStatusBar } from './statusBar';
 import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
+import { canSetSiriPhrase } from './siriPhrase';
 import { hasStartShortcut, onStartAsked } from './startShortcut';
 import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
@@ -656,6 +657,7 @@ export function App() {
           startupMark(`the app's invitations: ${canTakeInvitations ? 'there' : 'missing'}`);
           startupMark(`the app's contacts: ${canReadContacts ? 'there' : 'missing'}`);
           startupMark(`the app's Start drawing shortcut: ${hasStartShortcut ? 'there' : 'missing'}`);
+          startupMark(`the app's own words for Siri: ${canSetSiriPhrase ? 'there' : 'missing'}`);
           startupTry("the iPhone's Keychain", tryKeychain);
           setConfigError(false);
           // An app too old for this server asks to be updated, and the game doesn't start.

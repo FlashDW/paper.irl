@@ -78,6 +78,8 @@ one, and so do most iPhones since). In your iPhone's Settings, tap <strong>Actio
 <strong>Shortcut</strong>, and choose <strong>Start drawing</strong> from Paper.irl. From then on, hold the button:
 Paper.irl opens and starts drawing. To stop, tap <strong>Stop</strong> in the app. On any iPhone,
 <strong>Start drawing</strong> is also in the Shortcuts app, and you can ask Siri to “Start drawing in Paper.irl”.</p>
+<p>To say only “Start drawing”, open your <a href="#settings">settings</a> in Paper.irl, tap <strong>Set up</strong> under
+Siri, and add the phrase on the screen that comes up. It can be any words you like.</p>
 
 <h2>Streaks</h2>
 <p>Draw on days in a row, and the flame at the bottom of the map counts them. A day counts as soon as you've

@@ -14,5 +14,6 @@ class PaperIRLViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(InvitationPlugin())
         bridge?.registerPluginInstance(ContactFriendsPlugin())
         bridge?.registerPluginInstance(StartDrawingPlugin())
+        bridge?.registerPluginInstance(SiriPhrasePlugin())
     }
 }
