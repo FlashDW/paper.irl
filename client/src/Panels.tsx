@@ -610,7 +610,7 @@ function OwnerTools({
               act(async () => {
                 await api.admin.unlockName(token, player);
                 setAbout({ ...about, nameLocked: undefined });
-                say(`${username} can change their username again.`, 'ok');
+                say(`${username} can change their username again, also back to the old one.`, 'ok');
               })
             }
           >

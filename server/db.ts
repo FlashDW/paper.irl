@@ -324,8 +324,8 @@ const SCHEMA = `
   -- Usernames players had before: one row for each change, in order (by rowid). They aren't kept for
   -- anyone, but until somebody else has one, it still leads to the player who had it last (to log in,
   -- say, or an invitation they sent). barred: the game's owner took it away (an offensive one, say), so
-  -- nobody can have it. (These two tables go with the player by themselves, so that an earlier version
-  -- of the server can delete one.)
+  -- nobody else can have it, and they only once the owner lets them change their name again. (These two
+  -- tables go with the player by themselves, so that an earlier version of the server can delete one.)
   CREATE TABLE IF NOT EXISTS former_names (
     player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     name       TEXT NOT NULL COLLATE NOCASE,
@@ -635,7 +635,8 @@ export class Store {
       createdAt: p('SELECT created_at FROM players WHERE id = ?'),
       rename: p('UPDATE players SET username = ? WHERE id = ?'),
       formerHolders: p('SELECT player_id AS id, name, barred FROM former_names WHERE name = ? ORDER BY rowid DESC'),
-      nameBarred: p('SELECT 1 FROM former_names WHERE name = ? AND barred = 1 LIMIT 1'),
+      nameBarred: p('SELECT 1 FROM former_names WHERE name = ? AND barred = 1 AND player_id IS NOT ? LIMIT 1'),
+      unbarName: p('DELETE FROM former_names WHERE player_id = ? AND name = ? AND barred = 1'),
       formerNames: p(`SELECT name, MAX(rowid) FROM former_names
                       WHERE player_id = ? AND name <> (SELECT username FROM players WHERE id = player_id)
                       GROUP BY name ORDER BY 2 DESC`),
@@ -1337,16 +1338,20 @@ export class Store {
     return (this.q.formerNames.all(playerId) as { name: string }[]).map((r) => r.name);
   }
 
-  /** Whether a username can't be had by someone new, or by the player `by`: it's another's, or the owner took it away. */
+  /**
+   * Whether a username can't be had by someone new, or by the player `by`: it's another's, or the owner
+   * took it away from another. (One taken away from `by` is theirs to have again, once they can change
+   * their name: see nameLocked.)
+   */
   nameTaken(username: string, by?: number): boolean {
     const now = this.playerByName(username);
-    return now ? now.id !== by : !!this.q.nameBarred.get(username);
+    return now ? now.id !== by : !!this.q.nameBarred.get(username, by ?? null);
   }
 
   /**
    * Gives a player another username (false: it is taken). Anyone can have the one they had. `byOwner`:
-   * the game's owner changes it, and takes the old one away: nobody can have that, and the player
-   * can't change their name themselves then.
+   * the game's owner changes it, and takes the old one away: nobody else can have that, and the player
+   * can't change their name themselves then. Once they have that one again, it's a name like any other.
    */
   rename(playerId: number, username: string, byOwner = false): boolean {
     const was = this.playerById(playerId);
@@ -1354,6 +1359,7 @@ export class Store {
     this.db.exec('BEGIN');
     try {
       this.q.rename.run(username, playerId);
+      this.q.unbarName.run(playerId, username);
       this.q.addFormerName.run(playerId, was.username, Date.now(), byOwner ? 1 : 0);
       if (byOwner) this.q.lockName.run(playerId, Date.now());
       this.db.exec('COMMIT');
@@ -1384,7 +1390,7 @@ export class Store {
     return !!this.q.nameLocked.get(playerId);
   }
 
-  /** Lets a player change their username again (the ones taken away stay so). */
+  /** Lets a player change their username again, also back to one that was taken away from them (still nobody else's). */
   unlockName(playerId: number) {
     this.q.unlockName.run(playerId);
   }
