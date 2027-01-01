@@ -17,7 +17,8 @@ const MOST_TRIES = 4;
 /**
  * The loops you close, each shown whole while it fills in (CanvasMap.showLoops): at once if you are
  * looking at the map. The ones you couldn't see (the phone was locked, another app or one of the game's
- * own screens was open) wait, and are shown filling in when you are back at the map. What the app itself
+ * own screens was open) wait, and when you are back the map goes to each of them, in the order they were
+ * closed, and shows it filling in. What the app itself
  * never heard of, since phones stop a page in the background, the server tells (GET /api/loops).
  */
 export function useLoops(o: {

@@ -15,6 +15,7 @@ import {
   noTeams,
   teamOfCode,
   type EditTuple,
+  type FillEvent,
   type Invites,
   type LeaderboardEntry,
   type LoginProvider,
@@ -123,7 +124,7 @@ export interface SavedTrip {
 }
 
 /** Everything kept about a player, by table (see deletePlayer): each has a player_id column. */
-const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'lost_pixels', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips', 'findable'];
+const PLAYER_TABLES = ['sessions', 'held', 'strokes', 'ownership', 'progress', 'progress_marks', 'streaks', 'invites', 'friends', 'emails', 'logins', 'apple_tokens', 'email_links', 'reports', 'push_devices', 'losses', 'friend_losses', 'lost_pixels', 'alerts', 'week_start', 'former_names', 'name_locks', 'news_links', 'trips', 'trip_loops', 'findable'];
 
 const TEAM_CHECK = `CHECK (team IN (${TEAMS.map((t) => `'${t}'`).join(', ')}))`;
 const PLAYERS = (name: string) => `
@@ -374,6 +375,15 @@ const SCHEMA = `
     shape     BLOB NOT NULL,
     PRIMARY KEY (player_id, over)
   );
+  -- The loops closed on those trips, for the app to show the ones it missed while the phone was locked (a
+  -- FillEvent each, as JSON, by its id). They are forgotten with their trip.
+  CREATE TABLE IF NOT EXISTS trip_loops (
+    id        INTEGER PRIMARY KEY,
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    trip      REAL NOT NULL,
+    data      TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS trip_loops_player ON trip_loops (player_id, trip, id);
   -- iPhones that get alerts: the address Apple gave the phone ('device'), its time zone (for none at
   -- night) and language, what it wants them about ('kinds': see shared/alerts.ts, separated by spaces),
   -- and the login on it (as in sessions), which it goes with: once logged out, no more alerts.
@@ -699,6 +709,11 @@ export class Store {
       endTrip: p('UPDATE OR REPLACE trips SET over = 1, at = ? WHERE player_id = ? AND over = 0'),
       trips: p('SELECT over, trip, at, meters, shape FROM trips WHERE player_id = ?'),
       dropOldTrips: p('DELETE FROM trips WHERE at < CASE over WHEN 0 THEN ? ELSE ? END'),
+      saveLoop: p('INSERT OR REPLACE INTO trip_loops (id, player_id, trip, data) VALUES (?, ?, ?, ?)'),
+      tripLoops: p('SELECT data FROM trip_loops WHERE player_id = ? AND trip = ? ORDER BY id'),
+      dropLoops: p('DELETE FROM trip_loops WHERE player_id = ? AND trip = ? AND id < ?'),
+      dropOldLoops: p(`DELETE FROM trip_loops
+                       WHERE NOT EXISTS (SELECT 1 FROM trips t WHERE t.player_id = trip_loops.player_id AND t.trip = trip_loops.trip)`),
       deleteAllSessions: p('DELETE FROM sessions WHERE player_id = ?'),
       owned: p('SELECT owned FROM ownership WHERE player_id = ?'),
       rank: p('SELECT COUNT(*) + 1 AS r FROM ownership WHERE owned > ?'),
@@ -1840,9 +1855,19 @@ export class Store {
     const rows = this.q.trips.all(playerId) as unknown as (SavedTrip & { over: number })[];
     return rows.map((r) => ({ ...r, over: r.over === 1 }));
   }
-  /** Forgets the trips that last drew before `drew`, and the ones that were over before `ended`. */
+  /** Forgets the trips that last drew before `drew`, and the ones that were over before `ended`, with their loops. */
   dropOldTrips(drew: number, ended: number) {
     this.q.dropOldTrips.run(Math.round(drew), Math.round(ended));
+    this.q.dropOldLoops.run();
+  }
+  /** Saves loops closed on a trip (saved before: see saveTrip), and forgets those before the one with id `from`. */
+  saveLoops(playerId: number, trip: number, loops: FillEvent[], from: number) {
+    for (const l of loops) this.q.saveLoop.run(l.id, playerId, trip, JSON.stringify(l));
+    this.q.dropLoops.run(playerId, trip, from);
+  }
+  /** The loops saved of a trip, in the order they were closed. */
+  savedLoops(playerId: number, trip: number): FillEvent[] {
+    return (this.q.tripLoops.all(playerId, trip) as { data: string }[]).map((r) => JSON.parse(r.data) as FillEvent);
   }
 
   /**

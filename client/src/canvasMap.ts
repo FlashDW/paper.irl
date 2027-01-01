@@ -196,11 +196,13 @@ interface LiveFill {
 
 /** Loops being shown whole, one part of the map after another (see showLoops). */
 interface Show extends ShowOptions {
-  /** Those whose turn hasn't come yet. */
+  /** Those whose turn hasn't come yet: first the ones you missed, in the order they were closed. */
   waiting: LiveFill[];
+  /** How many of them you missed, those shown already too. */
+  missed: number;
   /** It has ended, or something else has the map now. */
   over: boolean;
-  /** Where the map was before. */
+  /** Where the map was before, or is to be after. */
   back?: { center: [number, number]; zoom: number };
 }
 export interface ShowOptions {
@@ -222,6 +224,10 @@ const SHOW_SPREAD_MS = 2400;
 const SHOW_HOLD_MS = 1200;
 /** The longest it waits for the map to load what's in view. */
 const SHOW_LOAD_MS = 1500;
+/** The map goes this close at most to a loop you missed: closer than where it follows you, so a small one is big too. */
+const MISSED_ZOOM = 18.5;
+/** With more of those than this, the map goes from one to the next quicker, up to twice as quick. */
+const MISSED_UNHURRIED = 8;
 
 const pause = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
@@ -1224,9 +1230,10 @@ export class CanvasMap {
   }
 
   /**
-   * Loops you closed, just now or while the game was away (`missed`): the map zooms out until each is
-   * in view as a whole, floods it in, and goes back to where it was, or to you. One that is in view
-   * already just floods in. Until its turn, a loop shows as it was before it filled in. Moving the map
+   * Loops you closed. Just now: the map zooms out until it's in view as a whole, floods it in, and goes
+   * back to where it was, or to you; if it's in view already, it just floods in. While the game was away
+   * (`missed`): the map goes to each of them, one after another as they were closed, big or small, and
+   * floods it in there. Until its turn, a loop shows as it was before it filled in. Moving the map
    * yourself ends it, and so does anything else that takes the map somewhere. False if the map can't.
    */
   showLoops(loops: FillEvent[], missed: boolean, o: ShowOptions): boolean {
@@ -1234,7 +1241,7 @@ export class CanvasMap {
     const fills = loops
       .filter((ev) => ev.spans.length >= 3 && (this.liveFills.get(ev.id)?.waiting ?? true))
       .map((ev) => this.liveFills.get(ev.id) ?? this.newFill(ev, missed));
-    if (!this.show && fills.every(({ ev }) => ev.count < TINY || this.inView(loopBox(ev), o.room()))) {
+    if (!this.show && !missed && fills.every(({ ev }) => ev.count < TINY || this.inView(loopBox(ev), o.room()))) {
       const go = (f: LiveFill) => {
         o.onFill(f.ev, missed);
         this.flood(f);
@@ -1251,47 +1258,38 @@ export class CanvasMap {
       return true;
     }
     this.putOff(fills);
-    if (this.show) {
-      this.show.waiting.push(...fills);
-      return true;
-    }
-    this.show = { ...o, waiting: fills, over: false };
-    void this.runShow(this.show);
+    const show = this.show ?? { ...o, waiting: [], missed: 0, over: false };
+    show.waiting.push(...fills);
+    show.waiting.sort((a, b) => Number(b.missed) - Number(a.missed) || a.ev.id - b.ev.id);
+    show.missed += fills.filter((f) => f.missed).length;
+    if (!this.show) void this.runShow((this.show = show));
     return true;
   }
 
   private async runShow(show: Show) {
     const m = this.map;
     // (A flight to you lands first, and so does the map sliding back from under a panel.)
-    for (let i = 0; i < 40 && (this.flight || (m.isMoving() && !show.home())); i++) await pause(100);
+    for (let i = 0; i < (this.flight ? 80 : 40) && (this.flight || (m.isMoving() && !show.home())); i++) await pause(100);
     if (!show.over) await this.drawn(); // (your dot is about to close it)
     if (show.over) return;
-    show.back = this.view();
+    show.back ??= this.view();
     let moved = false;
-    const top = Math.min(this.homeZoom(), Math.max(show.back.zoom, BRUSH_MIN_ZOOM));
     while (show.waiting.length) {
       const pad = show.room();
-      const { w, h } = this.screen();
-      const room = { w: w - pad.left - pad.right, h: h - pad.top - pad.bottom };
-      const [scene, ...rest] = planScenes(show.waiting.map((f) => f.ev), room, 512 * 2 ** (top - this.level));
-      const now = new Set(scene?.loops);
-      const later = new Set(rest.flatMap((s) => s.loops));
-      const turn = show.waiting.filter((f) => now.has(f.ev));
-      const others = show.waiting.filter((f) => !now.has(f.ev) && !later.has(f.ev));
-      show.waiting = show.waiting.filter((f) => later.has(f.ev));
-      // (Tiny ones, or more than there's time for: they fill in where they are.)
-      for (const f of others) this.showFill(show, f);
+      const missed = show.waiting[0].missed;
+      const pace = missed ? Math.min(1, Math.max(0.5, MISSED_UNHURRIED / show.missed)) : 1;
+      const zoom = missed ? Math.min(this.level - 2.5, MISSED_ZOOM) : Math.min(this.homeZoom(), Math.max(show.back.zoom, BRUSH_MIN_ZOOM));
+      const scene = missed ? this.nextMissed(show) : this.nextScene(show, pad, zoom);
       if (!scene) break;
-      if (!this.inView(scene.box, pad)) {
+      const { turn, box } = scene;
+      if (missed || !this.inView(box, pad)) {
         moved = true;
-        const there = await this.showBox(scene.box, pad, top);
+        // (Should something have cut it short that wasn't you, like the phone still opening the game: on from there.)
+        for (let tries = 0; !show.over && !(await this.showBox(box, pad, zoom, tries < 3 ? pace : 0)) && tries < 3; tries++);
         if (show.over) return this.showRest(show, turn);
-        if (!there) {
-          this.leaveShow();
-          return this.showRest(show, turn);
-        }
       }
       await this.loaded(SHOW_LOAD_MS);
+      if (show.over) return this.showRest(show, turn);
       if (reducedMotion()) await pause(SHOW_NEXT_MS); // (it appears all at once: with a moment to see it without)
       let end = 0;
       const gap = Math.min(SHOW_NEXT_MS, SHOW_SPREAD_MS / turn.length);
@@ -1300,12 +1298,33 @@ export class CanvasMap {
         if (show.over) return this.showRest(show, turn.slice(i));
         end = Math.max(end, performance.now() + this.showFill(show, f));
       }
-      await pause(end + SHOW_HOLD_MS - performance.now());
+      await pause(end + SHOW_HOLD_MS * (show.waiting.length ? pace : 1) - performance.now());
       if (show.over) return;
     }
     show.over = true;
     this.show = null;
     if (moved) this.goBack(show);
+  }
+
+  /** The first of the loops you missed: each has a view of its own. */
+  private nextMissed(show: Show): { turn: LiveFill[]; box: CellBox } {
+    const f = show.waiting.shift()!;
+    return { turn: [f], box: loopBox(f.ev) };
+  }
+
+  /** The next view of loops closed just now, near ones together (null: none of them needs one). */
+  private nextScene(show: Show, pad: Pad, zoom: number): { turn: LiveFill[]; box: CellBox } | null {
+    const { w, h } = this.screen();
+    const room = { w: w - pad.left - pad.right, h: h - pad.top - pad.bottom };
+    const [scene, ...rest] = planScenes(show.waiting.map((f) => f.ev), room, 512 * 2 ** (zoom - this.level));
+    const now = new Set(scene?.loops);
+    const later = new Set(rest.flatMap((s) => s.loops));
+    const turn = show.waiting.filter((f) => now.has(f.ev));
+    const others = show.waiting.filter((f) => !now.has(f.ev) && !later.has(f.ev));
+    show.waiting = show.waiting.filter((f) => later.has(f.ev));
+    // (Tiny ones, or more than there's time for: they fill in where they are.)
+    for (const f of others) this.showFill(show, f);
+    return scene ? { turn, box: scene.box } : null;
   }
 
   /** A loop of the show floods in: how long that takes. */
@@ -1362,20 +1381,23 @@ export class CanvasMap {
     return a.x >= pad.left - 4 && a.y >= pad.top - 4 && b.x <= w - pad.right + 4 && b.y <= h - pad.bottom + 4;
   }
 
-  /** Moves the map to show a box of pixels. False if it was stopped on the way (a finger on the map). */
-  private async showBox(box: CellBox, padding: Pad, maxZoom: number) {
+  /**
+   * Moves the map to show a box of pixels (`pace`: in this much of the usual time; 0: at once). False if it
+   * was stopped on the way (a finger on the map).
+   */
+  private async showBox(box: CellBox, padding: Pad, maxZoom: number, pace = 1) {
     const m = this.map;
     const [w, n] = this.cellToLngLat(box.x0, box.y0);
     const [e, s] = this.cellToLngLat(box.x1 + 1, box.y1 + 1);
     const to = m.cameraForBounds([[w, s], [e, n]], { padding, maxZoom, bearing: 0 });
     if (!to) return false;
-    if (reducedMotion()) m.jumpTo(to);
+    if (reducedMotion() || !pace) m.jumpTo(to);
     else {
       // Out from where the map is, or over to it, if it's somewhere else.
       const { lng, lat } = m.getCenter();
       const near = lng > w - (e - w) && lng < e + (e - w) && lat > s - (n - s) && lat < n + (n - s);
-      if (near) m.easeTo({ ...to, duration: SHOW_ZOOM_MS, essential: true });
-      else m.flyTo({ ...to, duration: SHOW_FLY_MS, essential: true });
+      if (near) m.easeTo({ ...to, duration: SHOW_ZOOM_MS * pace, essential: true });
+      else m.flyTo({ ...to, duration: SHOW_FLY_MS * pace, essential: true });
       await new Promise((res) => m.once('moveend', res));
     }
     return Math.abs(m.getZoom() - (to.zoom ?? 0)) < 0.05;
@@ -1836,6 +1858,12 @@ export class CanvasMap {
     }
     this.leaveShow();
     this.fly([lng, lat], Math.max(zoom, Math.min(this.map.getZoom(), this.level - 1.5)), { speed: 1.6 });
+  }
+
+  /** To you, by itself as the game opens: if loops are being shown, that goes on, and the map comes to you after. */
+  bringHome(lng: number, lat: number) {
+    if (this.show) this.show.back = { center: [lng, lat], zoom: this.homeZoom() };
+    else this.flyTo(lng, lat);
   }
 
   private fly([lng, lat]: [number, number], target: number, how: { speed: number } | { duration: number }) {

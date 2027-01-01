@@ -276,6 +276,8 @@ interface KeptTrip {
   meters: number;
   /** The loops it closed, as the player's map was told (at most LOOPS_KEPT numbers in all: the last ones). */
   loops: FillEvent[];
+  /** The id of the last of them that is saved (0: none). */
+  saved: number;
 }
 const LOOPS_KEPT = 60_000;
 /** The shape of a trip that is over is kept for this long, for its picture; at most this many of them. */
@@ -365,8 +367,8 @@ export function createApp(opts: AppOptions) {
   /** Each player's last trip, once it is over (the latest last): see GET /api/drawing. */
   const finished = new Map<number, KeptTrip>();
   /**
-   * Saves the trips that drew something since the last time: their shape, but not the player's last
-   * point, nor the loops. (Once for all the fixes of an upload.)
+   * Saves the trips that drew something since the last time: their shape and the loops, but not the
+   * player's last point. (Once for all the fixes of an upload.)
    */
   const unsaved = new Set<number>();
   /** (If that fails, the game goes on: the trip is still in memory.) */
@@ -377,13 +379,21 @@ export function createApp(opts: AppOptions) {
       console.error(`[trip] not saved: ${(e as Error)?.stack ?? e}`);
     }
   };
+  const saveTrip = (playerId: number, over: boolean, t: KeptTrip) =>
+    orSaySo(() => {
+      store.saveTrip(playerId, over, { ...t, shape: t.shape.save() });
+      const more = t.loops.filter((l) => l.id > t.saved);
+      if (!more.length) return;
+      store.saveLoops(playerId, t.trip, more, t.loops[0].id);
+      t.saved = more[more.length - 1].id;
+    });
   let saveTimer: NodeJS.Immediate | null = null;
   const saveTrips = () => {
     if (saveTimer) clearImmediate(saveTimer);
     saveTimer = null;
     for (const id of unsaved) {
       const t = trips.get(id);
-      if (t && !t.shape.empty) orSaySo(() => store.saveTrip(id, false, { ...t, shape: t.shape.save() }));
+      if (t && !t.shape.empty) saveTrip(id, false, t);
     }
     unsaved.clear();
   };
@@ -400,7 +410,9 @@ export function createApp(opts: AppOptions) {
     const now = clock();
     for (const { over, trip, at, meters, shape: data } of store.savedTrips(playerId)) {
       const shape = now - at <= (over ? FINISHED_KEPT_MS : LATE_FIX_MAX_MS) && DrawingShape.saved(data);
-      if (shape) (over ? finished : trips).set(playerId, { trip, last: null, at, shape, meters, loops: [] });
+      if (!shape) continue;
+      const loops = store.savedLoops(playerId, trip);
+      (over ? finished : trips).set(playerId, { trip, last: null, at, shape, meters, loops, saved: loops[loops.length - 1]?.id ?? 0 });
     }
   };
   /** A player's trip by the app's id for it: the one they are drawing, or their last one. */
@@ -2348,9 +2360,9 @@ export function createApp(opts: AppOptions) {
     for (const job of fills) if (job.playerId === from.id) Object.assign(job, { playerId: into.id, team: into.team });
     const last = trips.get(from.id) ?? finished.get(from.id);
     if (last) {
-      const moved = { ...last, at: clock(), loops: last.loops.map((l) => ({ ...l, team: into.team })) };
+      const moved = { ...last, at: clock(), loops: last.loops.map((l) => ({ ...l, team: into.team })), saved: 0 };
       finished.set(into.id, moved); // (still there to share)
-      if (!moved.shape.empty) orSaySo(() => store.saveTrip(into.id, true, { ...moved, shape: moved.shape.save() }));
+      if (!moved.shape.empty) saveTrip(into.id, true, moved);
     }
     for (const kept of [trips, finished, phones, zones]) kept.delete(from.id);
     showPixels(pixels.map(({ x, y }) => ({ pixel: { x, y, team: into.team, t: Date.now() } })));
@@ -2446,8 +2458,8 @@ export function createApp(opts: AppOptions) {
         if (drawing && trip) {
           // (Back on for the trip that has just ended, with fixes from it that came late: the same drawing.)
           const before = finished.get(player.id);
-          const { shape, meters, loops } = before?.trip === trip ? before : { shape: new DrawingShape(), meters: 0, loops: [] };
-          trips.set(player.id, (mine = { trip, last: null, at: now, shape, meters, loops }));
+          const { shape, meters, loops, saved } = before?.trip === trip ? before : { shape: new DrawingShape(), meters: 0, loops: [], saved: 0 };
+          trips.set(player.id, (mine = { trip, last: null, at: now, shape, meters, loops, saved }));
         }
       }
       return { ok: true, drawing };

@@ -484,10 +484,11 @@ listed in `.env.example`.
   The player who closed it sees it whole (`CanvasMap.showLoops`): the map zooms out, or moves, until all
   of it is in the free part of the screen, floods it in and goes back to where it was; moving the map
   ends that. Theirs says what was drawn in there before (`server/before.ts`), to show until the flood
-  comes. The server keeps the loops of a trip in memory, as long as its shape, and the app asks for
-  those it hasn't shown when it's back from the background or a locked phone (`GET /api/loops?trip=…&after=…`),
-  and plays them one after another as they were closed, near ones in one view and at most four views
-  (`client/src/loops.ts`, `client/src/useLoops.ts`). Until its turn, a missed loop is taken back out of
+  comes. The server keeps the loops of a trip (`trip_loops`) as long as its shape, and the app asks for
+  those it hasn't shown when it's back from the background or a locked phone (`GET /api/loops?trip=…&after=…`).
+  The map then goes to each of them, one after another as they were closed, big or small, and floods it in
+  there (`client/src/useLoops.ts`). Loops closed while you look share a view if they are near each other, at
+  most four views, and tiny ones just fill in (`client/src/loops.ts`). Until its turn, a missed loop is taken back out of
   what the map shows, pixels and overview tiles alike. A phone that wakes up often connects anew just
   then, or has had to open the page again: a flood goes on through that, and what can't be shown yet is
   tried again until it can.
