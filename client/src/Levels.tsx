@@ -50,7 +50,9 @@ export function StreakCard({ streak, best, today }: { streak: Streak | null; bes
   const { days, done } = streakOn(streak, today);
   return (
     <div className={`streak-card${done ? ' on' : ''}`}>
-      <Flame lit={done} size={40} />
+      <span className="row-icon streak-icon">
+        <Flame lit={done} size={22} />
+      </span>
       <span className="level-title">
         <b>{days ? t('{n}-day streak', { n: days }) : t('No streak right now')}</b>
         <span className="small muted">
@@ -89,11 +91,11 @@ export function AchievementList({ counts }: { counts: Counts }) {
   const total = ACHIEVEMENTS.length;
   const got = ACHIEVEMENTS.filter((a) => hasEarned(a, counts)).length;
   return (
-    <div className="achievements">
+    <div className="section achievements">
       <h4>
         {t('Achievements')} <span className="muted">{t('{got} of {total}', { got, total })}</span>
       </h4>
-      <ul>
+      <ul className="group">
         {GOAL_KEYS.map((stat) => {
           const tiers = ACHIEVEMENTS.filter((a) => a.stat === stat);
           const won = tiers.filter((a) => hasEarned(a, counts));

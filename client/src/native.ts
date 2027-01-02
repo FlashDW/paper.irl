@@ -39,6 +39,14 @@ export function buzz(pattern: number[]) {
     .catch(() => {});
 }
 
+/** The small knock a button that matters gives: starting to draw, and stopping. (In the app only.) */
+export function tap() {
+  if (!isApp) return;
+  import('@capacitor/haptics')
+    .then(({ Haptics, ImpactStyle }) => Haptics.impact({ style: ImpactStyle.Medium }))
+    .catch(() => {});
+}
+
 /**
  * Keeps the screen on (phones stop sending your location once it goes dark) until the returned
  * function is called.

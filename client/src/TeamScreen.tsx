@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { TEAM_NAMES, type Team } from '../../shared/protocol';
 import { TeamShape } from './icons';
 import { t } from './lang';
+import { useStatusBar } from './statusBar';
 import { useColorBlind } from './teamColors';
 
 /** A team's colors, for what is styled with `--team` (its text on top of it: `--team-ink`; on white: `--team-text`). */
@@ -10,11 +11,14 @@ export const teamStyle = (team: Team) =>
     '--team': `var(--${team})`,
     '--team-ink': `var(--on-${team})`,
     '--team-text': `var(--${team}-text)`,
+    '--team-shade': `var(--shade-${team})`,
   }) as CSSProperties;
 
 /** Welcome: the screen fills with your team's color. Someone new meets their team on it, and the tour opens with it. */
 export function TeamScreen({ team, children }: { team: Team; children: ReactNode }) {
   const colorBlind = useColorBlind();
+  // (What is written on yellow, and on color-blind mode's light green, is dark.)
+  useStatusBar(team === 'yellow' || (team === 'green' && colorBlind) ? 'light' : 'dark');
   return (
     <div className="tour tour-welcome" style={teamStyle(team)} role="dialog" aria-modal="true" aria-labelledby="tour-title">
       <div className="tour-mosaic" aria-hidden>

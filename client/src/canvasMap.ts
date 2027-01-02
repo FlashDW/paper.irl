@@ -508,10 +508,23 @@ export class CanvasMap {
     return { w: this.container.clientWidth || 512, h: this.container.clientHeight || 512 };
   }
 
+  /** Whether the dark space around the globe is at the top of the screen, behind the phone's clock. */
+  spaceOnTop(): boolean {
+    if (!this.ready) return true;
+    if (this.map.getZoom() >= FLAT_ZOOM) return false;
+    // (A point off the globe comes back as the nearest one on it.)
+    const x = this.screen().w / 2;
+    const y = 24;
+    const back = this.map.project(this.map.unproject([x, y]));
+    return Math.hypot(back.x - x, back.y - y) > 2;
+  }
+
   /** The part of the screen the leaderboard panel and the bars leave free. */
   private panelPadding() {
+    // (A phone's top bar starts below its clock and camera. The panel's height: `.sheet` in styles.css.)
+    const bar = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 64;
     return window.innerWidth <= 720
-      ? { top: 80, bottom: Math.round(window.innerHeight * 0.56) + 16, left: 24, right: 24 }
+      ? { top: Math.round(bar) + 14, bottom: Math.round(Math.max(window.innerHeight * 0.56, 350)) + 22, left: 24, right: 24 }
       : { top: 90, bottom: 150, left: 60, right: 400 };
   }
 

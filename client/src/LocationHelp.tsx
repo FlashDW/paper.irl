@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { settingsNames, t } from './lang';
 import { isApp } from './native';
-import { Sheet } from './Panels';
 import { rich } from './rich';
+import { Sheet } from './Sheet';
 
 /** How to turn location back on, step by step (in the iPhone's settings). */
 function Steps() {

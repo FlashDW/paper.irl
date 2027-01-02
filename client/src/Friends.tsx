@@ -90,7 +90,7 @@ export function JoinFriend({
           onPick={(apart) => void run(async () => onJoined(await api.joinFriend(token, { friend: found.username, apart })))}
         />
         {error && <p className="error">{error}</p>}
-        <button className="link small-link friend-link" onClick={() => setFound(null)}>
+        <button className="chip friend-link" onClick={() => setFound(null)}>
           {t('Back')}
         </button>
       </div>
@@ -148,9 +148,11 @@ export function FriendsCard({
   };
 
   return (
-    <div className="friends-card">
+    <div className="group friends-card">
       <div className="friends-head">
-        <IconFriends />
+        <span className="row-icon friends-icon">
+          <IconFriends />
+        </span>
         <span className="level-title">
           <b>{t('Invite someone new')}</b>
           <span className="small muted">
@@ -173,7 +175,7 @@ export function FriendsCard({
         (joining !== null ? (
           <JoinFriend from={joining} team={me.team} token={token} onJoined={joined} />
         ) : (
-          <button className="link small-link friend-link" onClick={() => void pasteInvitation().then(setJoining)}>
+          <button className="chip friend-link" onClick={() => void pasteInvitation().then(setJoining)}>
             {t('Invited by a friend?')}
           </button>
         ))}

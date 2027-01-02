@@ -14,72 +14,45 @@ import { isUnsaved, noLogin, TEAMS, TEAM_NAMES } from '../../shared/protocol';
 import { api } from './api';
 import { ColorHelp } from './Display';
 import { FriendActions, FriendsButton, type MyFriends } from './FriendList';
-import { IconBack, IconClose, IconFriends, IconHelp, IconSettings, TeamDot } from './icons';
+import { IconFriends, IconHelp, IconMap, IconPencil, IconSettings, TeamDot, TeamShape } from './icons';
 import { countryName, t, type PlainKey } from './lang';
 import { AchievementList, LevelCard, levelLine, LevelTag, StreakCard, StreakStat } from './Levels';
 import { rich } from './rich';
+import { Sheet } from './Sheet';
 import { isBlocked, keepBlocked, setBlocked, useBlocked } from './blocked';
 import { viewOnly } from './native';
 import { useColorBlind } from './teamColors';
-import { distanceText, num } from './text';
+import { distanceText, num, shortNum } from './text';
 
-export function Sheet({
-  title,
-  subtitle,
-  onBack,
-  backTo,
-  onClose,
-  actions,
-  footer,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  /** Opened from your profile (or another panel): a button goes back there. */
-  onBack?: () => void;
-  /** What that button says (not given: back to your profile). */
-  backTo?: string;
-  onClose: () => void;
-  /** More buttons in the header, before Close. */
-  actions?: React.ReactNode;
-  /** Stays in sight below what scrolls. */
-  footer?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
+/** Most pixels first. */
+const byScore = (teams: Record<Team, number>) => [...TEAMS].sort((a, b) => teams[b] - teams[a]);
+
+/** The same at the top of the map, in the button that opens the leaderboard: who is ahead, at a glance. */
+export function Standings({ teams, mine }: { teams: Record<Team, number>; mine?: Team }) {
+  const order = byScore(teams);
   return (
-    <aside className="sheet" role="dialog" aria-label={title}>
-      <header className="sheet-head">
-        {onBack && (
-          <button className="icon-btn ghost sheet-back" onClick={onBack} aria-label={backTo ?? t('Back to your profile')}>
-            <IconBack />
-          </button>
-        )}
-        <div className="sheet-title">
-          <h2>{title}</h2>
-          {subtitle && <p className="sheet-sub">{subtitle}</p>}
-        </div>
-        <div className="sheet-actions">
-          {actions}
-          <button className="icon-btn ghost" onClick={onClose} aria-label={t('Close')}>
-            <IconClose />
-          </button>
-        </div>
-      </header>
-      <div className="sheet-body">{children}</div>
-      {footer}
-    </aside>
+    <span className="standings">
+      <span className="team-score-bar">
+        {order.map((team) => (
+          <span key={team} className={team} style={{ flexGrow: Math.max(teams[team], 0.001) }} />
+        ))}
+      </span>
+      <span className="standings-counts">
+        {order.map((team) => (
+          <span key={team} className={team === mine ? 'mine' : ''}>
+            <TeamDot team={team} />
+            {shortNum(teams[team])}
+          </span>
+        ))}
+      </span>
+    </span>
   );
 }
 
 /** The four teams' pixels: a bar split between them, and each team's count (leader first). */
 export function TeamScore({ teams }: { teams: Record<Team, number> }) {
   const total = TEAMS.reduce((n, team) => n + teams[team], 0);
-  const order = [...TEAMS].sort((a, b) => teams[b] - teams[a]);
+  const order = byScore(teams);
   return (
     <div className="team-score">
       <div className="team-score-bar" aria-hidden>
@@ -235,7 +208,20 @@ export function LeaderboardPanel({
     </div>
   );
   return (
-    <Sheet title={t('Leaderboard')} subtitle={t('Who holds the most pixels')} onClose={onClose} footer={mine}>
+    <Sheet
+      title={t('Leaderboard')}
+      onClose={onClose}
+      actions={
+        <select className="pill-select" aria-label={t('Time frame')} value={period} onChange={(e) => onPeriod(e.target.value as Period)}>
+          {PERIOD_TABS.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {t(label)}
+            </option>
+          ))}
+        </select>
+      }
+      footer={mine}
+    >
       <div className="tabs scopes" role="tablist" aria-label={t('Area')}>
         {(me && !viewOnly ? [...SCOPE_TABS, FRIENDS_TAB] : SCOPE_TABS).map(({ id, label }) => (
           <button key={id} role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => onScope(id)}>
@@ -244,42 +230,27 @@ export function LeaderboardPanel({
           </button>
         ))}
       </div>
-      <div className="periods" role="radiogroup" aria-label={t('Time frame')}>
-        {PERIOD_TABS.map(({ id, label }) => (
-          <button key={id} role="radio" aria-checked={period === id} className={period === id ? 'active' : ''} onClick={() => onPeriod(id)}>
-            {t(label)}
-          </button>
-        ))}
-      </div>
       {area && (picked || !viewOnly) && (
         <div className="area-name">
-          <AreaLine scope={area} board={board} state={state} />
-          {(board?.area?.id || picked) && (
-            <span className="area-actions">
-              {board?.area?.id && (
-                <button className="link small-link" onClick={onShowOnMap}>
-                  {t('Show on map')}
-                </button>
-              )}
-              {picked && !viewOnly && (
-                <button className="link small-link" onClick={onBackToMine}>
-                  {t('Back to your {word}', { word: t(AREA_WORD[area]) })}
-                </button>
-              )}
-            </span>
+          <span className="area-where">
+            <AreaLine scope={area} board={board} state={state} />
+          </span>
+          {board?.area?.id && (
+            <button className="chip" onClick={onShowOnMap}>
+              <IconMap />
+              {t('Show on map')}
+            </button>
+          )}
+          {picked && !viewOnly && (
+            <button className="chip" onClick={onBackToMine}>
+              {t('Back to your {word}', { word: t(AREA_WORD[area]) })}
+            </button>
           )}
         </div>
       )}
       {board && scope !== 'friends' && <TeamScore teams={board.teams} />}
       {viewOnly && <ColorHelp />}
-      {(board || state === 'loading' || !viewOnly) && !alone && (
-        <p className="muted small">
-          {period === 'all'
-            ? t('Pixels each player holds right now: ones they drew that no other team has drawn over since.')
-            : t('Pixels each player still holds that they drew {when}.', { when })}
-        </p>
-      )}
-      <ol className={`board${state === 'loading' && board ? ' stale' : ''}`}>
+      <ol className={`group board${state === 'loading' && board ? ' stale' : ''}`}>
         {!board && state === 'loading' && <li className="empty muted">{t('Loading…')}</li>}
         {alone && <li className="empty muted">{t('Here you see who’s ahead: you or your friends. Add one to start.')}</li>}
         {board && !alone && rows.length === 0 && (
@@ -288,7 +259,7 @@ export function LeaderboardPanel({
         {rows.map((r, i) => (
           <li key={r.username} className={r.username === me?.username ? 'me' : ''}>
             <button onClick={() => onOpenPlayer(r.username)}>
-              <span className="rank">{r.value ? ranks[i] : '—'}</span>
+              <span className={`rank${r.value && ranks[i] <= 3 ? ` top-${ranks[i]}` : ''}`}>{r.value ? ranks[i] : '—'}</span>
               <span className="name">
                 <TeamDot team={r.team} />
                 {r.username !== me?.username && isBlocked(blocked, r) ? (
@@ -305,25 +276,31 @@ export function LeaderboardPanel({
           </li>
         ))}
       </ol>
-      {players && <p className="muted small center">{players}</p>}
       {scope === 'friends' && board && (
-        <button className="resume-btn board-friends" onClick={onFriends}>
+        <button className="chip board-friends" onClick={onFriends}>
           <IconFriends />
           {requests ? t('{n} {n|friend request|friend requests}', { n: requests }) : t('Add friends')}
         </button>
       )}
-      {area && (
-        <p className="muted small map-hint">
-          {mapNote ??
-            `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[area]) })} ${t('Each is colored by the team with the most pixels there.')}`}
-          {viewOnly && ` ${t('The app also has leaderboards for cities and neighborhoods.')}`}
-        </p>
-      )}
-      {area && mapStatus && (
-        <p className="muted small map-status" role="status">
-          {mapStatus}
-        </p>
-      )}
+      {/* What is counted, and how the map goes with it: below the players, who it's about. */}
+      <div className="board-notes">
+        {(board || state === 'loading' || !viewOnly) && !alone && (
+          <p>
+            {players && `${players}. `}
+            {period === 'all'
+              ? t('Pixels each player holds right now: ones they drew that no other team has drawn over since.')
+              : t('Pixels each player still holds that they drew {when}.', { when })}
+          </p>
+        )}
+        {area && (
+          <p>
+            {mapNote ??
+              `${t('Tap any {word} on the map to see its leaderboard.', { word: t(AREA_WORD[area]) })} ${t('Each is colored by the team with the most pixels there.')}`}
+            {viewOnly && ` ${t('The app also has leaderboards for cities and neighborhoods.')}`}
+          </p>
+        )}
+        {area && mapStatus && <p role="status">{mapStatus}</p>}
+      </div>
     </Sheet>
   );
 }
@@ -337,7 +314,8 @@ function Username({ username, locked, onRename }: { username: string; locked: bo
   if (locked) return <p className="small muted own-name">{t('The game’s owner gave you this username, so you can’t change it.')}</p>;
   if (draft === null) {
     return (
-      <button className="link small-link own-name" onClick={() => setDraft(username)}>
+      <button className="chip own-name" onClick={() => setDraft(username)}>
+        <IconPencil />
         {t('Change username')}
       </button>
     );
@@ -522,20 +500,20 @@ function PlayerActions({
           onCancel={() => setReporting(false)}
         />
       ) : (
-        <div className="pw-actions">
+        <div className="group">
           {token && !sent && (
-            <button className="link small-link" onClick={() => setReporting(true)}>
+            <button className="row-btn" onClick={() => setReporting(true)}>
               {t('Report…')}
             </button>
           )}
-          <button className="link small-link" onClick={() => onBlock(!blocked)}>
+          <button className={`row-btn${blocked ? '' : ' danger'}`} onClick={() => onBlock(!blocked)}>
             {blocked ? t('Unblock') : t('Block')}
           </button>
         </div>
       )}
       {!token && <p className="small muted">{t('Log in to report a player.')}</p>}
       {!reporting && (
-        <p className="small muted">
+        <p className="group-note">
           {blocked
             ? t('You blocked this player: their name is hidden from you on this device.')
             : t('Blocking hides their name from you on this device, and they can’t send you friend requests. They are not told.')}
@@ -898,16 +876,17 @@ export function ProfilePanel({
   return (
     <Sheet
       title={isMe ? t('Your profile') : t('Player')}
+      tall={isMe}
       onClose={onClose}
       actions={
         isMe &&
         token && (
           <>
-            <button className="icon-btn ghost head-btn" onClick={onSettings} aria-label={t('Settings')} title={t('Settings')}>
+            <button className="round-btn head-btn" onClick={onSettings} aria-label={t('Settings')} title={t('Settings')}>
               <IconSettings />
               {!unsaved && me?.account && noLogin(me.account) && <span className="nudge-dot" title={t('Set a password to play on your other devices')} />}
             </button>
-            <button className="icon-btn ghost head-btn" onClick={onTutorial} aria-label={t('How to play')} title={t('How to play')}>
+            <button className="round-btn head-btn" onClick={onTutorial} aria-label={t('How to play')} title={t('How to play')}>
               <IconHelp />
             </button>
           </>
@@ -917,23 +896,23 @@ export function ProfilePanel({
       {err && <p className="muted">{err}</p>}
       {s && (
         <div className="profile">
-          <div className={`avatar ${s.team}`} aria-hidden>
-            {blocked ? '?' : s.username.slice(0, 1).toUpperCase()}
+          <div className="who-card">
+            <div className={`avatar ${s.team}`} aria-hidden>
+              {blocked ? '?' : s.username.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="who-is">
+              <h3>{blocked ? t('Blocked player') : s.username}</h3>
+              <p>
+                <span className={`team-badge ${s.team}`}>
+                  {shapes && <TeamShape team={s.team} />}
+                  {t('Team {team}', { team: t(TEAM_NAMES[s.team]) })}
+                </span>
+                {!(isMe && me?.progress) && typeof s.level === 'number' && <span className="level-line">{levelLine(s.level)}</span>}
+              </p>
+            </div>
           </div>
-          <h3>{blocked ? t('Blocked player') : s.username}</h3>
           {isMe && token && me?.account && <Username username={me.username} locked={!!me.account.nameLocked} onRename={onRename} />}
-          <span className={`team-badge ${s.team}`}>
-            {shapes && <TeamDot team={s.team} />}
-            {t('Team {team}', { team: t(TEAM_NAMES[s.team]) })}
-          </span>
           {isMe && token && unsaved && <KeepAccount onKeep={onKeep} />}
-          {isMe && me?.progress ? (
-            <LevelCard counts={me.progress} />
-          ) : (
-            typeof s.level === 'number' && <p className="level-line">{levelLine(s.level)}</p>
-          )}
-          {isMe && me?.progress && me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
-          {isMe && token && <FriendsButton friends={friends} onOpen={onFriends} />}
           {!isMe && !viewOnly && token && !blocked && <FriendActions key={`friend:${s.key}`} player={s} friends={friends} say={say} />}
           <div className="stats">
             <div className="stat">
@@ -952,6 +931,14 @@ export function ProfilePanel({
             )}
             {!isMe && s.streakDays !== undefined && <StreakStat days={s.streakDays} />}
           </div>
+          {isMe && me?.progress && (
+            <div className="group">
+              <LevelCard counts={me.progress} />
+              {me.streak !== undefined && <StreakCard streak={me.streak} best={me.progress.streak} today={today} />}
+              {token && <FriendsButton friends={friends} onOpen={onFriends} />}
+            </div>
+          )}
+          {isMe && token && !me?.progress && <FriendsButton friends={friends} onOpen={onFriends} />}
           {isMe && me?.progress && <AchievementList counts={me.progress} />}
           {!isMe && !viewOnly && (
             <PlayerActions

@@ -4,10 +4,12 @@ import { isUnsaved, noLogin } from '../../shared/protocol';
 import type { Alerts, NoticeKind } from './alerts';
 import { api, type SignInProof } from './api';
 import { DisplaySettings } from './Display';
+import { IconChevron } from './icons';
 import { pageLink, t, type PlainKey } from './lang';
 import { SERVER } from './native';
-import { KeepAccount, Sheet } from './Panels';
+import { KeepAccount } from './Panels';
 import { rich } from './rich';
+import { Sheet } from './Sheet';
 import { SignInButton } from './SignInButtons';
 import { Switch } from './Switch';
 
@@ -16,7 +18,7 @@ function LogOut({ username, unsaved, onSignOut, onKeep }: { username: string; un
   const [asked, setAsked] = useState(false);
   if (!asked || !unsaved) {
     return (
-      <button className="link danger" onClick={() => (unsaved ? setAsked(true) : onSignOut())}>
+      <button className="row-btn danger" onClick={() => (unsaved ? setAsked(true) : onSignOut())}>
         {t('Log out on this device')}
       </button>
     );
@@ -30,7 +32,7 @@ function LogOut({ username, unsaved, onSignOut, onKeep }: { username: string; un
         <button className="secondary" onClick={onKeep}>
           {t('Sign in')}
         </button>
-        <button className="link danger" onClick={onSignOut}>
+        <button className="chip danger" onClick={onSignOut}>
           {t('Log out anyway')}
         </button>
         <button className="link" onClick={() => setAsked(false)}>
@@ -59,7 +61,7 @@ function DeleteAccount({
   const [busy, setBusy] = useState(false);
   if (!open) {
     return (
-      <button className="link danger small-link" onClick={() => setOpen(true)}>
+      <button className="row-btn danger" onClick={() => setOpen(true)}>
         {t('Delete account…')}
       </button>
     );
@@ -247,7 +249,7 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
   // (The test comes from the server, like these. The phone makes the other one itself.)
   const testable = canTest && alerts.kinds.some((k) => k !== 'stopped' && alerts.state(k) === 'on');
   return (
-    <div className="logins">
+    <section className="section">
       <h4>{t('Notifications')}</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
@@ -258,30 +260,32 @@ function NotificationSettings({ token, alerts, canTest }: { token: string; alert
           })}
         </p>
       )}
-      {alerts.kinds.map((kind) => {
-        const { when, what } = NOTICE_TEXT[kind];
-        return (
-          <div key={kind} className="login-row switch-row">
-            <span className="switch-text">
-              <span id={`notice-${kind}`} className="login-name">{t(when)}</span>
-              <span id={`notice-${kind}-what`} className="small muted">{t(what)}</span>
-            </span>
-            <Switch
-              on={flipping?.kind === kind ? flipping.on : alerts.state(kind) === 'on'}
-              busy={flipping?.kind === kind}
-              onFlip={(on) => void flip(kind, on)}
-              labelledBy={`notice-${kind}`}
-              describedBy={`notice-${kind}-what`}
-            />
-          </div>
-        );
-      })}
-      {testable && (
-        <button className="link small-link notice-test" disabled={testing} onClick={() => void test()}>
-          {t('Send a test notification')}
-        </button>
-      )}
-    </div>
+      <div className="group">
+        {alerts.kinds.map((kind) => {
+          const { when, what } = NOTICE_TEXT[kind];
+          return (
+            <div key={kind} className="login-row switch-row">
+              <span className="switch-text">
+                <span id={`notice-${kind}`} className="login-name">{t(when)}</span>
+                <span id={`notice-${kind}-what`} className="small muted">{t(what)}</span>
+              </span>
+              <Switch
+                on={flipping?.kind === kind ? flipping.on : alerts.state(kind) === 'on'}
+                busy={flipping?.kind === kind}
+                onFlip={(on) => void flip(kind, on)}
+                labelledBy={`notice-${kind}`}
+                describedBy={`notice-${kind}-what`}
+              />
+            </div>
+          );
+        })}
+        {testable && (
+          <button className="row-btn" disabled={testing} onClick={() => void test()}>
+            {t('Send a test notification')}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -327,130 +331,132 @@ function LoginMethods({
   const emailShown = !!(signIn?.email || account.email || account.pendingEmail);
   const noWayIn = noLogin(account);
   return (
-    <div className="logins">
+    <section className="section">
       <h4>{t('Logging in')}</h4>
       {note && <p className="small ok-note" role="status">{note}</p>}
       {error && <p className="small error" role="alert">{error}</p>}
 
-      {emailShown && (
-        <div className="login-row">
-          <div className="login-head">
-            <span className="login-name">{t('Email')}</span>
-            {!editingEmail && (
-              <span className="login-actions">
-                {signIn?.email && (
-                  <button className="link small-link" disabled={busy} onClick={() => { setDraft(account.pendingEmail ?? ''); setEditingEmail(true); setNote(''); setError(''); }}>
-                    {account.email || account.pendingEmail ? t('Change') : t('Add')}
-                  </button>
-                )}
-                {account.email && (
-                  <button className="link small-link" disabled={busy} onClick={() => act(() => api.setEmail(token, null), t('Your email is removed.'))}>
-                    {t('Remove')}
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
-          <span className="small muted login-what">
-            {account.email ?? t('None yet. Add one to reset your password if you forget it, and to get news about the game.')}
-          </span>
-          {account.pendingEmail && !editingEmail && (
-            <p className="small notice login-pending">
-              {rich('Waiting for you to confirm <b>{email}</b>: open the link we sent there.', { email: account.pendingEmail })}{' '}
-              <button className="link inline" disabled={busy} onClick={() => sendLink(account.pendingEmail!)}>{t('Send again')}</button>
-              {' · '}
-              <button className="link inline" disabled={busy} onClick={() => act(() => api.cancelEmail(token), t('Cancelled.'))}>{t('Cancel')}</button>
-            </p>
-          )}
-          {editingEmail && (
-            <form
-              className="pw-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendLink(draft.trim());
-              }}
-            >
-              <input
-                type="email"
-                autoFocus
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={t('you@example.com')}
-                maxLength={254}
-                autoComplete="email"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
-              <div className="pw-actions">
-                <button className="secondary" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.trim())}>
-                  {busy ? t('Sending…') : t('Send confirmation link')}
-                </button>
-                <button type="button" className="link" onClick={() => setEditingEmail(false)}>
-                  {t('Cancel')}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-
-      {providers.map((p) => {
-        const on = account.logins.includes(p);
-        const id = signIn?.[p];
-        return (
-          <div className="login-row" key={p}>
+      <div className="group">
+        {emailShown && (
+          <div className="login-row">
             <div className="login-head">
-              <span className="login-name">{PROVIDER_NAMES[p]}</span>
-              {on && (
+              <span className="login-name">{t('Email')}</span>
+              {!editingEmail && (
                 <span className="login-actions">
-                  <button
-                    className="link small-link"
-                    disabled={busy}
-                    onClick={() => act(() => api.unlinkLogin(token, p), t('{name} is disconnected.', { name: PROVIDER_NAMES[p] }))}
-                  >
-                    {t('Disconnect')}
-                  </button>
+                  {signIn?.email && (
+                    <button className="chip" disabled={busy} onClick={() => { setDraft(account.pendingEmail ?? ''); setEditingEmail(true); setNote(''); setError(''); }}>
+                      {account.email || account.pendingEmail ? t('Change') : t('Add')}
+                    </button>
+                  )}
+                  {account.email && (
+                    <button className="chip" disabled={busy} onClick={() => act(() => api.setEmail(token, null), t('Your email is removed.'))}>
+                      {t('Remove')}
+                    </button>
+                  )}
                 </span>
               )}
             </div>
-            <span className="small muted login-what">{on ? t('Connected') : t('Not connected. Connect it to log in with {name} too.', { name: PROVIDER_NAMES[p] })}</span>
-            {!on && id && (
-              <div className={`login-connect${busy ? ' busy' : ''}`}>
-                <SignInButton provider={p} clientId={id} onProof={(proof) => connect(p, proof)} onError={setError} />
-              </div>
+            <span className="small muted login-what">
+              {account.email ?? t('None yet. Add one to reset your password if you forget it, and to get news about the game.')}
+            </span>
+            {account.pendingEmail && !editingEmail && (
+              <p className="small notice login-pending">
+                {rich('Waiting for you to confirm <b>{email}</b>: open the link we sent there.', { email: account.pendingEmail })}{' '}
+                <button className="link inline" disabled={busy} onClick={() => sendLink(account.pendingEmail!)}>{t('Send again')}</button>
+                {' · '}
+                <button className="link inline" disabled={busy} onClick={() => act(() => api.cancelEmail(token), t('Cancelled.'))}>{t('Cancel')}</button>
+              </p>
+            )}
+            {editingEmail && (
+              <form
+                className="pw-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendLink(draft.trim());
+                }}
+              >
+                <input
+                  type="email"
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={t('you@example.com')}
+                  maxLength={254}
+                  autoComplete="email"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                />
+                <div className="pw-actions">
+                  <button className="secondary" disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.trim())}>
+                    {busy ? t('Sending…') : t('Send confirmation link')}
+                  </button>
+                  <button type="button" className="link" onClick={() => setEditingEmail(false)}>
+                    {t('Cancel')}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
-        );
-      })}
+        )}
 
-      <div className="login-row">
-        <div className="login-head">
-          <span className="login-name">{t('Password')}</span>
-          {!noWayIn && !showPw && (
-            <span className="login-actions">
-              <button className="link small-link" onClick={() => { setShowPw(true); setNote(''); setError(''); }}>
-                {account.hasPassword ? t('Change') : t('Set one')}
-              </button>
-            </span>
+        {providers.map((p) => {
+          const on = account.logins.includes(p);
+          const id = signIn?.[p];
+          return (
+            <div className="login-row" key={p}>
+              <div className="login-head">
+                <span className="login-name">{PROVIDER_NAMES[p]}</span>
+                {on && (
+                  <span className="login-actions">
+                    <button
+                      className="chip"
+                      disabled={busy}
+                      onClick={() => act(() => api.unlinkLogin(token, p), t('{name} is disconnected.', { name: PROVIDER_NAMES[p] }))}
+                    >
+                      {t('Disconnect')}
+                    </button>
+                  </span>
+                )}
+              </div>
+              <span className="small muted login-what">{on ? t('Connected') : t('Not connected. Connect it to log in with {name} too.', { name: PROVIDER_NAMES[p] })}</span>
+              {!on && id && (
+                <div className={`login-connect${busy ? ' busy' : ''}`}>
+                  <SignInButton provider={p} clientId={id} onProof={(proof) => connect(p, proof)} onError={setError} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="login-row">
+          <div className="login-head">
+            <span className="login-name">{t('Password')}</span>
+            {!noWayIn && !showPw && (
+              <span className="login-actions">
+                <button className="chip" onClick={() => { setShowPw(true); setNote(''); setError(''); }}>
+                  {account.hasPassword ? t('Change') : t('Set one')}
+                </button>
+              </span>
+            )}
+          </div>
+          {!noWayIn && !showPw && <span className="small muted login-what">{account.hasPassword ? t('Set') : t('None')}</span>}
+          {(noWayIn || showPw) && (
+            <PasswordForm
+              token={token}
+              hasPassword={account.hasPassword}
+              nudge={noWayIn}
+              onCancel={noWayIn ? undefined : () => setShowPw(false)}
+              onDone={(n) => {
+                setShowPw(false);
+                setNote(n);
+                setError('');
+                onAccount({ ...account, hasPassword: true });
+              }}
+            />
           )}
         </div>
-        {!noWayIn && !showPw && <span className="small muted login-what">{account.hasPassword ? t('Set') : t('None')}</span>}
-        {(noWayIn || showPw) && (
-          <PasswordForm
-            token={token}
-            hasPassword={account.hasPassword}
-            nudge={noWayIn}
-            onCancel={noWayIn ? undefined : () => setShowPw(false)}
-            onDone={(n) => {
-              setShowPw(false);
-              setNote(n);
-              setError('');
-              onAccount({ ...account, hasPassword: true });
-            }}
-          />
-        )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -487,28 +493,35 @@ export function SettingsPanel({
   const { account } = me;
   const unsaved = !!account && isUnsaved(account);
   return (
-    <Sheet title={t('Settings')} onBack={onBack} onClose={onClose}>
+    <Sheet title={t('Settings')} tall onBack={onBack} onClose={onClose}>
       <div className="settings">
         {alerts.kinds.length > 0 && <NotificationSettings token={token} alerts={alerts} canTest={!!(me.isAdmin || me.canSetLocation)} />}
         <DisplaySettings />
         {unsaved && <KeepAccount onKeep={onKeep} />}
         {account && !unsaved && <LoginMethods token={token} account={account} signIn={config?.signIn ?? null} onAccount={onAccount} />}
-        <LogOut username={me.username} unsaved={unsaved} onSignOut={onSignOut} onKeep={onKeep} />
-        {account && <DeleteAccount token={token} username={me.username} hasPassword={account.hasPassword} onDeleted={onDeleted} />}
-        <p className="small muted privacy-note">
-          {t('Nobody can see which pixels are yours: the map only shows each pixel’s team. Leaderboards list how many you hold.')}{' '}
-          <a className="link inline" href={SERVER + pageLink('/privacy')} target="_blank" rel="noopener">
-            {t('Privacy policy')}
-          </a>
-          {' · '}
-          <a className="link inline" href={SERVER + pageLink('/terms')} target="_blank" rel="noopener">
-            {t('Terms of use')}
-          </a>
-          {' · '}
-          <a className="link inline" href={SERVER + pageLink('/support')} target="_blank" rel="noopener">
-            {t('Help')}
-          </a>
-        </p>
+        <section className="section">
+          <div className="group">
+            {(
+              [
+                ['/privacy', t('Privacy policy')],
+                ['/terms', t('Terms of use')],
+                ['/support', t('Help')],
+              ] as const
+            ).map(([page, name]) => (
+              <a key={page} className="row-btn" href={SERVER + pageLink(page)} target="_blank" rel="noopener">
+                {name}
+                <IconChevron />
+              </a>
+            ))}
+          </div>
+          <p className="group-note">{t('Nobody can see which pixels are yours: the map only shows each pixel’s team. Leaderboards list how many you hold.')}</p>
+        </section>
+        <section className="section">
+          <div className="group">
+            <LogOut username={me.username} unsaved={unsaved} onSignOut={onSignOut} onKeep={onKeep} />
+            {account && <DeleteAccount token={token} username={me.username} hasPassword={account.hasPassword} onDeleted={onDeleted} />}
+          </div>
+        </section>
       </div>
     </Sheet>
   );

@@ -56,7 +56,7 @@ import { confirmEmailOnce, ResetPassword, takeEmailLink } from './EmailLinks';
 import { MeetTeam, StartCard } from './Start';
 import { InvitedModal, inviterIs, inviterOf, onTeamText } from './TeamChoice';
 import { Tutorial, type SavedView } from './Tutorial';
-import { LeaderboardPanel, ProfilePanel, TeamScore, type BoardState } from './Panels';
+import { LeaderboardPanel, ProfilePanel, Standings, TeamScore, type BoardState } from './Panels';
 import { lossPlace, lossPlan } from './lossReplay';
 import { freeRoom, useLoops } from './useLoops';
 import { SettingsPanel } from './Settings';
@@ -84,15 +84,18 @@ import {
   type Walk,
 } from './trip';
 import { canDrawInBackground, handOver, showOnLockScreen, startRecording, stopRecording, takeRecorded } from './backgroundTrip';
-import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, viewOnly } from './native';
+import { APP_VERSION, appReady, askForRating, buzz, canAskForRating, canReadSettings, canShare, isApp, keepScreenOn, SERVER, share, tap, viewOnly } from './native';
 import { GetApp, GetAppButton } from './GetApp';
 import { useGone } from './gone';
 import { ratingAsked, ratingDue } from './rating';
 import { cancelReminder, canRemind, remind } from './reminder';
+import { leaveSheet } from './Sheet';
+import { useStatusBar } from './statusBar';
 import { lang, locale, pageLink, t, useLang } from './lang';
 import { rich } from './rich';
 import { startupMark, startupTry } from './startupLog';
 import { useColorBlind } from './teamColors';
+import { teamStyle } from './TeamScreen';
 import { distanceText, hourText, howFar, loopsText, num, pixelsText, placeText } from './text';
 import { canSignInInApp, forThisDevice } from './appSignIn';
 
@@ -310,6 +313,9 @@ export function App() {
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [zoom, setZoom] = useState(2);
+  /** Zoomed out to the globe, with the dark space around it behind the phone's clock. */
+  const [space, setSpace] = useState(true);
+  useStatusBar(space ? 'dark' : 'map');
   /** The cell you are in, as the server last confirmed it (null: not known, or refused: see hereError). */
   const [here, setHere] = useState<Cell | null>(null);
   const [hereError, setHereError] = useState('');
@@ -763,14 +769,20 @@ export function App() {
   useEffect(() => {
     if (!config || !mapEl.current) return;
     const m = new CanvasMap(mapEl.current, creditEl.current, config, {
-      onZoom: setZoom,
+      onZoom: (z) => {
+        setZoom(z);
+        setSpace(m.spaceOnTop());
+      },
       onVisibleChunks: (keys) => {
         subs.current = keys;
         socket.current?.emit('subscribe', { keys });
       },
       onCellClick: (cell, z) => handleCellClick(cell, z),
       onAreaClick: (id) => handleAreaClick(id),
-      onMoveEnd: () => setMapMoves((n) => n + 1),
+      onMoveEnd: () => {
+        setMapMoves((n) => n + 1);
+        setSpace(m.spaceOnTop());
+      },
       onUserMove: () => setFollow(false),
       onLoading: setPixelsLoading,
     });
@@ -1411,6 +1423,7 @@ export function App() {
   /** Starts drawing: a new trip, or (`resume`) carrying on one a reload cut off (`auto`: not from a tap). */
   const startDrawing = (resume?: SavedTrip, auto = false) => {
     if (!auto) askForCompass(); // iPhones ask first, and only from a tap
+    if (!auto) tap();
     if (!token) return;
     const s = socket.current;
     if (!s?.connected) return say(t('Reconnecting… try again in a moment.'), 'error');
@@ -1945,7 +1958,7 @@ export function App() {
   }
 
   return (
-    <div className={`app${drawing ? ' is-drawing' : ''}${tour && !tourChrome ? ' touring' : ''}`}>
+    <div className={`app${drawing ? ' is-drawing' : ''}${tour && !tourChrome ? ' touring' : ''}`} style={me ? teamStyle(me.team) : undefined}>
       <div ref={mapEl} className="map" />
       {noMap && (
         <p className="no-map">
@@ -1958,14 +1971,17 @@ export function App() {
       />
 
       <header className="topbar">
-        <div className="brand">
-          <Logo />
-          <span>Paper.irl</span>
-        </div>
-        <div className="top-actions">
-          <button className="pill-btn board-btn" onClick={() => setPanel(boardOpen ? null : { kind: 'leaderboard' })} aria-label={t('Leaderboard')}>
+        {/* Someone who plays has the teams' scores there; the game's name is for who is new, and the website. */}
+        {!token && (
+          <div className="brand">
+            <Logo />
+            <span>Paper.irl</span>
+          </div>
+        )}
+        <div className={`top-actions${token ? ' playing' : ''}`}>
+          <button className={`pill-btn board-btn${token ? ' has-standings' : ''}`} onClick={() => (boardOpen ? leaveSheet(() => setPanel(null)) : setPanel({ kind: 'leaderboard' }))} aria-label={t('Leaderboard')}>
             <IconBoard />
-            <span className="hide-md">{t('Leaderboard')}</span>
+            {token ? world && <Standings teams={world.teams} mine={me?.team} /> : <span className="hide-md">{t('Leaderboard')}</span>}
           </button>
           {viewOnly && <LanguageLink className={panel ? ' wide-only' : ''} />}
           {viewOnly && (
@@ -1975,7 +1991,9 @@ export function App() {
           {me && (
             <button
               className="pill-btn me-chip"
-              onClick={() => setPanel(panel?.kind === 'profile' && panel.username === me.username ? null : { kind: 'profile', username: me.username })}
+              onClick={() =>
+                panel?.kind === 'profile' && panel.username === me.username ? leaveSheet(() => setPanel(null)) : setPanel({ kind: 'profile', username: me.username })
+              }
               aria-label={friends.asking ? t('Your profile: {n} {n|friend request|friend requests}', { n: friends.asking }) : t('Your profile')}
             >
               <span className="me-avatar-wrap">
@@ -2028,35 +2046,37 @@ export function App() {
         <div className="bottom-row">
           <div ref={creditEl} className="credit" />
           {!replay && (
-            <div className="bottom-buttons">
+            <>
               {pixelMeters !== null && zoom >= SCALE_MIN_ZOOM && (
                 <span className="scale-note" title={roughFix ? t('Your location is approximate. Phones with GPS are more precise.') : undefined}>
                   {t('1 pixel ≈ {m} m', { m: pixelMeters })}
                   {roughFix && ` · ${t('location ±{m} m', { m: roughFix })}`}
                 </span>
               )}
-              {(token || viewOnly) && (
-                <button className="icon-btn" onClick={startReplay} aria-label={t('Time-lapse')} title={t('Time-lapse of this area')}>
-                  <IconReplay />
-                </button>
-              )}
-              {token && (
-                <button
-                  className={`icon-btn${refreshing ? ' spinning' : ''}`}
-                  onClick={refreshLocation}
-                  aria-label={t('Refresh your location')}
-                  title={t('Refresh your location')}
-                  aria-busy={refreshing}
-                >
-                  <IconRefresh />
-                </button>
-              )}
-              {token && (
-                <button className={`icon-btn locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label={t('Go to where you are')} title={t('Go to where you are')}>
-                  <IconLocate />
-                </button>
-              )}
-            </div>
+              <div className="map-tools">
+                {(token || viewOnly) && (
+                  <button onClick={startReplay} aria-label={t('Time-lapse')} title={t('Time-lapse of this area')}>
+                    <IconReplay />
+                  </button>
+                )}
+                {token && (
+                  <button
+                    className={refreshing ? 'spinning' : ''}
+                    onClick={refreshLocation}
+                    aria-label={t('Refresh your location')}
+                    title={t('Refresh your location')}
+                    aria-busy={refreshing}
+                  >
+                    <IconRefresh />
+                  </button>
+                )}
+                {token && (
+                  <button className={`locate${drawing && follow ? ' following' : ''}`} onClick={goHome} aria-label={t('Go to where you are')} title={t('Go to where you are')}>
+                    <IconLocate />
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
         {replay ? (
@@ -2164,7 +2184,7 @@ export function App() {
               </div>
             )}
             {!drawing && done && (
-              <div className="keep-open resume" role="status">
+              <div className="keep-open resume drawn" role="status">
                 {done.rows?.length !== 0 && <DrawingThumb rows={done.rows} team={done.team} />}
                 <span>
                   <b>{t('You drew {pixels}', { pixels: pixelsText(walk.painted) })}</b>
@@ -2252,56 +2272,57 @@ export function App() {
                   </span>
                 </div>
               ))}
-            <div className={`draw-bar${drawing ? ' on' : ''}`}>
-              <div className="draw-info">
-                {me ? (
+            {drawing ? (
+              <div className="draw-bar">
+                <div className="draw-info">
                   <span className="draw-team">
-                    <TeamChip team={me.team} />
-                    {drawing ? (
-                      <span>{rich('<b>Drawing</b> · Team {team}', { team: t(TEAM_NAMES[me.team]) })}</span>
-                    ) : (
-                      <b>{teamText(me.team)}</b>
-                    )}
-                    {streak.days > 0 && (
-                      <button
-                        className={`streak-chip${streak.done ? ' on' : ''}`}
-                        onClick={() => setPanel({ kind: 'profile', username: me.username })}
-                        aria-label={streak.done ? t('{n}-day streak', { n: streak.days }) : t('{n}-day streak. Draw today to keep it going', { n: streak.days })}
-                      >
-                        <Flame lit={streak.done} />
-                        {streak.days}
-                      </button>
-                    )}
+                    {me && <TeamChip team={me.team} />}
+                    <span>{me ? rich('<b>Drawing</b> · Team {team}', { team: t(TEAM_NAMES[me.team]) }) : t('Loading…')}</span>
                   </span>
-                ) : (
-                  <span className="muted">{t('Loading…')}</span>
-                )}
-                {drawing ? (
                   <span className="draw-stats" aria-live="polite">
-                    <b>{pixelsText(walk.painted)}</b> · <b>{distanceText(walk.meters)}</b>
-                    {walk.loops > 0 && (
-                      <>
-                        {' '}
-                        · <b>{loopsText(walk.loops)}</b>
-                      </>
-                    )}
+                    <span>
+                      <b>{num(walk.painted)}</b> <i>{t('Pixels')}</i>
+                    </span>
+                    <span>
+                      <b>{distanceText(walk.meters)}</b> <i>{t('Distance')}</i>
+                    </span>
+                    <span>
+                      <b>{num(walk.loops)}</b> <i>{t('Loops')}</i>
+                    </span>
                   </span>
-                ) : (
-                  world && <TeamScore teams={world.teams} />
-                )}
-              </div>
-              {drawing ? (
-                <button className="draw-btn stop" onClick={() => stopDrawing()}>
+                </div>
+                <button
+                  className="draw-btn stop"
+                  onClick={() => {
+                    tap();
+                    stopDrawing();
+                  }}
+                >
                   <IconStop />
                   {t('Stop')}
                 </button>
-              ) : (
-                <button className={`draw-btn start ${me?.team ?? ''}`} onClick={() => startDrawing()} disabled={!me}>
-                  <IconWalk />
-                  {t('Start drawing')}
+              </div>
+            ) : (
+              <div className="dock">
+                {me && streak.days > 0 && (
+                  <button
+                    className={`streak-chip${streak.done ? ' on' : ''}`}
+                    onClick={() => setPanel({ kind: 'profile', username: me.username })}
+                    aria-label={streak.done ? t('{n}-day streak', { n: streak.days }) : t('{n}-day streak. Draw today to keep it going', { n: streak.days })}
+                  >
+                    <Flame lit={streak.done} size={24} />
+                    {streak.days}
+                  </button>
+                )}
+                <button className="draw-btn start" onClick={() => startDrawing()} disabled={!me}>
+                  {me && colorBlind ? <TeamChip team={me.team} /> : <IconWalk />}
+                  <span>
+                    <b>{t('Start drawing')}</b>
+                    <i>{me ? teamText(me.team) : t('Loading…')}</i>
+                  </span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>
