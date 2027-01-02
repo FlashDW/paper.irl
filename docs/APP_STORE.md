@@ -507,20 +507,28 @@ tracking**.
   - The app uses location exactly as before.
   ```
 
-  For 1.7, add:
+  For 1.7, instead of that (the field takes 4000 characters, with the notes above):
 
   ```
   New in 1.7:
+  - A new look. The button at the top right (your initial and pixel count) still opens your profile, and the gear there opens Settings. The teams' scores at the top open the leaderboard. Panels can be dragged and swiped down to close.
   - A "Start drawing" shortcut for the Action button, Siri and the Shortcuts app. It opens the app and starts drawing, as tapping "Start drawing" in the app does. Without an account, it opens the first screen. To try it without an Action button: Shortcuts app > Paper.irl > Start drawing.
   - Settings > Siri > Set up opens Apple's "Add to Siri" screen, so a player can start drawing with a phrase of their own.
   - Levels go on past 6, and achievements past the last one. They are only a badge: nothing is bought or unlocked with them.
+  - The app uses location exactly as before.
+
+  As in 1.6: Friends from your contacts (Profile > Friends) is off until the player turns it on, and iOS then asks for access to the contacts. The app sends one-way codes (SHA-256) of the contacts' email addresses to our server, which compares them with players who have turned it on too and doesn't store them. Nobody is contacted.
   ```
 
-- **What's New in This Version** (players see it). For 1.7, two of the lines:
+- **What's New in This Version** (players see it). For 1.7:
 
   ```
-  • Start drawing with the Action button: in Settings, tap Action Button, then Shortcut, and choose Start drawing. Or ask Siri.
+  • A new look: every team's pixels at the top of the map, one big Start drawing button, and big numbers while you draw.
+  • Pull the leaderboard up to see more, and swipe any panel down to close it.
+  • Start drawing with the Action button: in your iPhone's Settings, tap Action Button, then Shortcut, and choose Start drawing.
+  • Or just tell Siri "Start drawing". Set it up once in the game's settings, under Siri.
   • Levels no longer end: go past level 6, with goals that keep growing.
+  • A notification about lost land names only the team that took it.
   ```
 
   For 1.6:
@@ -601,11 +609,15 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version. For 1.7, two of the lines:
+- What's New in This Version. For 1.7:
 
   ```
-  • Empieza a dibujar con el botón de acción: en Configuración, toca Botón de acción, luego Atajo, y elige Dibujar. O pídeselo a Siri.
+  • Un nuevo diseño: los píxeles de cada equipo arriba en el mapa, un botón grande para dibujar y números grandes mientras dibujas.
+  • Desliza la clasificación hacia arriba para ver más, y cualquier panel hacia abajo para cerrarlo.
+  • Empieza a dibujar con el botón de acción: en la Configuración de tu iPhone, toca Botón de acción, luego Atajo, y elige Dibujar.
+  • O dile a Siri solo “Dibujar”. Configúralo una vez en la configuración del juego, en Siri.
   • Los niveles ya no terminan: pasa del nivel 6, con metas cada vez más grandes.
+  • La notificación de que te quitaron territorio nombra solo al equipo que lo hizo.
   ```
 
   For 1.6:
