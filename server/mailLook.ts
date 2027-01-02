@@ -44,6 +44,9 @@ export const SQUARES = {
   play: ['#2e9d48', '#e6f4ea'],
   locate: ['#e53935', '#fdecec'],
   online: ['#141414', '#f4f4f3'],
+  lock: ['#141414', '#f4f4f3'],
+  loop: ['#e53935', '#fdecec'],
+  soon: ['#141414', '#f4f4f3'],
 } as const;
 export type Square = keyof typeof SQUARES;
 /** Something new, or good to know, with its square. */
