@@ -685,17 +685,17 @@ p.own-name { margin: 0; padding: 0 4px; }
 .achievements { margin-top: 12px; }
 .achievements h4 .muted { font-weight: 500; margin-left: 4px; }
 .achievements li { padding: 13px 16px; }
-.ach-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.ach-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 16px; }
 .ach-head > b { font-weight: 650; }
-.ach-count { margin-left: auto; font-size: 13.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.pips { display: inline-flex; gap: 3px; }
+.ach-count { margin-left: auto; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pips { display: inline-flex; align-items: center; gap: 3px; }
 .pips > span { width: 8px; height: 8px; border-radius: 2.5px; background: rgba(60, 60, 67, 0.18); }
 .pips > span.on { background: #ffb300; }
+.pips > b { margin-left: 2px; font-size: 12.5px; line-height: 1; font-weight: 700; color: #8a5a00; font-variant-numeric: tabular-nums; }
 .ach-next { margin: 4px 0 0; display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
 .ach-next b { font-weight: 650; }
 .ach-xp { margin-left: auto; font-weight: 700; color: #8a5a00; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ach-won, .ach-hint { margin: 7px 0 0; font-size: 13px; }
-.achievements li.done .bar > span { background: #43a047; }
 .celebrate {
   position: absolute; top: calc(var(--top) + 54px); left: 50%; transform: translateX(-50%); z-index: 6;
   display: flex; flex-direction: column; gap: 2px; align-items: center; text-align: center;

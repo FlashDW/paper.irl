@@ -2,7 +2,8 @@
  * Levels and achievements. Each achievement is a goal for one of a player's counts (pixels drawn,
  * distance travelled while drawing, loops closed, …). Reaching it gives XP, and so does each friend
  * who joins by the player's invitation. XP sets the player's level, a badge that shows how much they
- * have done. Everyone draws the same 1-pixel trail.
+ * have done. Everyone draws the same 1-pixel trail. Neither ends: there is always a next goal for each
+ * count, and a next level.
  * Shared by the server (which counts) and the game (which shows the progress).
  */
 
@@ -34,8 +35,13 @@ export const STATS: Record<GoalKey, { title: PlainShared; hint?: PlainShared }> 
   owned: { title: 'Land' },
 };
 export const GOAL_KEYS = Object.keys(STATS) as GoalKey[];
-/** A value of a count, as shown. */
-export const statText = (stat: GoalKey, n: number, locale?: string) => (stat === 'distance' ? formatDistance(n, locale) : n.toLocaleString(locale));
+/** A value of a count, as shown: "1.26M" from a million on (never rounded up to a goal that isn't reached). */
+export function statText(stat: GoalKey, n: number, locale?: string): string {
+  if (stat === 'distance') return formatDistance(n, locale);
+  if (n < 1_000_000) return n.toLocaleString(locale);
+  const step = 10 ** (Math.floor(Math.log10(n)) - 2);
+  return (Math.floor(n / step) * step).toLocaleString(locale, { notation: 'compact', maximumFractionDigits: 2 });
+}
 
 /** What to do for an achievement: "Draw 500 pixels". */
 export function goalText({ stat, goal: n }: Pick<Achievement, 'stat' | 'goal'>, t: Translate<SharedKey>, locale?: string): string {
@@ -63,12 +69,17 @@ export interface Achievement {
   goal: number;
   xp: number;
   name: PlainShared;
+  /** 1, or the number that goes with the name: "Legend 2" (see BEYOND). */
+  nth: number;
 }
+/** An achievement's name, as shown. */
+export const nameOf = ({ name, nth }: Achievement, t: Translate<SharedKey>) => (nth > 1 ? `${t(name)} ${nth}` : t(name));
 
+const tier = (stat: GoalKey, goal: number, name: PlainShared, xp: number, nth = 1): Achievement => ({ id: `${stat}-${goal}`, stat, goal, xp, name, nth });
 const tiers = (stat: GoalKey, list: [goal: number, name: PlainShared, xp: number][]): Achievement[] =>
-  list.map(([goal, name, xp]) => ({ id: `${stat}-${goal}`, stat, goal, xp, name }));
+  list.map(([goal, name, xp]) => tier(stat, goal, name, xp));
 
-/** Every achievement, each count's goals from easiest to hardest. */
+/** The achievements with a name of their own, each count's goals from easiest to hardest. */
 export const ACHIEVEMENTS: Achievement[] = [
   ...tiers('painted', [[10, 'First strokes', 25], [100, 'Painter', 50], [500, 'Artist', 100], [2_000, 'Muralist', 200], [10_000, 'Master painter', 400], [50_000, 'Legend', 600]]),
   ...tiers('distance', [[1_000, 'Stroller', 25], [10_000, 'Rover', 100], [100_000, 'Voyager', 250], [1_000_000, 'Odyssey', 500]]),
@@ -79,14 +90,46 @@ export const ACHIEVEMENTS: Achievement[] = [
   ...tiers('owned', [[100, 'Landowner', 50], [1_000, 'Landlord', 150], [5_000, 'Tycoon', 300]]),
 ];
 
-/** XP needed for each level (level 1 is the first entry). */
-export const LEVELS: { xp: number }[] = [{ xp: 0 }, { xp: 100 }, { xp: 300 }, { xp: 700 }, { xp: 1_400 }, { xp: 2_400 }];
-export const MAX_LEVEL = LEVELS.length;
+/**
+ * After a count's last name its goals go on, for this much XP each: Legend, Legend 2, Legend 3, … They
+ * are 1, 2, 5, 10, 20, 50 and so on, as some players draw a hundred times what others do. But days only
+ * pass one by one, so those are `every` so many.
+ */
+const BEYOND: Record<GoalKey, { xp: number; every?: number }> = {
+  painted: { xp: 600 },
+  distance: { xp: 500 },
+  loops: { xp: 250 },
+  days: { xp: 250, every: 50 },
+  streak: { xp: 400, every: 50 },
+  captured: { xp: 300 },
+  owned: { xp: 300 },
+};
 
-export const hasEarned = (a: Achievement, counts: Partial<Counts>) => (counts[a.stat] ?? 0) >= a.goal;
+/** A count's goals from easiest to hardest. They never end. */
+function* goalsOf(stat: GoalKey): Generator<Achievement, never> {
+  const named = ACHIEVEMENTS.filter((a) => a.stat === stat);
+  yield* named;
+  const last = named[named.length - 1];
+  const { xp, every } = BEYOND[stat];
+  let nth = 1;
+  if (every) for (let goal = last.goal + every; ; goal += every) yield tier(stat, goal, last.name, xp, ++nth);
+  for (let ten = 1; ; ten *= 10) for (const n of [1, 2, 5]) if (n * ten > last.goal) yield tier(stat, n * ten, last.name, xp, ++nth);
+}
+
+/** What a count has reached, and the goal after that. */
+export function goalsFor(stat: GoalKey, value = 0): { won: Achievement[]; next: Achievement } {
+  const won: Achievement[] = [];
+  const goals = goalsOf(stat);
+  let next = goals.next().value;
+  while (value >= next.goal) {
+    won.push(next);
+    next = goals.next().value;
+  }
+  return { won, next };
+}
 
 /** The achievements these counts have reached. */
-export const earned = (counts: Partial<Counts>) => ACHIEVEMENTS.filter((a) => hasEarned(a, counts));
+export const earned = (counts: Partial<Counts>) => GOAL_KEYS.flatMap((stat) => goalsFor(stat, counts[stat]).won);
 
 /**
  * A friend who joined by an invitation counts once they have drawn this many pixels (about a loop
@@ -97,10 +140,18 @@ export const FRIEND_XP = 100;
 
 export const xpOf = (counts: Partial<Counts>) => earned(counts).reduce((sum, a) => sum + a.xp, 0) + FRIEND_XP * (counts.friends ?? 0);
 
-/** The level (1 to MAX_LEVEL) this much XP reaches. */
+/** XP at which each of the first levels begins (level 1 is the first entry). */
+const LEVELS = [0, 100, 300, 700, 1_400, 2_400];
+/** XP at which a level begins. Past LEVELS, each one takes 100 XP more than the one before: 1,100, 1,200, … */
+export function xpFor(level: number): number {
+  const past = level - LEVELS.length;
+  return past <= 0 ? LEVELS[level - 1] : LEVELS[LEVELS.length - 1] + 1_000 * past + 50 * past * (past + 1);
+}
+
+/** The level (1 and up) this much XP reaches. */
 export function levelOf(xp: number): number {
   let level = 1;
-  while (level < MAX_LEVEL && xp >= LEVELS[level].xp) level++;
+  while (xp >= xpFor(level + 1)) level++;
   return level;
 }
 
@@ -108,6 +159,5 @@ export function levelOf(xp: number): number {
 export function levelInfo(counts: Partial<Counts>) {
   const xp = xpOf(counts);
   const level = levelOf(xp);
-  const next = level < MAX_LEVEL ? { level: level + 1, ...LEVELS[level] } : null;
-  return { xp, level, levelXp: LEVELS[level - 1].xp, next };
+  return { xp, level, levelXp: xpFor(level), next: { level: level + 1, xp: xpFor(level + 1) } };
 }

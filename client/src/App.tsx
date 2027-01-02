@@ -39,7 +39,7 @@ import countriesUrl from '../../shared/countries.json?url';
 import { DevPanel } from './DevPanel';
 import { LanguageLink } from './Display';
 import { drawingPicture, DrawingThumb } from './drawingPicture';
-import { ACHIEVEMENTS, earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
+import { earned, FRIEND_XP, INVITE_PIXELS } from '../../shared/levels';
 import { planReplay, sameMoment, type ReplayPlan } from '../../shared/replay';
 import { localDay, localZone, streakOn } from '../../shared/streak';
 import { celebrationText, levelLine } from './Levels';
@@ -540,7 +540,8 @@ export function App() {
   const lastFriend = useRef<string | null>(null);
   useEffect(() => {
     if (!me?.progress) return;
-    const ids = new Set(earned(me.progress).map((a) => a.id));
+    const have = earned(me.progress);
+    const ids = new Set(have.map((a) => a.id));
     const prev = seen.current;
     /** The last day you drew on. */
     const last = me.streak?.last ?? 0;
@@ -548,7 +549,7 @@ export function App() {
     const user = me.key ?? me.username; // (a username can change)
     seen.current = { user, ids, level: me.level, last, friends };
     if (!prev || prev.user !== user) return; // what you had when you arrived is not news
-    const fresh = ACHIEVEMENTS.filter((a) => ids.has(a.id) && !prev.ids.has(a.id));
+    const fresh = have.filter((a) => !prev.ids.has(a.id));
     const newLevel = me.level > prev.level ? me.level : null;
     const grown = me.streak && last > prev.last && me.streak.days > 1 ? me.streak.days : null;
     const friend = friends > prev.friends ? (lastFriend.current ?? '') : null;
