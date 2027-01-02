@@ -88,16 +88,70 @@ test('losses are told once, together, when the other team has been quiet for a b
   assert.deepEqual(s.store.lastAlert(s.alice.id), { at: s.now, taken: { red: 32 }, friends: [], x: 1040, y: 1 }, 'the middle of the biggest piece');
   assert.deepEqual(await s.later(MIN), [], 'only once');
 
-  // At most every few hours; what is taken meanwhile is told then, by team.
+  // At most every few hours; what is taken meanwhile is told then.
   s.take(row(1, 11, 1012), 'blue', s.cleo.id);
   s.take(row(1, 12, 1023), 'red', s.bob.id);
   assert.deepEqual(await s.later(HOUR), []);
-  assert.deepEqual(await s.later(2 * HOUR), ['Blue and Red took 18 of your pixels']);
+  assert.deepEqual(await s.later(2 * HOUR), ['Blue took 11 of your pixels']);
+  s.take(row(1, 10, 1050), 'red', s.bob.id);
+  assert.deepEqual(await s.later(3 * HOUR), ['Red took 17 of your pixels'], 'with the 7 from before');
   // Taking from the takers is theirs to hear about, and they have no alerts on.
   s.take(row(1, 60), 'green', s.alice.id);
   assert.deepEqual(await s.later(4 * HOUR), []);
   assert.deepEqual(s.store.playersWithLosses(), []);
   s.store.close();
+});
+
+test('an alert is about one team: a few pixels that others took before are not in it', async () => {
+  const s = setup('oneteam');
+  const { alice, bob, cleo, store } = s;
+  const dana = store.createPlayer('Dana', null);
+  store.setTeam(dana.id, 'yellow');
+  const pieces = () => store.lostPieces(alice.id, store.lastAlert(alice.id)!.at);
+  s.take(row(1, 200), 'green', alice.id);
+  s.take(row(1, 2), 'red', bob.id);
+  assert.deepEqual(await s.later(4 * HOUR), []);
+  s.take(row(1, 7, 1010), 'blue', cleo.id);
+  s.now += HOUR;
+  s.take(row(1, 50, 1100), 'yellow', dana.id);
+  assert.deepEqual(await s.later(6 * MIN), ['Yellow took 50 of your pixels']);
+  assert.deepEqual(store.lastAlert(alice.id), { at: s.now, taken: { yellow: 50 }, friends: [], x: 1125, y: 1 });
+  assert.deepEqual(pieces(), [{ team: 'yellow', loop: false, runs: [1, 1100, 1149] }], 'nor does it play them');
+  // Those of the others still count toward an alert of their own.
+  assert.deepEqual(await s.later(4 * HOUR), []);
+  s.now = Date.UTC(2027, 0, 6, 15, 0);
+  s.take(row(1, 3, 1020), 'blue', cleo.id);
+  assert.deepEqual(await s.later(6 * MIN), ['Blue took 10 of your pixels']);
+  assert.deepEqual(pieces(), [{ team: 'blue', loop: false, runs: [1, 1010, 1016] }, { team: 'blue', loop: false, runs: [1, 1020, 1022] }]);
+  store.close();
+});
+
+test('two teams that take a lot get an alert each, the one that took more first', async () => {
+  const s = setup('twoteams');
+  const { alice, bob, cleo, store } = s;
+  const last = () => store.friendsNamed(alice.id, store.lastAlert(alice.id)!.friends);
+  s.take(row(1, 200), 'green', alice.id);
+  s.take(row(1, 20), 'red', bob.id);
+  s.take(row(1, 30, 1100), 'blue', cleo.id);
+  // Apple can't be reached the first time: the other team's wait as they were.
+  s.says = () => 'later';
+  assert.deepEqual(await s.later(6 * MIN), ['Blue took 30 of your pixels']);
+  s.says = () => 'sent';
+  assert.deepEqual(await s.later(10 * MIN), ['Blue took 30 of your pixels']);
+  assert.deepEqual(await s.later(2 * HOUR), [], 'at most every few hours');
+  assert.deepEqual(await s.later(HOUR), ['Red took 20 of your pixels']);
+  assert.deepEqual(store.playersWithLosses(), []);
+  // A friend is only named, and waited for, in the alert about the team they took some for.
+  store.askFriend(alice.id, cleo.id);
+  store.askFriend(cleo.id, alice.id);
+  s.now = Date.UTC(2027, 0, 6, 15, 0);
+  s.take(row(1, 40, 1040), 'red', bob.id);
+  s.take(row(1, 12, 1150), 'blue', cleo.id);
+  assert.deepEqual(await s.later(6 * MIN), ['Red took 40 of your pixels']);
+  assert.deepEqual(last(), []);
+  assert.deepEqual(await s.later(3 * HOUR), ['Cleo took 12 of your pixels']);
+  assert.deepEqual(last(), [{ username: 'Cleo', team: 'blue', n: 12 }]);
+  store.close();
 });
 
 test('a friend who takes some is named, an hour after they were there', async () => {
@@ -122,18 +176,19 @@ test('a friend who takes some is named, an hour after they were there', async ()
   assert.deepEqual(last(), [{ username: 'Bob', team: 'red', n: 25 }]);
   assert.equal(s.sent.at(-1)!.note.player, undefined, 'tapping it shows the land, not their profile');
 
-  // With others: what they took counts for their team. Apple can't be reached the first time.
+  // What others took isn't in it. Apple can't be reached the first time.
   s.now += 3 * HOUR;
   s.take(row(1, 30, 1050), 'red', bob.id);
   s.take(row(1, 10, 1080), 'blue', cleo.id);
   s.says = () => 'later';
-  assert.deepEqual(await s.later(HOUR), ['Bob and Blue took 40 of your pixels']);
+  assert.deepEqual(await s.later(HOUR), ['Bob took 30 of your pixels']);
   assert.deepEqual(last(), [{ username: 'Bob', team: 'red', n: 25 }], 'the one before, as this one was not told');
   s.says = () => 'sent';
-  assert.deepEqual(await s.later(10 * MIN), ['Bob and Blue took 40 of your pixels']);
+  assert.deepEqual(await s.later(10 * MIN), ['Bob took 30 of your pixels']);
   // By their new name, and by none once they aren't friends any more.
   assert.equal(store.rename(bob.id, 'Bobby'), true);
   assert.deepEqual(last(), [{ username: 'Bobby', team: 'red', n: 30 }]);
+  assert.deepEqual(await s.later(3 * HOUR), ['Blue took 10 of your pixels']);
   s.now = Date.UTC(2027, 0, 6, 15, 0);
   s.take(row(1, 15, 1100), 'red', bob.id);
   store.dropFriend(alice.id, bob.id);
@@ -172,20 +227,19 @@ test('what was taken is kept in the order it went, for the app to play it, until
   await s.later(6 * MIN);
   assert.deepEqual(pieces(), []);
   s.says = () => 'sent';
-  assert.deepEqual(await s.later(11 * MIN), ['Red and Blue took 37 of your pixels']);
+  assert.deepEqual(await s.later(11 * MIN), ['Red took 34 of your pixels']);
   const trail = Array.from({ length: 12 }, (_, i) => [1, 1011 - i, 1011 - i]).flat();
   assert.deepEqual(pieces(), [
     { team: 'red', loop: false, runs: trail },
     { team: 'red', loop: false, runs: [1, 1012, 1013] },
     { team: 'red', loop: true, runs: [2, 1000, 1004, 3, 1001, 1005] },
     { team: 'red', loop: true, runs: [2, 1020, 1024, 3, 1020, 1024] },
-    { team: 'blue', loop: false, runs: [1, 1040, 1042] },
   ]);
-  // The next one has only what was taken since.
+  // The next one has only what wasn't told yet.
   s.take(row(1, 11, 1045), 'blue', cleo.id);
-  assert.equal(pieces().length, 5, 'until then, the last one plays');
+  assert.equal(pieces().length, 4, 'until then, the last one plays');
   await s.later(4 * HOUR);
-  assert.deepEqual(pieces(), [{ team: 'blue', loop: false, runs: [1, 1045, 1055] }]);
+  assert.deepEqual(pieces(), [{ team: 'blue', loop: false, runs: [1, 1040, 1042] }, { team: 'blue', loop: false, runs: [1, 1045, 1055] }]);
   // It goes with whoever took it, too.
   store.deletePlayer(cleo.id);
   assert.deepEqual(pieces(), []);

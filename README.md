@@ -416,10 +416,11 @@ client IDs of their own, `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`: see `.env.exa
 to end and for friend requests: `APNS_KEY_ID` and `APNS_PRIVATE_KEY`, with the same `APPLE_TEAM_ID`; step 8c of
 [docs/APP_STORE.md](docs/APP_STORE.md) says where to get them. Players turn each kind on in their
 settings, or on the card shown after drawing. The one about a streak (of 2 days or more) comes between
-18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what was taken and tells it in one go ("Red took 312 of your pixels"): from 10
+18:00 and 21:00 on a day they haven't drawn. For land, the server adds up what each team took and tells it in one go ("Red took 312 of your pixels"): from 10
 pixels, once nothing more was taken for 5 minutes (or after half an hour), at most every 3 hours,
-and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). A friend who took some is named
-("maple_fox took 312 of your pixels", or "maple_fox and Red took…" if others did too), and that alert waits
+and only between 8:00 and 22:00 where the phone is (`server/alerts.ts`). An alert is about one team, the one that
+took the most: others that took 10 or more get one of their own after it. A friend who took some is named
+("maple_fox took 312 of your pixels", or "maple_fox and Red took…" if others on that team did too), and that alert waits
 until an hour after they last took some: it leads to the place, and nobody is to be followed with it. Apple gets that text, never
 the place: the app asks the server for it when the alert is tapped. From version 1.6, it then plays how the land
 was taken: the pixels are yours again, and change color in the order they did, a loop's in one flood. The server

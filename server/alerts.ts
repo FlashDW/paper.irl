@@ -9,16 +9,16 @@ import { timeIn } from './zones.js';
 /**
  * Alerts on players' iPhones, in the language each has the game in, and each kind only for those who
  * turned it on:
- * - when another team takes their land (LandAlerts). Losses are added up (kept in the database, so a
- *   restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
- *   too often, and never at night where the player's phone is. Friends who took some are named, but
- *   only a while after they were there;
+ * - when another team takes their land (LandAlerts). Losses are added up by team (kept in the database,
+ *   so a restart doesn't lose them) and told in one go: once the other team has been quiet for a bit, not
+ *   too often, and never at night where the player's phone is. Each alert is about one team. Friends who
+ *   took some are named, but only a while after they were there;
  * - when their streak is about to end (StreakAlerts): in the evening, if they haven't drawn that day;
  * - when someone asks to be their friend, or says yes to that (FriendAlerts): at once, but not at night;
  * - for whoever looks after the game, when someone makes an account (JoinAlerts): at once, at any hour.
  */
 export interface AlertTimings {
-  /** Fewer pixels than this aren't worth an alert: they count toward the next one. */
+  /** Fewer pixels than this, taken by one team, aren't worth an alert: they count toward the next one about it. */
   minPixels: number;
   /** Wait until nothing was taken for this long (someone walking takes pixels one by one)… */
   quietMs: number;
@@ -116,32 +116,34 @@ export class LandAlerts {
         continue;
       }
       const losses = this.store.losses(id);
-      if (losses.reduce((n, l) => n + l.n, 0) < t.minPixels) continue;
+      // About the team that took the most, and only that one. What others took waits for an alert of its
+      // own: a few pixels from hours ago would put a team in this one that wasn't there.
+      const most = losses.reduce((a, b) => (b.n > a.n ? b : a));
+      if (most.n < t.minPixels) continue;
       const last = Math.max(...losses.map((l) => l.last_at));
       const since = Math.min(...losses.filter((l) => l.last_at > last - t.quietMs).map((l) => l.since));
       if (now - last < t.quietMs && now - since < t.longestMs) continue;
-      const friends = this.store.friendLosses(id);
+      const friends = this.store.friendLosses(id).filter((f) => f.team === most.team);
       if (friends.some((f) => now - f.last_at < t.friendMs)) continue;
       const before = this.store.lastAlert(id);
       if (before && now - before.at < t.gapMs) continue;
       const { hour } = timeIn(devices[0].zone, now);
       if (hour < t.day[0] || hour >= t.day[1]) continue;
-      due.push(this.send(id, devices, losses, friends, before));
+      due.push(this.send(id, devices, most, friends, before));
     }
     await Promise.all(due);
   }
 
-  private async send(id: number, devices: ReturnType<Store['pushDevices']>, losses: Loss[], friends: FriendLoss[], before: SavedAlert | null) {
+  private async send(id: number, devices: ReturnType<Store['pushDevices']>, loss: Loss, friends: FriendLoss[], before: SavedAlert | null) {
     this.sending.add(id);
     try {
-      const biggest = losses.reduce((a, b) => (b.piece > a.piece ? b : a));
-      const taken: SavedAlert['taken'] = {};
-      for (const l of losses) taken[l.team] = l.n;
+      const { team, n, x, y } = loss;
+      const taken: SavedAlert['taken'] = { [team]: n };
       // Counted as told before Apple answers, so pixels taken meanwhile go toward the next one.
       const at = this.now();
-      this.store.saveAlert(id, { at, taken, friends: friends.map(({ id, team, n }) => ({ id, team, n })), x: biggest.x, y: biggest.y });
-      this.store.lostTold(id, at);
-      this.store.clearLosses(id);
+      this.store.saveAlert(id, { at, taken, friends: friends.map(({ id, team, n }) => ({ id, team, n })), x, y });
+      this.store.lostTold(id, team, at);
+      this.store.clearLosses(id, team);
       const named = this.store.friendsNamed(id, friends);
       const note = (t: Words) => ({ title: takenText(taken, t, named), body: t('Tap to see where, and go take them back.'), kind: 'land' });
       const results = await Promise.all(devices.map((d) => this.deliver(d.device, note(WORDS[d.lang]))));
@@ -150,8 +152,8 @@ export class LandAlerts {
       // Nobody was told: as if it hadn't been tried (unless the account went meanwhile).
       if (!this.store.playerById(id)) return;
       this.store.saveAlert(id, before);
-      this.store.lostTold(id, at, false);
-      for (const l of losses) this.store.addLoss(id, l.team, l.n, l, l.last_at, 0, l);
+      this.store.lostTold(id, team, at, false);
+      this.store.addLoss(id, team, n, loss, loss.last_at, 0, loss);
       for (const f of friends) if (this.store.areFriends(id, f.id)) this.store.addFriendLoss(id, f);
       this.retryAt.set(id, this.now() + this.timings.retryMs);
     } finally {
