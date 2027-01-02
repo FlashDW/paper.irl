@@ -105,7 +105,7 @@ export const NEWS: readonly News[] = [
   },
   {
     id: 'version-1.6',
-    to: 'owner',
+    to: 'everyone',
     until: '2027-01-12',
     subject: 'Paper.irl 1.6 is out',
     preview: 'Add your friends, and see who’s ahead. And 1.7 is coming soon, with a brand new layout.',
