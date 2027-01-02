@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, FRIEND_XP, GOAL_KEYS, STATS, goalText, hasEarned, levelInfo, statText, type Achievement, type Counts } from '../../shared/levels';
+import { ACHIEVEMENTS, FRIEND_XP, GOAL_KEYS, STATS, earned, goalText, goalsFor, levelInfo, nameOf, statText, type Achievement, type Counts } from '../../shared/levels';
 import { streakOn, type Streak } from '../../shared/streak';
 import { Flame } from './icons';
 import { locale, t } from './lang';
@@ -21,8 +21,8 @@ export function LevelTag({ level }: { level: number | undefined }) {
 /** Your level, XP, and how far it is to the next level. */
 export function LevelCard({ counts }: { counts: Counts }) {
   const info = levelInfo(counts);
-  const span = info.next ? info.next.xp - info.levelXp : 1;
-  const done = info.next ? info.xp - info.levelXp : 1;
+  const span = info.next.xp - info.levelXp;
+  const done = info.xp - info.levelXp;
   return (
     <div className="level-card">
       <div className="level-head">
@@ -36,11 +36,7 @@ export function LevelCard({ counts }: { counts: Counts }) {
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={span} aria-valuenow={done} aria-label={t('XP toward the next level')}>
         <span style={{ width: `${Math.min(100, (done / span) * 100)}%` }} />
       </div>
-      <p className="small muted level-next">
-        {info.next
-          ? t('{xp} XP to level {n}.', { xp: info.next.xp - info.xp, n: info.next.level })
-          : t('Top level. Well done!')}
-      </p>
+      <p className="small muted level-next">{t('{xp} XP to level {n}.', { xp: info.next.xp - info.xp, n: info.next.level })}</p>
     </div>
   );
 }
@@ -86,51 +82,45 @@ export function StreakStat({ days }: { days: number }) {
   );
 }
 
-/** Every achievement, one row per count: the next goal, how close you are, and what you have earned. */
+/** The achievements, one row per count: the next goal, how close you are, and what you have earned. */
 export function AchievementList({ counts }: { counts: Counts }) {
-  const total = ACHIEVEMENTS.length;
-  const got = ACHIEVEMENTS.filter((a) => hasEarned(a, counts)).length;
   return (
     <div className="section achievements">
       <h4>
-        {t('Achievements')} <span className="muted">{t('{got} of {total}', { got, total })}</span>
+        {t('Achievements')} <span className="muted">{num(earned(counts).length)}</span>
       </h4>
       <ul className="group">
         {GOAL_KEYS.map((stat) => {
-          const tiers = ACHIEVEMENTS.filter((a) => a.stat === stat);
-          const won = tiers.filter((a) => hasEarned(a, counts));
-          const next = tiers.find((a) => !hasEarned(a, counts));
           const value = counts[stat];
+          const { won, next } = goalsFor(stat, value);
+          // Those with a name of their own have a dot each. Of those after them ("Legend 2", …), only the latest is listed.
+          const named = ACHIEVEMENTS.filter((a) => a.stat === stat);
+          const more = Math.max(0, won.length - named.length);
+          const listed = more ? [...named.slice(0, -1), won[won.length - 1]] : won;
           const { hint } = STATS[stat];
           const from = won.at(-1)?.goal ?? 0;
-          const pct = next ? Math.min(100, ((value - from) / (next.goal - from)) * 100) : 100;
           return (
-            <li key={stat} className={next ? '' : 'done'}>
+            <li key={stat}>
               <div className="ach-head">
                 <b>{t(STATS[stat].title)}</b>
-                <span className="pips" aria-label={t('{got} of {total} earned', { got: won.length, total: tiers.length })}>
-                  {tiers.map((a) => (
-                    <span key={a.id} className={hasEarned(a, counts) ? 'on' : ''} title={t(a.name)} />
+                <span className="pips" role="img" aria-label={t('{n} {n|earned|earned}', { n: won.length })}>
+                  {named.map((a, i) => (
+                    <span key={a.id} className={i < won.length ? 'on' : ''} title={t(a.name)} />
                   ))}
+                  {more > 0 && <b>+{num(more)}</b>}
                 </span>
-                <span className="ach-count">
-                  {next ? `${statText(stat, value, locale())} / ${statText(stat, next.goal, locale())}` : `${statText(stat, value, locale())} ✓`}
-                </span>
+                <span className="ach-count">{`${statText(stat, value, locale())} / ${statText(stat, next.goal, locale())}`}</span>
               </div>
-              {next ? (
-                <p className="small ach-next">
-                  <span>
-                    <b>{t(next.name)}</b>: {goalText(next, t, locale())}
-                  </span>
-                  <span className="ach-xp">+{next.xp} XP</span>
-                </p>
-              ) : (
-                <p className="small ach-next muted">{t('All {n} earned.', { n: tiers.length })}</p>
-              )}
+              <p className="small ach-next">
+                <span>
+                  <b>{nameOf(next, t)}</b>: {goalText(next, t, locale())}
+                </span>
+                <span className="ach-xp">+{next.xp} XP</span>
+              </p>
               <div className="bar thin">
-                <span style={{ width: `${pct}%` }} />
+                <span style={{ width: `${((value - from) / (next.goal - from)) * 100}%` }} />
               </div>
-              {won.length > 0 && <p className="small muted ach-won">{t('Earned: {names}', { names: won.map((a) => t(a.name)).join(', ') })}</p>}
+              {won.length > 0 && <p className="small muted ach-won">{t('Earned: {names}', { names: listed.map((a) => nameOf(a, t)).join(', ') })}</p>}
               {hint && <p className="small muted ach-hint">{t(hint)}</p>}
             </li>
           );
@@ -151,7 +141,7 @@ export function celebrationText(
   friend: string | null,
 ): { title: string; text: string } {
   const xp = fresh.reduce((n, a) => n + a.xp, 0);
-  const names = fresh.map((a) => t(a.name)).join(', ');
+  const names = fresh.map((a) => nameOf(a, t)).join(', ');
   const earnedText = fresh.length ? `${names}: +${num(xp)} XP.` : '';
   const inARow = streak ? t('{n} days in a row!', { n: streak }) : '';
   if (newLevel) {
@@ -175,7 +165,7 @@ export function celebrationText(
   if (streak) return { title: inARow, text: earnedText || t('Draw tomorrow to make it {n}.', { n: streak + 1 }) };
   if (fresh.length === 1) {
     const a = fresh[0];
-    return { title: t('Achievement: {name}', { name: t(a.name) }), text: `${goalText(a, t, locale())}. +${num(a.xp)} XP` };
+    return { title: t('Achievement: {name}', { name: nameOf(a, t) }), text: `${goalText(a, t, locale())}. +${num(a.xp)} XP` };
   }
   return { title: t('{n} achievements', { n: fresh.length }), text: `${names}. +${num(xp)} XP` };
 }

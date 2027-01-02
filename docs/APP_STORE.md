@@ -513,12 +513,14 @@ tracking**.
   New in 1.7:
   - A "Start drawing" shortcut for the Action button, Siri and the Shortcuts app. It opens the app and starts drawing, as tapping "Start drawing" in the app does. Without an account, it opens the first screen. To try it without an Action button: Shortcuts app > Paper.irl > Start drawing.
   - Settings > Siri > Set up opens Apple's "Add to Siri" screen, so a player can start drawing with a phrase of their own.
+  - Levels go on past 6, and achievements past the last one. They are only a badge: nothing is bought or unlocked with them.
   ```
 
-- **What's New in This Version** (players see it). For 1.7, one of the lines:
+- **What's New in This Version** (players see it). For 1.7, two of the lines:
 
   ```
   • Start drawing with the Action button: in Settings, tap Action Button, then Shortcut, and choose Start drawing. Or ask Siri.
+  • Levels no longer end: go past level 6, with goals that keep growing.
   ```
 
   For 1.6:
@@ -599,10 +601,11 @@ while a new version is being prepared, and goes out with it:
 
 - Support URL: `https://paperirl.com/support?lang=es`
 - Marketing URL: `https://paperirl.com/?lang=es`
-- What's New in This Version. For 1.7, one of the lines:
+- What's New in This Version. For 1.7, two of the lines:
 
   ```
   • Empieza a dibujar con el botón de acción: en Configuración, toca Botón de acción, luego Atajo, y elige Dibujar. O pídeselo a Siri.
+  • Los niveles ya no terminan: pasa del nivel 6, con metas cada vez más grandes.
   ```
 
   For 1.6:

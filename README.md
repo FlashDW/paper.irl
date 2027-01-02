@@ -92,15 +92,21 @@ that floods in, before the leaderboard, safety tips and the Start drawing button
 only on your screen (nothing is drawn for real) and is gone when the tour ends; without a location yet it
 plays on an example street. Arrows step through it and Esc skips it.
 
-**Levels.** Achievements give XP, and XP raises your level (1 to 6, at 0, 100, 300, 700, 1,400 and
-2,400 XP), a badge on your profile. Everyone draws the same 1-pixel trail whatever their level.
+**Levels.** Achievements give XP, and XP raises your level, a badge on your profile. Levels begin at 0, 100,
+300, 700, 1,400 and 2,400 XP, and from there they never end: level 7 takes 1,100 XP more, level 8 another
+1,200, and so on. Everyone draws the same 1-pixel trail whatever their level.
 
 Achievements come in tiers for: pixels drawn (10 to 50,000), distance travelled while drawing (1 to
-1,000 km), loops closed that took pixels (1 to 50), different days you drew on (2 to 100), pixels
-taken from other teams (25 to 2,500) and the most pixels held at once (100 to 5,000). Only pixels that actually change count. Your profile shows your level, the XP to the next one
-and every achievement with your progress; a message pops up when you earn one. Other players see
-your level on your profile and next to your name on the leaderboards. The list, XP and levels are in
-`shared/levels.ts`.
+1,000 km), loops closed that took pixels (1 to 50), different days you drew on (2 to 100), days in a row
+(3 to 100), pixels taken from other teams (25 to 2,500) and the most pixels held at once (100 to 5,000).
+After the last one the goals keep growing (100,000 pixels, 200,000, 500,000, 1,000,000, …; every 50 days for
+the two that count days) under the same name with a number: Legend, Legend 2, Legend 3. Only pixels that
+actually change count. Your profile shows your level, the XP to the next one and your progress toward each
+next achievement; a message pops up when you earn one. Other players see your level on your profile and next
+to your name on the leaderboards. The list, XP and levels are in `shared/levels.ts`.
+
+Versions of the app from before 1.7 carry a list that ends: there, your own profile page stops at level 6.
+The badge on your picture, the leaderboards and the message for a new level go by the server everywhere.
 
 **Streaks.** Draw on days in a row, and a flame next to Start drawing counts them; your profile shows how
 to keep it going and the longest you've had, and there are achievements for 3, 7, 30 and 100 days. A day

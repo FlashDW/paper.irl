@@ -36,7 +36,7 @@ export interface PlayerStats {
   /** Pixels this player holds right now, and their place among everyone. */
   owned: number;
   rank: number;
-  /** 1 to 6 (see shared/levels.ts), from the XP of the achievements earned. */
+  /** 1 and up (see shared/levels.ts), from the XP of the achievements earned. */
   level: number;
   /**
    * Stays the same when they change their username, which somebody else can have then: so that whoever
@@ -83,7 +83,7 @@ export interface LeaderboardEntry {
   username: string;
   team: Team;
   value: number;
-  /** 1 to 6, as in PlayerStats. */
+  /** As in PlayerStats. */
   level: number;
   /** As in PlayerStats. */
   key: string;
